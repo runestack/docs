@@ -186,7 +186,7 @@ rune exec pg-verify ls /var/lib/postgresql/data
 
 Cloud-backed volumes are mounted on the host under `/var/lib/rune/mounts/<namespace>/<volume-id>/`. The namespace is part of the path, so the same service cast into two namespaces gets two separate disks instead of one mounted over the other. After an upgrade, a volume that is already mounted keeps its existing path while its own disk is the one mounted there.
 
-If an unmount fails, the disk is not detached: Rune keeps it attached, retries every 30 seconds, and warns (at most every 10 minutes) with the reason. Mount names in a castfile must be DNS-1123 labels (lowercase letters, digits and `-`).
+If an unmount fails, the disk is not detached: Rune keeps it attached, retries every 30 seconds, and warns (at most every 10 minutes) with the reason. `rune cast` requires mount names to be DNS-1123 labels (lowercase letters, digits and `-`); the raw gRPC API doesn't check this.
 
 <Note title="Unreleased">
 

@@ -81,7 +81,7 @@ volume:
     hostPath: /mnt/rune/shared-cache
 ```
 
-The path must sit under one of `runefile.[storage].hostPathAllowlist`, and
+The path must sit under one of `runefile.[storage.drivers.local-host].hostPathAllowlist`, and
 must already exist unless `[storage.drivers.local-host] allowCreateMissing = true`.
 
 ## Flags

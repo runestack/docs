@@ -14,6 +14,12 @@ Rune ships with sensible defaults but a few important things are off by default.
 - [ ] `auth.allow_remote_admin: false` (default).
 - [ ] `runed` binds to a private interface or fronted by a TLS proxy.
 - [ ] Per-namespace policies, not `*` policies, for service teams.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. The first item refers to `server.tls`, which isn't in a release yet. Until the CLI can connect over TLS, keep the gRPC port off untrusted networks.
+
+</Note>
 - [ ] Token TTLs set on all human and CI tokens.
 - [ ] Backups in place for `--data-dir` and the KEK (separate locations).
 
