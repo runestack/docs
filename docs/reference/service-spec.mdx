@@ -241,8 +241,8 @@ volumes:
 
 | Field           | Notes                                                              |
 | --------------- | ------------------------------------------------------------------ |
-| `name`          | Mount identifier; unique within the service. Must be a DNS-1123 label at cast. |
-| `mountPath`     | Absolute path. Blocklist: `/proc`, `/sys`, `/dev` and the Docker and containerd sockets (paths inside them are refused too). |
+| `name`          | Mount identifier; unique within the service. `rune cast` requires a DNS-1123 label. |
+| `mountPath`     | Absolute path. Refused: `/` itself, `/proc`, `/sys`, `/dev` and the Docker and containerd sockets (paths inside any of these except `/` are refused too). |
 | `readOnly`      | Optional. Default `false`.                                         |
 | `subPath`       | Optional. Mount a sub-directory of the volume.                     |
 | `claim`         | `name` of an existing Volume. Cross-namespace as `ns/name`; that needs `volumes:reveal` in the other namespace. |

@@ -163,8 +163,7 @@ that still costs a provider API call, so it needs a working credential.
 
 | Key                | Notes                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| `hostPath`         | **Required.** Absolute path; must sit under `runefile.[storage].hostPathAllowlist`.    |
-| `createIfMissing`  | `"true"` to create the directory if missing. Honoured only when `[storage] allowCreateMissing = true`. |
+| `hostPath`         | **Required.** Absolute path; must sit under `runefile.[storage.drivers.local-host].hostPathAllowlist`.    |
 
 <span id="do-volume"></span>
 
@@ -444,7 +443,7 @@ service:
 | Field           | Type     | Required    | Notes                                                                 |
 | --------------- | -------- | ----------- | --------------------------------------------------------------------- |
 | `name`          | string   | yes         | Mount identifier. Unique within the service.                          |
-| `mountPath`     | string   | yes         | Absolute path inside the container/process. Blocklist: `/proc`, `/sys`, `/dev` and the Docker and containerd sockets (paths inside them are refused too). |
+| `mountPath`     | string   | yes         | Absolute path inside the container/process. Refused: `/` itself, `/proc`, `/sys`, `/dev` and the Docker and containerd sockets (paths inside any of these except `/` are refused too). |
 | `readOnly`      | bool     | no          | Mount read-only. Default `false`.                                     |
 | `subPath`       | string   | no          | Mount a sub-directory of the volume.                                  |
 | `claim`         | object   | conditional | Exactly one of `claim` or `claimTemplate`.                            |
@@ -488,7 +487,7 @@ All of the following are checked at cast time and on every API write:
 - `Snapshot` writes against drivers without `Capabilities.Snapshots` are
   rejected.
 - `local-host` `hostPath` is absolute, has no `..`, sits under
-  `runefile.[storage].hostPathAllowlist`.
+  `runefile.[storage.drivers.local-host].hostPathAllowlist`.
 - Process-runtime services may use `local-host` only; block-device drivers
   (`do-volume`, `hcloud-volume`, `aws-ebs`, `gce-pd`) are rejected at cast time.
 - A `Volume` whose `reclaimPolicy: delete` targets the `local-host` driver is
