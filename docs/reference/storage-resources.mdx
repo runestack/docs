@@ -424,12 +424,14 @@ the API server rejects writes against drivers that don't (e.g. `local-host`).
 
 | Field            | Notes                                                                |
 | ---------------- | -------------------------------------------------------------------- |
-| `status`         | `Pending`, `Creating`, `Ready`, `Deleting`, `Failed`.                |
+| `phase`          | `Pending`, `Creating`, `Ready`, `Deleting`, `Failed`.                |
+| `reason`         | Short code explaining the phase.                                     |
+| `message`        | Human-readable description, including the last driver/controller error if `Failed`. |
 | `handle`         | Driver-specific snapshot identifier.                                 |
 | `driver`         | The source volume's driver, set by the server.                       |
-| `failureMessage` | Last driver/controller error if `Failed`.                            |
+| `sizeBytes`      | Size of the snapshot, set by the driver.                             |
 
-The server owns `id`, `driver`, `handle`, `status`, `failureMessage` and the size. `CreateSnapshot` ignores any value a client sends for them. `driver` is taken from the source volume's storage class when that lookup succeeds; otherwise the controller fills it in.
+The server owns `id`, `driver`, `handle`, `phase`, `reason`, `message` and `sizeBytes`. `CreateSnapshot` ignores any value a client sends for them. `driver` is taken from the source volume's storage class when that lookup succeeds; otherwise the controller fills it in.
 
 <Note title="Unreleased">
 
