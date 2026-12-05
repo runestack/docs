@@ -398,15 +398,18 @@ On `dev`; ships after v0.0.1-dev.148. Until then a client could set them.
 
 ## `Snapshot`
 
-Namespaced. Point-in-time copy of one volume.
+Namespaced. Point-in-time copy of one volume. Unlike the other resources on this page, a `Snapshot` is not castable: create one with [`rune snapshot create <volume>`](/cli/snapshot) (flags `--name`, `-n`, `--ensure-namespace`), or through the API. `rune snapshot get <name> -o yaml` prints the stored object:
 
 ```yaml
-snapshot:
-  name: pgdata-2025-11-15
-  namespace: prod
-  sourceVolume: pgdata-postgres-0
-  labels:
-    app: postgres
+id: 42161983-4684-4492-a992-14577a0df36c
+name: pgdata-2025-11-15
+namespace: prod
+sourceVolume: pgdata-postgres-0
+driver: local
+handle: /var/lib/rune/volumes/.snapshots/prod/pgdata-2025-11-15
+phase: Ready
+createdAt: 2025-11-15T14:39:12Z
+updatedAt: 2025-11-15T14:39:12Z
 ```
 
 | Field           | Type   | Required | Notes                                          |
@@ -414,9 +417,9 @@ snapshot:
 | `name`          | string | yes      | DNS-1123. Unique within the namespace.         |
 | `namespace`     | string | no       | Default `default`.                             |
 | `sourceVolume`  | string | yes      | Source volume name in the same namespace. `CreateSnapshot` rejects an empty one ("sourceVolume is required"). |
-| `labels`        | map    | no       | Free-form.                                     |
+| `labels`        | map    | no       | Free-form. Settable through the API only; `rune snapshot create` has no flag for it. |
 
-The source volume's driver must advertise `Capabilities.Snapshots = true` —
+The fields above are what a client supplies (`rune snapshot create` fills in `name`, `namespace` and `sourceVolume` from its arguments and flags). The source volume's driver must advertise `Capabilities.Snapshots = true` —
 the API server rejects writes against drivers that don't (e.g. `local-host`).
 
 ### Status fields (read-only)

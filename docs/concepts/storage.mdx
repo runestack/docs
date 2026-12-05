@@ -150,11 +150,25 @@ turns `delete` into `retain` for the `local` driver only.
 
 A `Snapshot` is a point-in-time copy of one volume:
 
+Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
+
+```sh
+rune snapshot create pgdata-postgres-0 --name pgdata-2025-11-15 -n prod
+rune snapshot get pgdata-2025-11-15 -n prod -o yaml
+```
+
+The second command prints the stored object (here for the `local` driver):
+
 ```yaml
-snapshot:
-  name: pgdata-2025-11-15
-  namespace: prod
-  sourceVolume: pgdata-postgres-0
+id: 42161983-4684-4492-a992-14577a0df36c
+name: pgdata-2025-11-15
+namespace: prod
+sourceVolume: pgdata-postgres-0
+driver: local
+handle: /var/lib/rune/volumes/.snapshots/prod/pgdata-2025-11-15
+phase: Ready
+createdAt: 2025-11-15T14:39:12Z
+updatedAt: 2025-11-15T14:39:12Z
 ```
 
 Snapshots have their own state machine: `Pending → Creating → Ready` (or
