@@ -84,9 +84,9 @@ If TLS is enabled but the certificate can't be loaded (a missing, unreadable or 
 
 The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then `[server.tls]` was parsed and never read, so gRPC was always plaintext, and the CLI had no way to connect over TLS.
+Since v0.0.1-dev.149. Before that, `[server.tls]` was parsed and never read, so gRPC was always plaintext, and the CLI had no way to connect over TLS.
 
 </Note>
 
@@ -135,9 +135,9 @@ Secret encryption and size limits.
 
 With `source: env` the key is read from the `RUNE_MASTER_KEY` environment variable; the variable name is fixed. The KEK is 32 bytes, base64-encoded on disk or in the variable. See [Configuration](/operations/configuration#kek-source) for the trade-offs and [Security](/operations/security#kek-lifecycle) for backup and rotation.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then `encryption.kek.passphrase.enabled` was accepted and silently ignored, so the key was never passphrase-protected.
+Since v0.0.1-dev.149. Before that, `encryption.kek.passphrase.enabled` was accepted and silently ignored, so the key was never passphrase-protected.
 
 </Note>
 
@@ -150,9 +150,9 @@ On `dev`; ships after v0.0.1-dev.148. Until then `encryption.kek.passphrase.enab
 
 Limits are enforced when an object is created or updated; an existing object over a lowered limit stays readable and is rejected on its next write.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then the `limits` keys above were ignored and the defaults always applied; only the run-together `maxobjectbytes` / `maxkeynamelength` spellings took effect.
+Since v0.0.1-dev.149. Before that, the `limits` keys above were ignored and the defaults always applied; only the run-together `maxobjectbytes` / `maxkeynamelength` spellings took effect.
 
 </Note>
 
@@ -169,6 +169,15 @@ reference](/reference/storage-resources).
 | `drivers.local-host.hostPathAllowlist` | `[]`                  | Allowed prefixes for `local-host` `hostPath`. Empty list denies all hostPath usage. `runed --dev-mode` overlays `["~/.rune/volumes"]`. |
 | `drivers.local-host.allowCreateMissing` | `false` | When `true`, the `local-host` driver creates a missing `hostPath` directory instead of failing. `runed --dev-mode` overlays `true`. (The top-level `storage.allowCreateMissing` is accepted but nothing reads it.) |
 | `preserveOnDelete`    | `false`                  | (`local` driver only.) When `true`, converts `reclaimPolicy: delete` to `retain` — directories survive cascade.  |
+
+Under `runed --dev-mode`, `localVolumeRoot` defaults to `~/.rune/volumes`, `allowCreateMissing` to `true`, and `~/.rune/volumes` is added to `hostPathAllowlist`. These apply only where you haven't set the value: your own `localVolumeRoot` and `allowCreateMissing` are kept, and your `hostPathAllowlist` entries stay (the dev root is appended). The startup log line `Dev-mode storage overlay applied` shows the values in effect.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then `--dev-mode` replaced an operator's `localVolumeRoot` with `~/.rune/volumes`, could override `allowCreateMissing: false`, and dropped their `hostPathAllowlist`.
+
+</Note>
+
 
 ```toml
 [storage]

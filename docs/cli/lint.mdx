@@ -35,9 +35,25 @@ rune lint manifests/ --recursive --exit-on-fail
 - **Cron expressions** (planned) on jobs.
 - **CORS policies** — at least one allowed origin if specified.
 - **Dependency cycles** — detected and rejected.
-- **Runefile fields** — for server configs, addresses are well-formed, paths exist, etc.
+- **Runefile fields** — see below.
 
 It tells the difference between a runefile and a service spec by content, not filename.
+
+### Linting a runefile
+
+`rune lint` judges a runefile the way `runed` reads it: it decodes the file through the same schema `runed` uses at startup. It reports:
+
+- **Unknown keys at any depth**, with the YAML line (TOML findings have no line). A nested typo such as `log: {levle: x}` is caught, and so are dead keys like the ones `runed` lists in its startup ERROR.
+- **Values `runed` would silently replace or mishandle**: `log.level`, `log.format`, a negative `docker.negotiation_timeout_seconds`, both server addresses blank, `secret.encryption.kek.source`, and `kek.passphrase.enabled`.
+- A syntax error, with its line, so `--fix` still works.
+
+Lint uses the CLI's own copy of the schema, so keep your CLI at the same version as your server.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then lint checked runefiles against a separate, looser key list: a nested typo or a key that is only valid at another depth could pass, and `rune lint` could call a valid runefile "not a rune config".
+
+</Note>
 
 ## Flags
 

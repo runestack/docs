@@ -90,9 +90,9 @@ TLS has no `--tls-*` flags on `rune login` or `rune context set`: it lives in th
 
 If you change a context's server, both the pin and `caFile` are cleared (with a note, if either was set) and TLS stays on. `rune login <ctx> --server <new>` verifies the new server over TLS with no pin, which fails against a self-signed certificate and saves nothing. Use `rune login <ctx> --server <new> --token-file … --no-verify` (or `rune context set`), then `rune context trust <ctx>`.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148.
+Since v0.0.1-dev.149.
 
 </Note>
 

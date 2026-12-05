@@ -17,9 +17,9 @@ Rune ships with sensible defaults but a few important things are off by default.
 - [ ] Token TTLs set on all human and CI tokens.
 - [ ] Backups in place for `--data-dir` and the KEK (separate locations).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. `server.tls` and the CLI's pinning aren't in a release yet. Until then, keep the gRPC port off untrusted networks.
+Since v0.0.1-dev.149. Before that, `server.tls` and the CLI's pinning don't exist; keep the gRPC port off untrusted networks.
 
 </Note>
 
@@ -69,9 +69,9 @@ warning: sending credentials over plaintext gRPC to <address>; enable TLS with `
 
 `rune login --enroll` and `--refresh` print `warning: sending the enrollment/refresh secret over plaintext gRPC to <address>` instead, and `rune login --no-verify` prints nothing because it doesn't connect. It is a warning only for now. Set `insecurePlaintext: true` on a context to acknowledge it (for example, on a trusted private network).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then the CLI can't connect to a TLS server at all: there is no pinning, `rune context trust`, or plaintext warning.
+Since v0.0.1-dev.149. Before that, the CLI can't connect to a TLS server at all: there is no pinning, `rune context trust`, or plaintext warning.
 
 </Note>
 
@@ -140,9 +140,9 @@ References into the service's own namespace need nothing extra. The same check a
 
 A cross-namespace volume claim or snapshot restore exposes the whole volume's data, so it needs a `reveal` verb too. Only the `admin` and `root` roles hold the `reveal` verbs; `readwrite`, `readonly` and `cast` hold none, so a cast that reads another namespace's secret, volume or snapshot needs an admin token or a policy that grants `reveal` there. The `cast` role has no `snapshots` verbs at all, so a cross-namespace snapshot restore needs a custom policy. Running services are not re-checked: one that already references another namespace keeps working until its next update (`rune restart` and `rune scale` don't count).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then only the service's own namespace was checked, so a token pinned to one namespace could read another namespace's secrets into a container it controls.
+Since v0.0.1-dev.149. Before that, only the service's own namespace was checked, so a token pinned to one namespace could read another namespace's secrets into a container it controls.
 
 </Note>
 

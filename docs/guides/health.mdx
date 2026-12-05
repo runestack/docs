@@ -133,9 +133,9 @@ Once an instance is `Running`, a readiness probe that fails `failureThreshold` t
 
 Only a failing **liveness** probe restarts an instance. `successThreshold` doesn't apply there: one pass clears liveness failures, and a liveness probe that sets `successThreshold` above `1` is rejected with `invalid health check: invalid liveness probe: successThreshold must be 1; it applies to readiness only`.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then a failing readiness probe only gates the move to `Running`, `successThreshold` is ignored, and `rune get instances` has no `READY` column.
+Since v0.0.1-dev.149. Before that, a failing readiness probe only gates the move to `Running`, `successThreshold` is ignored, and `rune get instances` has no `READY` column.
 
 </Note>
 

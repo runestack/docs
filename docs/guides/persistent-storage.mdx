@@ -188,9 +188,9 @@ Cloud-backed volumes are mounted on the host under `/var/lib/rune/mounts/<namesp
 
 If an unmount fails, the disk is not detached: Rune keeps it attached, retries every 30 seconds, and warns (at most every 10 minutes) with the reason. `rune cast` requires mount names to be DNS-1123 labels (lowercase letters, digits and `-`); the raw gRPC API doesn't check this.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then volumes mounted at `/var/lib/rune/mounts/<volume-id>/` regardless of namespace, so two namespaces could clash.
+Since v0.0.1-dev.149. Before that, volumes mounted at `/var/lib/rune/mounts/<volume-id>/` regardless of namespace, so two namespaces could clash.
 
 </Note>
 
@@ -201,9 +201,9 @@ The `local` driver only mounts, snapshots, measures and deletes a volume's own d
 - **A volume created under an earlier `localVolumeRoot`** is refused at mount. The error says to move its directory under the current root or set `localVolumeRoot` back.
 - **`local-host`** re-checks `hostPathAllowlist` on every mount, not just when the volume is created, so a volume whose path you remove from the allowlist stops mounting.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then the drivers trusted a volume's stored path as given, and `local-host` checked the allowlist only when the volume was created.
+Since v0.0.1-dev.149. Before that, the drivers trusted a volume's stored path as given, and `local-host` checked the allowlist only when the volume was created.
 
 </Note>
 
