@@ -90,7 +90,7 @@ service:
 | `name`         | string  | yes      | DNS-1123. Unique within the namespace.     |
 | `namespace`    | string  | no       | Default `default`.                         |
 | `image`        | string  | conditional | Required for container services.        |
-| `process`      | object  | conditional | Required for process services. See below.|
+| `process`      | object  | conditional | Intended for process services, but a castfile rejects it today ([rune#362](https://github.com/runestack/rune/issues/362)). See below.|
 | `scale`        | int     | yes      | Desired replicas. `0` to stop.             |
 | `updateStrategy` | string \| object | no | How instances are replaced when the spec changes: `rolling` *(default)* or `recreate`. See [`updateStrategy`](#updatestrategy). |
 | `drainSeconds` | int     | no       | Seconds an instance keeps serving in-flight work after leaving the load-balancer rotation, before `SIGTERM`. Default `5`; `0` is floored at `1`. Applies to **every** teardown, not just updates. |
@@ -118,6 +118,13 @@ service:
 | `skip`         | bool    | no       | Skip applying this doc (useful in batch).  |
 
 ### `process`
+
+<Warning title="Process services can't be cast yet">
+
+A castfile can't create a process service today. `process` and `runtime` are rejected as unknown fields (`unknown field 'process' in service specification`), and nothing builds a process spec from a service, so the process runner would refuse the instance anyway. Tracked in [rune#362](https://github.com/runestack/rune/issues/362). This section shows the intended shape, not something that works yet.
+
+</Warning>
+
 
 ```yaml
 process:
