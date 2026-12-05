@@ -135,7 +135,7 @@ clear error — re-cast from the runeset source instead.
 
 Alias: `uninstall`. Removes every resource the release owns, in reverse dependency
 order, then keeps a soft `uninstalled` tombstone by default so the release stays in
-`release list --all` and can be reinstalled or rolled back.
+`release list --all` and can be reinstalled or rolled back. A resource that has since been taken over by another owner is left in place, not deleted (see [Adoption](/cli/cast#adoption)).
 
 ```sh
 rune release delete my-app-prod --yes

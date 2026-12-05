@@ -377,6 +377,14 @@ in the StorageClass zone). A name mismatch surfaces as
 
 ### Status fields (read-only)
 
+The server owns `id`, `handle`, `status`, `statusReason`, `message`, `boundClaim`, `boundNode`, `ownerService`, `driverParameters`, `initializedFor` and the release ownership stamp. Values a client sends for them in `CreateVolume`, `UpdateVolume` or a release's volume payload are ignored: on create the server assigns them (it mints the `id`, and `status` starts as `Pending`), and on update they are carried from the stored volume. Size, labels, reclaim policy and schedule are unaffected.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then a client could set them.
+
+</Note>
+
 | Field          | Notes                                                              |
 | -------------- | ------------------------------------------------------------------ |
 | `status`       | `Pending`, `Provisioning`, `Available`, `Bound`, `Released`, `Failed`, `Stalled`. |
@@ -384,8 +392,8 @@ in the StorageClass zone). A name mismatch surfaces as
 | `boundClaim`   | The instance/claim currently bound to this volume.                 |
 | `boundNode`    | Node where the volume is currently attached.                       |
 | `ownerService` | Set when the volume was created from a service `claimTemplate`.    |
-| `failureMessage` | Last driver/controller error if `Failed`/`Stalled`.              |
-| `attempts`     | Provision retry count.                                             |
+| `statusReason` | Short code explaining the status (for example `HostPathMissing`, `ProvisionTimeout`). |
+| `message`      | Human-readable description of the status, including the last driver/controller error if `Failed`/`Stalled`. |
 | `driverParameters` | Controller-captured snapshot of the merged StorageClass + Volume `parameters` (post-secret-resolution-source) at successful Provision time. Used by reclaim Delete / Detach / Unmount when the class has been deleted before its volumes, so orphan cleanup still has the parameters the driver needs. Read-only. |
 
 ## `Snapshot`
@@ -416,9 +424,20 @@ the API server rejects writes against drivers that don't (e.g. `local-host`).
 
 | Field            | Notes                                                                |
 | ---------------- | -------------------------------------------------------------------- |
-| `status`         | `Pending`, `Creating`, `Ready`, `Deleting`, `Failed`.                |
+| `phase`          | `Pending`, `Creating`, `Ready`, `Deleting`, `Failed`.                |
+| `reason`         | Short code explaining the phase.                                     |
+| `message`        | Human-readable description, including the last driver/controller error if `Failed`. |
 | `handle`         | Driver-specific snapshot identifier.                                 |
-| `failureMessage` | Last driver/controller error if `Failed`.                            |
+| `driver`         | The source volume's driver, set by the server.                       |
+| `sizeBytes`      | Size of the snapshot, set by the driver.                             |
+
+The server owns `id`, `driver`, `handle`, `phase`, `reason`, `message` and `sizeBytes`. `CreateSnapshot` ignores any value a client sends for them. `driver` is taken from the source volume's storage class when that lookup succeeds; otherwise the controller fills it in.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then a client could create a snapshot already `Ready` with a handle of its choosing. Snapshots created before the upgrade aren't re-checked; on cloud drivers, audit existing snapshots once after upgrading.
+
+</Note>
 
 ## Service `volumes[]`
 
