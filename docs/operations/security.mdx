@@ -7,31 +7,62 @@ Rune ships with sensible defaults but a few important things are off by default.
 
 ## Hardening checklist
 
-- [ ] gRPC and HTTP ports not reachable from untrusted networks (the CLI can't use `server.tls` yet).
+- [ ] gRPC and HTTP ports not reachable from untrusted networks, or `server.tls` on with every CLI context pinned (see [TLS](#tls)).
 - [ ] KEK loaded from env (or vaulted credential), not generated.
 - [ ] Bootstrap token rotated to a non-`root` admin token; root token revoked.
 - [ ] No service or user has the `root` policy attached for day-to-day use.
 - [ ] `auth.allow_remote_admin: false` (default).
 - [ ] `runed` binds to a private interface or fronted by a TLS proxy.
 - [ ] Per-namespace policies, not `*` policies, for service teams.
-
-<Note title="Unreleased">
-
-On `dev`; ships after v0.0.1-dev.148. The first item refers to `server.tls`, which isn't in a release yet. Until the CLI can connect over TLS, keep the gRPC port off untrusted networks.
-
-</Note>
 - [ ] Token TTLs set on all human and CI tokens.
 - [ ] Backups in place for `--data-dir` and the KEK (separate locations).
 
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. `server.tls` and the CLI's pinning aren't in a release yet. Until then, keep the gRPC port off untrusted networks.
+
+</Note>
+
 ## TLS
 
-`runed` can serve gRPC and the dashboard over TLS with `server.tls` (your own certificate, or a self-signed one it generates); see the [runefile reference](/reference/runefile#server-tls). The `rune` CLI can't connect to a TLS server yet, so until it can, don't enable it on a server you manage with `rune`. Keep the gRPC port on loopback or a private network and reach it over an SSH tunnel; without TLS, bearer tokens cross the wire in clear.
+`runed` serves gRPC and the dashboard over TLS when `server.tls.enabled` is set, with your own certificate or a self-signed one it generates (see the [runefile reference](/reference/runefile#server-tls)). Without TLS, bearer tokens cross the wire in clear, so keep the gRPC port on loopback or a private network and reach it over an SSH tunnel.
+
+### Connecting the CLI over TLS
+
+A self-signed certificate has no CA to verify against, so the CLI pins the certificate's **SPKI fingerprint** (`sha256:<hex>`) instead of checking the host name or chain. The fingerprint survives certificate renewal as long as the key does. `runed` logs it at startup:
+
+```text
+TLS enabled for gRPC and the dashboard  cert=/var/lib/rune/tls/server.crt  fingerprint=sha256:9f2c…
+```
+
+Trust it once from your machine:
+
+```sh
+rune context trust prod
+```
+
+This connects to the context's server, shows the fingerprint, and, after you confirm, turns TLS on for the context and stores the pin (`tls: true`, `caFingerprint: sha256:…`). Pinning on first use trusts whatever the first connection presents, so compare the fingerprint with the one in the server log. In CI, don't use `rune context trust --yes`; set the context's `caFingerprint` to the fingerprint from the server log instead (see the [context file layout](/cli/login-config#config-file-layout)).
+
+For a certificate from a private CA, set the context's `caFile` to the PEM bundle instead of a pin. If both are set, the pin wins. A `grpcs://` server address also turns TLS on.
+
+If the server's address changes (`rune login --server …` or `rune context set --server …`), the old pin is cleared with a note, TLS stays on, and you re-run `rune context trust` for the new server. `rune login` otherwise keeps a context's TLS settings.
+
+### The plaintext warning
+
+When a credential is about to go to a non-loopback server over plaintext gRPC, the CLI prints:
+
+```text
+warning: sending credentials over plaintext gRPC to <address>; enable TLS with `rune context trust <context>`, or set insecurePlaintext on the context to silence this.
+```
+
+It is a warning only for now. Set `insecurePlaintext: true` on a context to acknowledge it (for example, on a trusted private network).
 
 <Note title="Unreleased">
 
-On `dev`; ships after v0.0.1-dev.148.
+On `dev`; ships after v0.0.1-dev.148. Until then the CLI can't connect to a TLS server at all: there is no pinning, `rune context trust`, or plaintext warning.
 
 </Note>
+
 
 mTLS (client certs) is roadmap (RUNE-028). For now, bearer tokens over TLS are the model.
 

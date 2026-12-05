@@ -82,15 +82,11 @@ With `enabled: true` and neither file set, `runed` generates a self-signed P-256
 
 If TLS is enabled but the certificate can't be loaded (a missing, unreadable or mismatched file), `runed` refuses to start; it never falls back to plaintext.
 
-<Warning title="The CLI can't connect over TLS yet">
-
-Don't enable `server.tls` on a server you manage with `rune` until the CLI supports it.
-
-</Warning>
+The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls).
 
 <Note title="Unreleased">
 
-On `dev`; ships after v0.0.1-dev.148. Until then `[server.tls]` was parsed and never read, so gRPC was always plaintext.
+On `dev`; ships after v0.0.1-dev.148. Until then `[server.tls]` was parsed and never read, so gRPC was always plaintext, and the CLI had no way to connect over TLS.
 
 </Note>
 
