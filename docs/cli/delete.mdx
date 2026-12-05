@@ -64,7 +64,7 @@ You can interrogate any of those steps with `rune delete status <id>`.
 
 ## Stuck deletions
 
-If a finalizer keeps failing, the service stays in teardown: deleting it again changes nothing, and `rune cast` refuses it until it is gone. As a last resort:
+If a finalizer keeps failing, the service stays in teardown: deleting it again changes nothing, and `rune cast` waits up to 60 seconds for it and then fails, pointing here. As a last resort:
 
 ```sh
 rune delete service api --abandon-finalizers

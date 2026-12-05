@@ -377,6 +377,14 @@ in the StorageClass zone). A name mismatch surfaces as
 
 ### Status fields (read-only)
 
+The server owns these, along with `id`, `ownerService` and the release ownership stamp. Values a client sends for them in `CreateVolume`, `UpdateVolume` or a release's volume payload are ignored: on create the server assigns them (it mints the `id`, and `status` starts as `Pending`), and on update they are carried from the stored volume. Size, labels, reclaim policy and schedule are unaffected.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then a client could set them.
+
+</Note>
+
 | Field          | Notes                                                              |
 | -------------- | ------------------------------------------------------------------ |
 | `status`       | `Pending`, `Provisioning`, `Available`, `Bound`, `Released`, `Failed`, `Stalled`. |
@@ -418,7 +426,16 @@ the API server rejects writes against drivers that don't (e.g. `local-host`).
 | ---------------- | -------------------------------------------------------------------- |
 | `status`         | `Pending`, `Creating`, `Ready`, `Deleting`, `Failed`.                |
 | `handle`         | Driver-specific snapshot identifier.                                 |
+| `driver`         | The source volume's driver, derived from its storage class.          |
 | `failureMessage` | Last driver/controller error if `Failed`.                            |
+
+The server owns `id`, `driver`, `handle`, `status` and the size. `CreateSnapshot` ignores any value a client sends for them, and always takes `driver` from the source volume's storage class.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then a client could create a snapshot already `Ready` with a handle of its choosing. Snapshots created before the upgrade aren't re-checked; on cloud drivers, audit existing snapshots once after upgrading.
+
+</Note>
 
 ## Service `volumes[]`
 

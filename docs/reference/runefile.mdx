@@ -135,9 +135,15 @@ Secret encryption and size limits.
 | `encryption.kek.file`          | `<data_dir>/kek.b64` | Used when `source: file`.                   |
 | `limits.max_object_bytes`      | `1048576` | Cap on a whole secret, in bytes.                       |
 | `limits.max_key_name_length`   | `256`   | Cap on a key name.                                       |
-| `encryption.kek.passphrase.{enabled,env}` | — | Accepted but **not honoured**: the KEK is never wrapped with a passphrase. Don't rely on it. |
+| `encryption.kek.passphrase.{enabled,env}` | — | Not implemented. `runed` refuses to start if `enabled` is set, because nothing wraps the KEK with a passphrase. |
 
 With `source: env` the key is read from the `RUNE_MASTER_KEY` environment variable; the variable name is fixed. The KEK is 32 bytes, base64-encoded on disk or in the variable. See [Configuration](/operations/configuration#kek-source) for the trade-offs and [Security](/operations/security#kek-lifecycle) for backup and rotation.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then `encryption.kek.passphrase.enabled` was accepted and silently ignored, so the key was never passphrase-protected.
+
+</Note>
 
 ### `config`
 

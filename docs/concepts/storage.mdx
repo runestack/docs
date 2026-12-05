@@ -128,7 +128,17 @@ overridable per-volume:
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
 - **`delete`** — the driver's `Delete` runs. For `local`, that's
-  `rm -rf` of the managed directory.
+  `rm -rf` of the managed directory. It runs only once no instance (in any
+  namespace) still mounts the volume: a reclaim requested earlier is held and
+  retried every 30 seconds. Held reclaims live in memory, so if `runed`
+  restarts first the storage is left in place (a leak, never a deletion). A
+  driver `Delete` that fails is not retried.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.148. Until then `delete` never removed a volume's backing storage on the default store (the disk outlived the volume row).
+
+</Note>
 
 `local-host` rejects `delete` outright — the operator owns the path.
 `runefile.[storage].preserveOnDelete = true` is a belt-and-braces switch that
