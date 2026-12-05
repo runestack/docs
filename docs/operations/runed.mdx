@@ -80,6 +80,15 @@ Configure verbosity in the runefile (`log.level`) or with `--log-level`. Use `--
 
 Graceful shutdown waits for in-flight RPCs (with a timeout) and writes any pending state. Don't `SIGKILL` unless something is wedged — you risk losing recent writes.
 
+It also leaves volumes mounted, because the containers using them keep running; see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart).
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then shutdown unmounted and detached every volume.
+
+</Note>
+
+
 ## Listening addresses
 
 ```yaml

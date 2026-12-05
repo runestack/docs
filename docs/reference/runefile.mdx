@@ -169,6 +169,7 @@ reference](/reference/storage-resources).
 | `drivers.local-host.hostPathAllowlist` | `[]`                  | Allowed prefixes for `local-host` `hostPath`. Empty list denies all hostPath usage. `runed --dev-mode` overlays `["~/.rune/volumes"]`. |
 | `drivers.local-host.allowCreateMissing` | `false` | When `true`, the `local-host` driver creates a missing `hostPath` directory instead of failing. `runed --dev-mode` overlays `true`. (The top-level `storage.allowCreateMissing` is accepted but nothing reads it.) |
 | `preserveOnDelete`    | `false`                  | (`local` driver only.) When `true`, converts `reclaimPolicy: delete` to `retain` — directories survive cascade.  |
+| `releaseVolumesOnStop` | `false`                 | When `true`, `runed` unmounts and detaches every volume when it stops. Set it before the final stop of a node you are retiring. See [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart). Ships after v0.0.1-dev.149. |
 
 Under `runed --dev-mode`, `localVolumeRoot` defaults to `~/.rune/volumes`, `allowCreateMissing` to `true`, and `~/.rune/volumes` is added to `hostPathAllowlist`. These apply only where you haven't set the value: your own `localVolumeRoot` and `allowCreateMissing` are kept, and your `hostPathAllowlist` entries stay (the dev root is appended). The startup log line `Dev-mode storage overlay applied` shows the values in effect.
 

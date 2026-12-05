@@ -194,6 +194,34 @@ Since v0.0.1-dev.149. Before that, volumes mounted at `/var/lib/rune/mounts/<vol
 
 </Note>
 
+## Volumes across a runed restart
+
+Containers belong to the container runtime, not to `runed`, so they keep running while `runed` stops or restarts, and their volumes stay mounted with them. That includes the restart in `rune upgrade`. On stop, `runed` flushes each filesystem (waiting at most 3 seconds) and records the mounts in a `.parked.json` file in the mount root; it does not unmount or detach anything.
+
+On the next start `runed` reconciles against that record:
+
+- A volume still bound to this node is **adopted**: its disk is already on its path, so nothing is mounted twice.
+- After a **host reboot** the mounts are gone, so `runed` mounts them again from the device path the driver reports now.
+- A volume that was **deleted or moved** to another node while `runed` was down is released.
+- A volume that is still bound but fails to come back, for example because of expired credentials, is left alone.
+
+With expired credentials for a cloud driver (`gce-pd`, `aws-ebs`, `hcloud-volume`) at restart, a volume that is already mounted stays mounted and its running containers are unaffected. New instances can't mount it until you fix the credentials, and the volume's mount error says why. `do-volume` adopts without calling the provider.
+
+**Retiring or replacing a node.** To hand its volumes to another node, either stop the services that use them first, which unbinds the volumes and releases them while `runed` is still running, or set this in the runefile before the final stop:
+
+```yaml
+storage:
+  releaseVolumesOnStop: true
+```
+
+With it, `runed` unmounts and detaches every volume when it stops. The default is `false`.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then `runed` unmounted and detached every volume when it stopped, even though the containers using them kept running with the disk taken away.
+
+</Note>
+
 ## Local volumes stay inside their own paths
 
 The `local` driver only mounts, snapshots, measures and deletes a volume's own directory, `<localVolumeRoot>/<namespace>/<name>`, resolved through symlinks. A handle that points anywhere else (another volume, another namespace, the snapshot store, or a symlink out of the root) is refused. The same applies to snapshot restore and delete, which accept only the snapshot's own directory. A `subPath` is bound only if it resolves to somewhere inside the volume.

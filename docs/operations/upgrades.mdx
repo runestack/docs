@@ -160,7 +160,13 @@ rune version
 | **Embedded DNS** | `*.rune` name resolution between containers breaks. Already-resolved connections stay up; new lookups fail. |
 | **Health probes** | Runner-driven probes don't fire. Services with tight `failureThreshold` × `intervalSeconds` may briefly flip to `Degraded` and recover when `runed` returns. |
 
-**Service workload containers keep running** — they're independent Docker containers, not in runed's data path. Their TCP listeners stay up; whatever was talking to them via container IPs continues unaffected.
+**Service workload containers keep running** — they're independent Docker containers, not in runed's data path. Their TCP listeners stay up; whatever was talking to them via container IPs continues unaffected. Their volumes stay mounted too, and `runed` adopts them when it comes back (see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart)).
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then `runed` unmounted and detached volumes on every stop, including the one in an upgrade.
+
+</Note>
 
 True zero-downtime upgrades (and a story for ingress that survives `runed` restart) require multi-node Raft, which is planned but not yet implemented.
 
