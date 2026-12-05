@@ -131,8 +131,10 @@ overridable per-volume:
   `rm -rf` of the managed directory. It runs only once no instance (in any
   namespace) still mounts the volume: a reclaim requested earlier is held and
   retried every 30 seconds. Held reclaims live in memory, so if `runed`
-  restarts first the storage is left in place (a leak, never a deletion). A
-  driver `Delete` that fails is not retried.
+  restarts first the storage is left in place (a leak, never a deletion). If
+  the driver's `Delete` fails during a held reclaim it is retried the same way;
+  if it fails during an immediate reclaim (nothing mounted the volume) it is
+  only logged and not retried.
 
 <Note title="Unreleased">
 
