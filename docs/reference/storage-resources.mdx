@@ -404,8 +404,7 @@ Namespaced. Point-in-time copy of one volume.
 snapshot:
   name: pgdata-2025-11-15
   namespace: prod
-  source:
-    volume: pgdata-postgres-0
+  sourceVolume: pgdata-postgres-0
   labels:
     app: postgres
 ```
@@ -414,7 +413,7 @@ snapshot:
 | --------------- | ------ | -------- | ---------------------------------------------- |
 | `name`          | string | yes      | DNS-1123. Unique within the namespace.         |
 | `namespace`     | string | no       | Default `default`.                             |
-| `source.volume` | string | yes      | Source volume name in the same namespace.      |
+| `sourceVolume`  | string | yes      | Source volume name in the same namespace. `CreateSnapshot` rejects an empty one ("sourceVolume is required"). |
 | `labels`        | map    | no       | Free-form.                                     |
 
 The source volume's driver must advertise `Capabilities.Snapshots = true` —

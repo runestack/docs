@@ -154,8 +154,7 @@ A `Snapshot` is a point-in-time copy of one volume:
 snapshot:
   name: pgdata-2025-11-15
   namespace: prod
-  source:
-    volume: pgdata-postgres-0
+  sourceVolume: pgdata-postgres-0
 ```
 
 Snapshots have their own state machine: `Pending → Creating → Ready` (or
