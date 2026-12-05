@@ -131,13 +131,13 @@ pre-release resources under management on first cast):
 rune cast ./my-app --release=my-app-prod --adopt
 ```
 
-Ownership is decided from the live resource, not from the release's own record. Every desired resource is looked up: absent means create, stamped by this release (name and namespace; a stamp written before the namespace was recorded matches on the name alone) means update, and anything else is an ownership conflict that needs `--adopt`, even if the release's record lists it. So a resource that was deleted and recreated by hand or by another release is not silently taken over on the next cast. A prune or uninstall that finds a resource now owned by someone else drops it from the release instead of deleting it. A resource the release recorded that no longer exists is planned as a create, and needs the `create` verb.
+Ownership is decided from the live resource, not from the release's own record. Every desired resource is looked up: absent means create, stamped by this release (name and namespace; a stamp written before the namespace was recorded matches on the name alone) means update, and anything else is an ownership conflict that needs `--adopt`, even if the release's record lists it. So a resource that was deleted and recreated by hand or by another release is not silently taken over on the next cast. A prune or uninstall that finds a resource now owned by someone else drops it from the release instead of deleting it. The check runs again inside the write itself, for services, secrets, configmaps and volumes: a resource that changed hands between the plan and the apply is refused unless the cast adopts it. A rollback (`--atomic`) likewise refuses a resource that changed hands after the cast wrote it, and reports the rollback as incomplete. A resource the release recorded that no longer exists is planned as a create, and needs the `create` verb.
 
 The ownership stamp lives on the resource. A secret or configmap whose stamp was erased by an update through `rune secret` or `rune configmap` before this change now shows as replaced: the next cast conflicts until you pass `--adopt`, and uninstall leaves it in place.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then ownership came from the release's record, so a recreated resource was updated or pruned without `--adopt`, and two releases with the same name in different namespaces looked like one owner.
+Since v0.0.1-dev.149. Before that, ownership came from the release's record, so a recreated resource was updated or pruned without `--adopt`, and two releases with the same name in different namespaces looked like one owner.
 
 </Note>
 
@@ -162,9 +162,9 @@ Casting a changed service updates it in place: it keeps its identity, its genera
 - **`--atomic` rolls back more than it changed.** The rollback puts the previous spec back and replaces instances that are older than it. Instances the failed cast never touched count as older, so a failure after replacing one of six instances rolls all six. The rollback is budgeted like any update, so availability holds, but expect more churn than the failure caused ([rune#263](https://github.com/runestack/rune/issues/263)). A rollback does not recreate a pruned `reclaimPolicy: delete` volume, because its storage is already gone; it reports that volume as not restored. Volumes with `reclaimPolicy: retain` are restored.
 - **`--force` does nothing yet.** The flag is parsed but never sent ([rune#260](https://github.com/runestack/rune/issues/260)). To roll a service whose image tag moved but whose spec did not, run [`rune restart`](/cli/restart-stop) on it (`imagePull` defaults to `always`, so the replacements pull the new image).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then a cast onto a service still being torn down is refused outright, and a rollback can recreate the record of a pruned delete-policy volume.
+Since v0.0.1-dev.149. Before that, a cast onto a service still being torn down is refused outright, and a rollback can recreate the record of a pruned delete-policy volume.
 
 </Note>
 

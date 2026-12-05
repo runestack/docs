@@ -27,6 +27,14 @@ Since v0.0.1-dev.148. Before that, a wrong-typed value can crash `runed` and unk
 
 </Note>
 
+Runefile keys that nothing read are gone from the schema, so they are now reported as unknown: `client.timeout`, `client.retries`, top-level `namespace`, `resources.cpu.*` and `resources.memory.*` defaults, `auth.api_keys`, `auth.provider`, `auth.token`, `plugins.dir` and `plugins.enabled`. Setting them never did anything; delete them. The `RUNE_AUTH_API_KEYS` environment variable went with them.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149.
+
+</Note>
+
 ## Addresses and exposure
 
 Default config binds to all interfaces:
@@ -54,9 +62,9 @@ rune login local --server localhost:7863 --token-file ./tok
 
 Without TLS, every bearer token crosses the wire in plaintext, so don't expose the gRPC port to an untrusted network. `runed` can serve gRPC over TLS (`server.tls`, see the [runefile reference](/reference/runefile#server-tls)); pin its certificate from the CLI with `rune context trust` (see [Security](/operations/security#tls)). Without TLS, keep the port on loopback and use the SSH tunnel above.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148.
+Since v0.0.1-dev.149.
 
 </Note>
 
@@ -86,9 +94,9 @@ config:
 
 These cap the size of a whole secret or configmap and the length of its key names — useful when handing tokens to less-trusted CI bots. Tune up only if you actually need bigger payloads (e.g., larger TLS certs). Limits are enforced when an object is created or updated; an existing object over a lowered limit stays readable and is rejected on its next write.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then the snake_case keys above were ignored (the 1 MiB and 256 defaults always applied), and only the run-together `maxobjectbytes` / `maxkeynamelength` spellings took effect.
+Since v0.0.1-dev.149. Before that, the snake_case keys above were ignored (the 1 MiB and 256 defaults always applied), and only the run-together `maxobjectbytes` / `maxkeynamelength` spellings took effect.
 
 </Note>
 

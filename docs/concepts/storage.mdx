@@ -136,9 +136,9 @@ overridable per-volume:
   if it fails during an immediate reclaim (nothing mounted the volume) it is
   only logged and not retried.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.149">
 
-On `dev`; ships after v0.0.1-dev.148. Until then `delete` never removed a volume's backing storage on the default store (the disk outlived the volume row).
+Since v0.0.1-dev.149. Before that, `delete` never removed a volume's backing storage on the default store (the disk outlived the volume row).
 
 </Note>
 
@@ -228,8 +228,9 @@ Driver `Provision` requests carry topology labels for placement-aware backends:
 - **Creating a missing host directory is opt-in** — `local-host` will not
   create a missing `hostPath` unless
   `runefile.[storage.drivers.local-host].allowCreateMissing = true`.
-  `runed --dev-mode` overlays both knobs to a developer-friendly default
-  (`~/.rune/volumes` allowlist, `allowCreateMissing = true`).
+  `runed --dev-mode` fills in both knobs with a developer-friendly default
+  (`~/.rune/volumes` allowlist, `allowCreateMissing = true`) where you haven't
+  set them.
 - **Default-class invariant** — exactly one `StorageClass` may carry
   `default: true`. The API server demotes the previous default on write.
 - **RBAC** — promoting a `StorageClass` to default and `--cascade` deletes
