@@ -61,10 +61,10 @@ Code map:
 
 ## How a `rune cast` flows through the system
 
-1. **CLI** parses YAML, validates locally with `rune lint` rules, sends `CreateService` (or `UpdateService`) over gRPC.
+1. **CLI** renders and lints the files locally, asks the server for a plan (`ReleaseService.PlanSpec`), then sends the whole cast as a release (`ReleaseService.Cast`) over gRPC. It does not call `CreateService`.
 2. **Auth interceptor** extracts the bearer token, looks it up in `TokenRepo`, attaches `AuthInfo` to the context.
-3. **RBAC interceptor** evaluates the subject's policies against (resource=`service`, verb=`create`, namespace=`default`).
-4. **Service handler** validates, then calls `serviceRepo.Create(...)` to persist desired state in BadgerDB.
+3. **RBAC interceptor** evaluates the subject's policies against (resource=`releases`, verb=`create`). Before anything is applied, the release controller then checks the verb each planned change needs on its own resource: `create` for a new resource, `update` for a changed or adopted one, `delete` for a pruned one, each in that resource's namespace.
+4. **Release controller** (`pkg/releasectl`) plans against the live resources, then applies them in order: services are written through the orchestrator in-process (`CreateService` or `UpdateServiceFunc` on the orchestrator, not the RPC), which persists desired state in BadgerDB. It then verifies the rollout and prunes.
 5. **Service controller** sees the new resource (via watch), reconciles desired vs. actual: it computes how many instances should exist and emits instance creates.
 6. **Instance controller** picks up new instances, calls into the **Runner Manager**, which dispatches to the Docker runner (or the process runner).
 7. **Health controller** schedules probes; results update instance status; failures cascade into restarts.
