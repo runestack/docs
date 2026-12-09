@@ -216,9 +216,9 @@ storage:
 
 With it, `runed` unmounts and detaches every volume when it stops. The default is `false`.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then `runed` unmounted and detached every volume when it stopped, even though the containers using them kept running with the disk taken away.
+Since v0.0.1-dev.150. Before that, `runed` unmounted and detached every volume when it stopped, even though the containers using them kept running with the disk taken away.
 
 </Note>
 
@@ -1049,9 +1049,9 @@ rune restart web -n prod
 
 Not covered yet: `rune volume delete` still unmounts a volume under running containers ([rune#370](https://github.com/runestack/rune/issues/370)); the instance start and restart API calls don't check the volume ([rune#373](https://github.com/runestack/rune/issues/373)); `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then a new instance rebound the volume to its own node without checking who was using it, `rune volume detach` refused only while the volume was `Bound`, and `rune scale` didn't check `claim:` volumes.
+Since v0.0.1-dev.150. Before that, a new instance rebound the volume to its own node without checking who was using it, `rune volume detach` refused only while the volume was `Bound`, and `rune scale` didn't check `claim:` volumes.
 
 </Note>
 

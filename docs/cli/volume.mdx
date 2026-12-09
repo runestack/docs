@@ -127,9 +127,9 @@ detach: volume prod/web-data is in use by instance prod/web-1 (Running); pass --
 
 See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then detach refused only a volume that was `Bound`, whether or not anything was using it.
+Since v0.0.1-dev.150. Before that, detach refused only a volume that was `Bound`, whether or not anything was using it.
 
 </Note>
 

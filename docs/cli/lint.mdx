@@ -49,9 +49,9 @@ It tells the difference between a runefile and a service spec by content, not fi
 
 Lint uses the CLI's own copy of the schema, so keep your CLI at the same version as your server.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then lint checked runefiles against a separate, looser key list: a nested typo or a key that is only valid at another depth could pass, and `rune lint` could call a valid runefile "not a rune config". Detection also changes: a file named `runefile.toml`, `runefile.yaml` or `runefile.yml` is always treated as a runefile; any other file is judged by content, and a castfile-only key rules it out as a runefile (otherwise its runefile sections must be all of its keys, or at least two).
+Since v0.0.1-dev.150. Before that, lint checked runefiles against a separate, looser key list: a nested typo or a key that is only valid at another depth could pass, and `rune lint` could call a valid runefile "not a rune config". Detection also changes: a file named `runefile.toml`, `runefile.yaml` or `runefile.yml` is always treated as a runefile; any other file is judged by content, and a castfile-only key rules it out as a runefile (otherwise its runefile sections must be all of its keys, or at least two).
 
 </Note>
 

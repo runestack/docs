@@ -84,15 +84,21 @@ rune context trust [context-name]     # defaults to the current context
 rune context trust prod --yes         # pin without the prompt
 ```
 
-Connects to the context's server, shows the SPKI fingerprint of the certificate it presents, and on confirmation turns TLS on for the context and pins that fingerprint. See [Security: connecting the CLI over TLS](/operations/security#connecting-the-cli-over-tls). Without a terminal it fails unless you pass `--yes`. In CI, write `tls: true` and `caFingerprint` into the context yourself, with the fingerprint from the server's startup log, rather than trusting whatever the first connection presents. Both are needed: a pin or `caFile` alone does not turn TLS on, and without TLS it is ignored and the token goes out in plaintext.
+Connects to the context's server, shows the SPKI fingerprint of the certificate it presents, and on confirmation turns TLS on for the context and pins that fingerprint. See [Security: connecting the CLI over TLS](/operations/security#connecting-the-cli-over-tls). Without a terminal it fails unless you pass `--yes`. In CI, write `caFingerprint` into the context yourself, with the fingerprint from the server's startup log, rather than trusting whatever the first connection presents. A pin or `caFile` on the context's own server turns TLS on by itself, so `tls: true` is optional alongside them.
 
-TLS has no `--tls-*` flags on `rune login` or `rune context set`: it lives in the context's `tls`, `caFingerprint`, `caFile` and `insecurePlaintext` fields (below). A `grpcs://` address given to `rune login --server` turns TLS on; `rune context set --server grpcs://…` drops the scheme, so follow it with `rune context trust`. `rune login` keeps those fields on an existing context.
+TLS has no `--tls-*` flags on `rune login` or `rune context set`: it lives in the context's `tls`, `caFingerprint`, `caFile` and `insecurePlaintext` fields (below). A `grpcs://` address given to `rune login --server` or `rune context set --server` turns TLS on and is stored as `host:port` with `tls: true`. `rune login` keeps those fields on an existing context.
 
 If you change a context's server, both the pin and `caFile` are cleared (with a note, if either was set) and TLS stays on. `rune login <ctx> --server <new>` verifies the new server over TLS with no pin, which fails against a self-signed certificate and saves nothing. Use `rune login <ctx> --server <new> --token-file … --no-verify` (or `rune context set`), then `rune context trust <ctx>`.
 
 <Note title="Since v0.0.1-dev.149">
 
 Since v0.0.1-dev.149.
+
+</Note>
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, a pin or `caFile` was ignored unless `tls: true` was also set, so a hand-written pin sent the token in plaintext, and `rune context set --server grpcs://…` dropped the scheme and left TLS off.
 
 </Note>
 
@@ -120,9 +126,9 @@ contexts:
     defaultNamespace: prod
     token: <bearer>
     refreshToken: <grant>             # set by `rune login --refresh` / --enroll
-    tls: true                         # needed for the pin or caFile to apply
-    caFingerprint: sha256:9f2c…       # SPKI pin, written by `rune context trust`; only used when tls is true
-    # caFile: /etc/rune/ca.pem        # PEM bundle for a private CA; needs tls: true (the pin wins if both are set)
+    tls: true                         # written by `rune context trust`; a pin or caFile implies it
+    caFingerprint: sha256:9f2c…       # SPKI pin, written by `rune context trust`
+    # caFile: /etc/rune/ca.pem        # PEM bundle for a private CA (the pin wins if both are set)
     # insecurePlaintext: true         # silence the plaintext warning
 ```
 

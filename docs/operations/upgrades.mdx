@@ -162,9 +162,9 @@ rune version
 
 **Service workload containers keep running** — they're independent Docker containers, not in runed's data path. Their TCP listeners stay up; whatever was talking to them via container IPs continues unaffected. Their volumes stay mounted too, and `runed` adopts them when it comes back (see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart)).
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then `runed` unmounted and detached volumes on every stop, including the one in an upgrade.
+Since v0.0.1-dev.150. Before that, `runed` unmounted and detached volumes on every stop, including the one in an upgrade.
 
 </Note>
 
