@@ -180,7 +180,7 @@ another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); r
 
 ## Server-side validation
 
-The server validates the whole cast payload before planning, so a bad spec is refused with an invalid-argument error and nothing is recorded, whatever client sent it. Label keys starting with `rune.` are reserved: a cast or API write can't add or change one, and labels already stored on a service are left alone.
+The server validates the whole cast payload before planning, so a bad spec is refused with an invalid-argument error and nothing is recorded, whatever client sent it. Label keys starting with `rune.` are reserved: a cast or API write can't add or change one. That check runs after planning but still before anything is written. A reserved label a service already carries can be sent again unchanged, so services labelled before the rule keep working, and a client may still remove one.
 
 <Note title="Since v0.0.1-dev.150">
 

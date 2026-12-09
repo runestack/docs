@@ -44,7 +44,7 @@ rune context trust prod
 
 `trust` connects to the context's server, shows the fingerprint, and, after you confirm, turns TLS on for the context and stores the pin (`tls: true`, `caFingerprint: sha256:…`). Pinning on first use trusts whatever the first connection presents, so compare the fingerprint with the one in the server log.
 
-**In CI**, don't use `rune context trust --yes`. Write `caFingerprint: sha256:…` into the context, with the fingerprint taken from the server log (see the [context file layout](/cli/login-config#config-file-layout)). A pin on the context's own server turns TLS on by itself; it is never applied to an `--api-server` override to another host.
+**In CI**, don't use `rune context trust --yes`. Write `caFingerprint: sha256:…` into the context, with the fingerprint taken from the server log (see the [context file layout](/cli/login-config#config-file-layout)). A pin on the context's own server turns TLS on by itself; it is never applied to an `--api-server` override to another host. That override is dialed without TLS unless its address starts with `grpcs://`, so the token goes out in plaintext with only the [plaintext warning](#the-plaintext-warning).
 
 **Private CA:** set `caFile` (a PEM bundle) instead of a pin; it turns TLS on too. If both a pin and `caFile` are set, the pin wins.
 
@@ -62,7 +62,7 @@ Run `trust` after the change, not before, or it pins the old server. Otherwise `
 **An untrusted certificate fails fast.** `rune login` checks the TLS handshake first, so a self-signed, expired or unknown-CA certificate is reported within about a second, with the commands to run, instead of hanging for the 30-second dial budget:
 
 ```text
-server certificate for prod.example.com:7863 isn't trusted: run `rune login prod --server prod.example.com:7863 --token-file … --no-verify`, then `rune context trust prod` to pin it (or pass a CA you trust): <cause>
+server certificate for prod.example.com:7863 isn't trusted: run `rune login prod --server prod.example.com:7863 --token-file '…' --no-verify`, then `rune context trust prod` to pin it (or pass a CA you trust): <cause>
 ```
 
 A certificate issued for another name gets a different message, which says not to pin it. With `--enroll` or `--refresh` the exchange can't be skipped with `--no-verify`, so the message tells you to create and pin the context first.
