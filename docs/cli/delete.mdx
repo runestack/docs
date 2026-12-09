@@ -24,7 +24,7 @@ rune delete status <id>         # inspect a specific deletion op
 # Delete a service
 rune delete api
 
-# Force-delete (ignore "in use" errors)
+# Skip the confirmation prompt
 rune delete api --force
 
 # Delete a secret / configmap
@@ -44,12 +44,22 @@ rune delete status <id>
 | Flag              | Default | Notes                                            |
 | ----------------- | ------- | ------------------------------------------------ |
 | `-n, --namespace` | context | Target namespace.                                |
-| `--force`         | false   | Skip "in use" / "non-empty" checks.              |
+| `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
 | `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
 | `--wait`          | `true`  | Wait for deletion to complete.                   |
 | `--no-wait`       | false   | Return immediately with a deletion op ID.         |
 | `--timeout`       | `5m`    | Wait timeout.                                    |
 | `-o, --output`    | `table` | `table`, `json`, `yaml`.                         |
+
+## Deleting a volume
+
+`rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` has no effect on the volume: it never deletes one that is in use, so use `rune delete volume --force` or `rune volume delete --force` for that.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.150.
+
+</Note>
 
 ## Behavior
 
