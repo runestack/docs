@@ -82,7 +82,7 @@ service:
 ```
 
 - One volume, one mount, shared across replicas.
-- For RWO drivers, this requires `scale: 1`. Cast-time error otherwise, and `rune scale` refuses to go past 1.
+- This requires `scale: 1`, whatever the access mode. Cast-time error otherwise, and `rune scale` refuses to go past 1.
 - Cross-namespace claims use the FQDN form: `name: shared.common.rune`.
 
 ### `claimTemplate` — Rune auto-provisions one volume per replica

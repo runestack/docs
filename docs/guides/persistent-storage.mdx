@@ -1023,7 +1023,7 @@ Detach refuses while an instance still uses the volume; see [One writer per volu
 
 ## One writer per volume
 
-A new instance never takes a volume from an instance that may still be using it. On a `ReadWriteOnce` volume only one instance writes; read-only mounts, and volumes whose access mode is `ReadOnlyMany` or `ReadWriteMany`, are shared by instances on the node the volume is bound to. An instance that is refused fails to start with reason `VolumeClaimed` and retries; its message names the holder and the way out:
+A new instance never takes a volume from an instance that may still be using it. On a `ReadWriteOnce` volume only one instance writes; read-only mounts, and volumes whose access mode is `ReadOnlyMany` or `ReadWriteMany`, are shared by instances on the node the volume is bound to. An instance that is refused fails to start with reason `VolumeClaimed` and retries. Its message names the holder; across nodes it also gives the way out:
 
 ```text
 volume prod/web-data is in use by instance prod/web-1 (Running) on node node-abc:
@@ -1032,7 +1032,7 @@ web-data -n prod --force` once that node is gone, then `rune restart` this
 service if its instance has stalled
 ```
 
-If its create attempts run out, the instance sits in `Stalled` until you [`rune restart`](/cli/restart-stop#recovering-instances-stuck-in-create) the service. The same check applies to:
+On the same node the message ends "so only one instance may write it", with no hint; stop the holder or scale it down. If its create attempts run out, the instance sits in `Stalled` until you [`rune restart`](/cli/restart-stop#recovering-instances-stuck-in-create) the service. The same check applies to:
 
 - **`rune volume detach`.** Without `--force` it refuses while an instance still uses the volume, because clearing the binding unmounts the disk under that instance and lets another node bind it. `--force` skips the check.
 - **Deleting a service.** A volume the service owned or held is left as it is, still bound, while another service's instance uses it. If the service owns the volume, the deletion waits and the service shows reason `VolumeInUse`, naming the instance. Stop that instance, or run `rune delete service <name> --abandon-finalizers` ([Stuck deletions](/cli/delete#stuck-deletions)), which leaves the volume behind.
@@ -1042,12 +1042,12 @@ If its create attempts run out, the instance sits in `Stalled` until you [`rune 
 
 ```sh
 rune volume detach web-data -n prod --force
-rune restart web
+rune restart web -n prod
 ```
 
 `--force` risks data loss if the old holder is in fact still writing, so run it only once the node is gone. `rune restart` is needed only if the replacement instance is already `Stalled`.
 
-Not covered yet: `rune volume delete` still unmounts a volume under running containers ([rune#370](https://github.com/runestack/rune/issues/370)); `rune instance start` and `rune instance restart` don't check the volume ([rune#373](https://github.com/runestack/rune/issues/373)); `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
+Not covered yet: `rune volume delete` still unmounts a volume under running containers ([rune#370](https://github.com/runestack/rune/issues/370)); the instance start and restart API calls don't check the volume ([rune#373](https://github.com/runestack/rune/issues/373)); `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
 
 <Note title="Unreleased">
 
