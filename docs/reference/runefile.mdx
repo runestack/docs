@@ -221,7 +221,7 @@ no runefile knobs (its API token is sourced from
 | `registries[]`                | —       | Registry credentials; see below.                                   |
 | `disable_ambient_registry_auth` | `false` | Skip the ambient credentials described below.                    |
 
-`runed` starts both the Docker and the process runner when it can; a service chooses with its `runtime`. There is no runefile switch to turn one off. The mount permission modes `secret_dir_mode`, `secret_file_mode`, `config_dir_mode` and `config_file_mode` are also accepted (integers).
+`runed` starts both the Docker and the process runner when it can; a service chooses with its `runtime` (a castfile can't set `runtime` yet, [rune#362](https://github.com/runestack/rune/issues/362)). There is no runefile switch to turn one off. The mount permission modes `secret_dir_mode`, `secret_file_mode`, `config_dir_mode` and `config_file_mode` are also accepted (integers).
 
 ### docker.registries[]
 

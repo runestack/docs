@@ -5,6 +5,12 @@ lede: Run native processes (no Docker) under Rune. Useful for legacy binaries, a
 
 Not everything is a container. Rune ships a process runner alongside the Docker runner, so you can supervise a native binary the same way you'd supervise a container.
 
+<Warning title="Process services can't be cast yet">
+
+A castfile can't create a process service today. `process` and `runtime` are rejected as unknown fields (`unknown field 'process' in service specification`), and nothing builds a process spec from a service, so the process runner would refuse the instance anyway. Tracked in [rune#362](https://github.com/runestack/rune/issues/362). The examples on this page show the intended shape, not something that works yet.
+
+</Warning>
+
 ## When to use it
 
 - Legacy binaries that don't containerize cleanly.

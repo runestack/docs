@@ -120,7 +120,7 @@ Always back up the KEK separately from the database. Lose the KEK, lose all secr
 
 ## Runners
 
-`runed` starts both the Docker runner and the process runner when it can, and each service picks one with its `runtime`. There is no runefile switch to disable either. On a host without Docker, container services fail with a clear error and process services keep working. Docker tuning keys are under [`docker`](/reference/runefile#docker).
+`runed` starts both the Docker runner and the process runner when it can, and each service picks one with its `runtime` (a castfile can't set `runtime` yet, [rune#362](https://github.com/runestack/rune/issues/362)). There is no runefile switch to disable either. On a host without Docker, container services fail with a clear error and process services keep working. Docker tuning keys are under [`docker`](/reference/runefile#docker).
 
 ## Registries
 

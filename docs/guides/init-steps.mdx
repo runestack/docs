@@ -136,7 +136,7 @@ initSteps:
 
 ## 4. Process runner specifics
 
-When the parent service uses `runtime: process` instead of containers,
+When the parent service uses `runtime: process` instead of containers (not possible through a castfile yet, [rune#362](https://github.com/runestack/rune/issues/362)),
 init steps inherit that — they run as subprocesses of `runed` under
 the parent's working directory, environment, and security context.
 

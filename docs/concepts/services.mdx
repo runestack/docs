@@ -62,7 +62,7 @@ service:
     workdir: /var/lib/agent
 ```
 
-The Docker runner pulls the image and manages container lifecycle. The process runner forks/execs and tracks the PID. Most commands (`logs`, `exec`, `scale`, `restart`) work uniformly across both.
+The Docker runner pulls the image and manages container lifecycle. The process runner forks/execs and tracks the PID. Process services can't be created through a castfile yet ([rune#362](https://github.com/runestack/rune/issues/362)). The process example above is the intended shape, not something a castfile accepts today. Most commands (`logs`, `exec`, `scale`, `restart`) work uniformly across both.
 
 ## Scale
 
