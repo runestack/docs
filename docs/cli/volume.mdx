@@ -19,7 +19,7 @@ consume them via `claim` / `claimTemplate`.
 | `rune volume list`                   | List volumes in a namespace.                         |
 | `rune volume get <name>`             | Show one volume's full status.                       |
 | `rune volume delete <name>`          | Delete the row; reclaim policy decides the rest.     |
-| `rune volume detach <name>`          | Clear `Bound` state so a replacement can attach.     |
+| `rune volume detach <name>`          | Clear `Bound` state so a replacement can attach. Refuses while an instance uses the volume unless `--force`. |
 | `rune volume retry-provision <name>` | Re-drive a `Failed`/`Stalled` volume back to `Pending`. |
 | `rune volume restore <name>`         | Provision a new volume from a snapshot.              |
 
@@ -44,6 +44,9 @@ rune volume delete web-data
 
 # Volume stuck Bound after the instance vanished — break the bind
 rune volume detach pgdata-postgres-1 -n prod
+
+# Its holder was on a node that is gone — force it
+rune volume detach pgdata-postgres-1 -n prod --force
 
 # Provisioning failed — fix the underlying problem, then re-drive
 rune volume retry-provision pgdata-postgres-1 -n prod
@@ -103,11 +106,32 @@ must already exist unless `[storage.drivers.local-host] allowCreateMissing = tru
 | `-n, --namespace`   | `default` | Target namespace.              |
 | `-o, --output`      | `table`   | `table`, `json`, `yaml`.       |
 
-### `delete <name>` / `detach <name>` / `retry-provision <name>`
+### `delete <name>` / `retry-provision <name>`
 
 | Flag                | Default   | Notes                          |
 | ------------------- | --------- | ------------------------------ |
 | `-n, --namespace`   | `default` | Target namespace.              |
+
+### `detach <name>`
+
+| Flag                | Default   | Notes                                                                 |
+| ------------------- | --------- | --------------------------------------------------------------------- |
+| `-n, --namespace`   | `default` | Target namespace.                                                     |
+| `--force`           | `false`   | Detach even while an instance uses the volume (data-loss risk). Use it for a holder stuck on a lost node. |
+
+Without `--force`, detach refuses while an instance that may be running uses the volume:
+
+```text
+detach: volume prod/web-data is in use by instance prod/web-1 (Running); pass --force to override (data-loss risk)
+```
+
+See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then detach refused only a volume that was `Bound`, whether or not anything was using it.
+
+</Note>
 
 ### `restore <name>`
 
