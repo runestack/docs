@@ -168,6 +168,26 @@ Since v0.0.1-dev.149. Before that, a cast onto a service still being torn down i
 
 </Note>
 
+## Concurrent casts
+
+One cast or uninstall runs per release at a time. A second `rune cast` or `rune release delete` of the same release fails at once instead of queuing:
+
+```text
+another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); retry when it finishes
+```
+
+(`an uninstall of …` when the holder is an uninstall.) With `--detach` the lock is held until the background apply finishes. A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
+
+## Server-side validation
+
+The server validates the whole cast payload before planning, so a bad spec is refused with an invalid-argument error and nothing is recorded, whatever client sent it. Label keys starting with `rune.` are reserved: a cast or API write can't add or change one, and labels already stored on a service are left alone.
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, two casts of one release could both plan the same revision and overwrite each other's record, and the server trusted the payload as sent.
+
+</Note>
+
 ## Detach
 
 `--detach` returns as soon as the cast is accepted instead of waiting for rollout.

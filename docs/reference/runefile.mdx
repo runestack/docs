@@ -173,9 +173,9 @@ reference](/reference/storage-resources).
 
 Under `runed --dev-mode`, `localVolumeRoot` defaults to `~/.rune/volumes`, `allowCreateMissing` to `true`, and `~/.rune/volumes` is added to `hostPathAllowlist`. These apply only where you haven't set the value: your own `localVolumeRoot` and `allowCreateMissing` are kept, and your `hostPathAllowlist` entries stay (the dev root is appended). The startup log line `Dev-mode storage overlay applied` shows the values in effect.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.150">
 
-On `dev`; ships after v0.0.1-dev.149. Until then `--dev-mode` replaced an operator's `localVolumeRoot` with `~/.rune/volumes`, could override `allowCreateMissing: false`, and dropped their `hostPathAllowlist`.
+Since v0.0.1-dev.150. Before that, `--dev-mode` replaced an operator's `localVolumeRoot` with `~/.rune/volumes`, could override `allowCreateMissing: false`, and dropped their `hostPathAllowlist`.
 
 </Note>
 
