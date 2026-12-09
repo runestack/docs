@@ -1048,13 +1048,21 @@ rune restart web -n prod
 
 `--force` risks data loss if the old holder is in fact still writing, so run it only once the node is gone. `rune restart` is needed only if the replacement instance is already `Stalled`.
 
-**Starting an instance by hand.** The instance start and restart API calls (they have no CLI command of their own) now run the same check, before they stop or start anything, so a restart that can't start again leaves the instance as it was. They refuse an instance that is `Failed` or `Deleted`, since a replacement may hold its volumes; a volume that is gone, bound to another node, claimed by another instance, or (when the server binds volumes) not bound at all; and any volume the in-use rule above would refuse. Each message ends with the command to use instead, `rune restart <service> -n <ns>`, which goes through the orchestrator and binds the volumes properly:
+**Starting an instance by hand.** The instance start and restart API calls (they have no CLI command of their own) run a similar check before they stop or start anything, so a restart that can't start again leaves the instance as it was. They refuse:
 
-```text
-volume prod/web-data is claimed by instance prod/web-1, and the volume is ReadWriteOnce; `rune restart web -n prod` instead
-```
+- an instance that is `Failed` or `Deleted`, since a replacement may hold its volumes, and a volume that no longer exists;
+- a volume bound to another node, or, when the server binds volumes, one that isn't bound at all;
+- a `ReadWriteOnce` writer when the volume is claimed by another instance:
 
-An instance counts as a user of its volumes from before it binds them, while it is still starting, so a delete or detach at that moment is refused as well.
+  ```text
+  volume prod/web-data is claimed by instance prod/web-1, and the volume is ReadWriteOnce; `rune restart web -n prod` instead
+  ```
+
+- any volume the in-use rule above would refuse, with that rule's message.
+
+Most of these point at `rune restart <service> -n <ns>` (`rune restart` its service, when the instance has none), which goes through the orchestrator and binds the volumes properly. The in-use refusals end as described above instead.
+
+Two limits. A container started through the API keeps its stored status ([rune#384](https://github.com/runestack/rune/issues/384)), so one stored as `Stopped`, `Exited`, `Failed`, `Stalled` or `Deleted` is invisible to `rune volume delete` and `rune volume detach`, which can then unmount the volume under it. And an instance counts as a user of its volumes from before it binds them, while it is still `Pending`, so a delete or detach at that moment is refused; if `runed` crashed and left an instance `Pending`, they keep refusing until it is reaped or you pass `--force`.
 
 Not covered yet: `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
 

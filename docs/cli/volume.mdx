@@ -128,7 +128,11 @@ Deleting unmounts the volume, so without `--force` it refuses while an instance 
 delete: volume prod/web-data is in use by instance prod/web-1 (Running) on node node-abc; `rune volume delete --force` deletes it anyway (data-loss risk)
 ```
 
-The check marks the volume `Released` before deleting the row. If something binds the volume in between, the delete stops with `changed while deleting`; run it again.
+The check marks the volume `Released` before it deletes the row. After that the volume stays `Released`, and unmounted, whatever happens next, so run the delete again if it stops:
+
+- `delete: volume prod/web-data changed while deleting; retry`: the row changed before it was marked, and nothing was done.
+- `…changed while deleting; it is marked Released, run the delete again`: the row was written after it was marked.
+- `…is marked Released and unmounted but its row remains; run the delete again: <cause>`: the final delete failed.
 
 <Note title="Unreleased">
 
