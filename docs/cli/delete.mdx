@@ -82,6 +82,8 @@ It refuses two cases:
 
 - A service that is still removing its instances (`service default/api is still removing its instances; wait for that to finish, then retry`). Instance cleanup never gets stuck, and abandoning it would leave containers nothing reaps.
 
+A service whose teardown is held by `VolumeInUse` (another service's instance still uses a volume it owns) is the case this is for when you can't stop that instance: the volume stays, with its data. See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
+
 What the skipped cleanup would have removed is left for you, and the command warns about it. In particular, volumes the service owned stay in place, with their data. A later cast of a service with the same name binds them again; if you don't want that, delete them first with `rune delete volume <name>`.
 
 <Note title="Since v0.0.1-dev.148">

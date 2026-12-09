@@ -34,6 +34,13 @@ rune scale my-service 0 -d         # detach (fire-and-forget)
 - Setting `<replicas>` to `0` stops the service without deleting it. Same as `rune stop`.
 - Gradual scale aborts on health failure and rolls back (unless you disabled rollback).
 - The scale operation is idempotent — re-running with the same target is a no-op.
+- A service with a `claim:` volume (one existing volume) can't be scaled past 1, the same rule `rune cast` applies; use `claimTemplate` for a volume per replica. Scaling down is always allowed.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.149. Until then `rune scale` accepted a higher replica count and the extra replicas stalled waiting for the volume.
+
+</Note>
 
 ## See also
 

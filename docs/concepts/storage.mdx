@@ -82,7 +82,7 @@ service:
 ```
 
 - One volume, one mount, shared across replicas.
-- For RWO drivers, this requires `scale: 1`. Cast-time error otherwise.
+- For RWO drivers, this requires `scale: 1`. Cast-time error otherwise, and `rune scale` refuses to go past 1.
 - Cross-namespace claims use the FQDN form: `name: shared.common.rune`.
 
 ### `claimTemplate` — Rune auto-provisions one volume per replica
@@ -115,6 +115,8 @@ service:
 | `ReadWriteOnce`  | RWO          | One writer at a time. The default for block storage. |
 | `ReadOnlyMany`   | ROX          | Many concurrent read-only mounters.                  |
 | `ReadWriteMany`  | RWX          | Many concurrent read-write mounters (NFS-class).     |
+
+On a `ReadWriteOnce` volume Rune lets one instance write at a time: a second instance is refused with a message naming the holder. See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
 
 Drivers advertise the modes they support via `Capabilities.AccessModes`. The
 API server rejects writes that demand a mode the chosen driver doesn't
