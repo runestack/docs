@@ -1036,6 +1036,7 @@ On the same node the message ends "so only one instance may write it", with no h
 
 - **`rune volume detach`.** Without `--force` it refuses while an instance still uses the volume, because clearing the binding unmounts the disk under that instance and lets another node bind it. `--force` skips the check.
 - **Deleting a service.** A volume the service owned or held is left as it is, still bound, while another service's instance uses it. If the service owns the volume, the deletion waits and the service shows reason `VolumeInUse`, naming the instance. Stop that instance, or run `rune delete service <name> --abandon-finalizers` ([Stuck deletions](/cli/delete#stuck-deletions)), which leaves the volume behind.
+- **`rune volume delete`.** It refuses while an instance still uses the volume, because deleting unmounts the disk under it. `--force` deletes it anyway.
 - **`rune scale`.** A service with a `claim:` volume can't be scaled past one replica, the same rule `rune cast` applies. Scaling down is always allowed.
 
 **A lost node.** The instances that were on it still show `Running`, so a `ReadWriteOnce` volume they held stays claimed. Once the node is really gone, free the volume and re-arm the replacement:
@@ -1047,11 +1048,25 @@ rune restart web -n prod
 
 `--force` risks data loss if the old holder is in fact still writing, so run it only once the node is gone. `rune restart` is needed only if the replacement instance is already `Stalled`.
 
-Not covered yet: `rune volume delete` still unmounts a volume under running containers ([rune#370](https://github.com/runestack/rune/issues/370)); the instance start and restart API calls don't check the volume ([rune#373](https://github.com/runestack/rune/issues/373)); `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
+**Starting an instance by hand.** The instance start and restart API calls (they have no CLI command of their own) now run the same check, before they stop or start anything, so a restart that can't start again leaves the instance as it was. They refuse an instance that is `Failed` or `Deleted`, since a replacement may hold its volumes; a volume that is gone, bound to another node, claimed by another instance, or (when the server binds volumes) not bound at all; and any volume the in-use rule above would refuse. Each message ends with the command to use instead, `rune restart <service> -n <ns>`, which goes through the orchestrator and binds the volumes properly:
+
+```text
+volume prod/web-data is claimed by instance prod/web-1, and the volume is ReadWriteOnce; `rune restart web -n prod` instead
+```
+
+An instance counts as a user of its volumes from before it binds them, while it is still starting, so a delete or detach at that moment is refused as well.
+
+Not covered yet: `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
 
 <Note title="Since v0.0.1-dev.150">
 
 Since v0.0.1-dev.150. Before that, a new instance rebound the volume to its own node without checking who was using it, `rune volume detach` refused only while the volume was `Bound`, and `rune scale` didn't check `claim:` volumes.
+
+</Note>
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.150. Until then `rune volume delete` unmounted a volume under running containers, the instance start and restart API calls didn't check the volume, and detach and delete didn't see an instance that was still starting.
 
 </Note>
 

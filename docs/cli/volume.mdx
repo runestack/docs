@@ -18,7 +18,7 @@ consume them via `claim` / `claimTemplate`.
 | ------------------------------------ | ---------------------------------------------------- |
 | `rune volume list`                   | List volumes in a namespace.                         |
 | `rune volume get <name>`             | Show one volume's full status.                       |
-| `rune volume delete <name>`          | Delete the row; reclaim policy decides the rest.     |
+| `rune volume delete <name>`          | Delete the row; reclaim policy decides the rest. Refuses while an instance uses the volume unless `--force`. |
 | `rune volume detach <name>`          | Clear `Bound` state so a replacement can attach. Refuses while an instance uses the volume unless `--force`. |
 | `rune volume retry-provision <name>` | Re-drive a `Failed`/`Stalled` volume back to `Pending`. |
 | `rune volume restore <name>`         | Provision a new volume from a snapshot.              |
@@ -41,6 +41,9 @@ rune cast web-data.yaml
 
 # Delete (reclaim policy applies — see storage concept)
 rune volume delete web-data
+
+# Delete one an instance still uses (data-loss risk)
+rune volume delete web-data --force
 
 # Volume stuck Bound after the instance vanished — break the bind
 rune volume detach pgdata-postgres-1 -n prod
@@ -106,11 +109,32 @@ must already exist unless `[storage.drivers.local-host] allowCreateMissing = tru
 | `-n, --namespace`   | `default` | Target namespace.              |
 | `-o, --output`      | `table`   | `table`, `json`, `yaml`.       |
 
-### `delete <name>` / `retry-provision <name>`
+### `retry-provision <name>`
 
 | Flag                | Default   | Notes                          |
 | ------------------- | --------- | ------------------------------ |
 | `-n, --namespace`   | `default` | Target namespace.              |
+
+### `delete <name>`
+
+| Flag                | Default   | Notes                                                                 |
+| ------------------- | --------- | --------------------------------------------------------------------- |
+| `-n, --namespace`   | `default` | Target namespace.                                                     |
+| `--force`           | `false`   | Delete even while an instance uses the volume (data-loss risk).       |
+
+Deleting unmounts the volume, so without `--force` it refuses while an instance that may be running uses it:
+
+```text
+delete: volume prod/web-data is in use by instance prod/web-1 (Running) on node node-abc; `rune volume delete --force` deletes it anyway (data-loss risk)
+```
+
+The check marks the volume `Released` before deleting the row. If something binds the volume in between, the delete stops with `changed while deleting`; run it again.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.150. Until then delete had no check and no `--force`: it unmounted the volume under running containers.
+
+</Note>
 
 ### `detach <name>`
 
@@ -119,7 +143,7 @@ must already exist unless `[storage.drivers.local-host] allowCreateMissing = tru
 | `-n, --namespace`   | `default` | Target namespace.                                                     |
 | `--force`           | `false`   | Detach even while an instance uses the volume (data-loss risk). Use it for a holder stuck on a lost node. |
 
-Without `--force`, detach refuses while an instance that may be running uses the volume:
+Without `--force`, detach refuses while an instance that may be running uses the volume, including one that is still starting:
 
 ```text
 detach: volume prod/web-data is in use by instance prod/web-1 (Running); pass --force to override (data-loss risk)

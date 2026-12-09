@@ -51,6 +51,16 @@ rune delete status <id>
 | `--timeout`       | `5m`    | Wait timeout.                                    |
 | `-o, --output`    | `table` | `table`, `json`, `yaml`.                         |
 
+## Deleting a volume
+
+`rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` only skips a confirmation prompt: it never deletes a volume that is in use, so use `rune delete volume` or `rune volume delete --force` for that.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.150.
+
+</Note>
+
 ## Behavior
 
 Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/finalizers](https://github.com/runestack/rune/tree/master/pkg/orchestrator/finalizers)). For services, that means:
