@@ -143,7 +143,7 @@ Since v0.0.1-dev.149. Before that, ownership came from the release's record, so 
 
 ## Pruning and rolling back
 
-A prune, a rollback and `rune release delete` check a resource's ownership stamp at the moment they delete it, not before. If a newer revision of another release took the resource in between, it is left alone. A prune that finds the resource already gone counts it as done, and a rollback doesn't recreate what a refused or empty prune never deleted, nor lift a teardown someone else started on a service.
+A prune, a rollback and `rune release delete` check a resource's ownership stamp first and again inside the delete itself. A resource that another release took in between, or that a newer revision of this release restamped, is left alone. A prune that finds the resource already gone counts it as done, and a rollback doesn't recreate what a refused or empty prune never deleted, nor lift a teardown someone else started on a service.
 
 <Note title="Since v0.0.1-dev.151">
 
