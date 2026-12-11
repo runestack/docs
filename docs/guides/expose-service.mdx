@@ -94,6 +94,14 @@ rune get ingress api -n default -o yaml
 
 The orchestrator retries on failure with exponential backoff, capped at the `acme_renewal_window` (default: 30 days before expiry). Existing certificates keep serving traffic while a renewal is in flight, so a temporary issuance error never causes a public-facing outage.
 
+A certificate is only ordered after the node's certificate store has been read successfully. If the read returns an error, the request is marked failed and read again with backoff, rather than ordering a new certificate over one that may still be live and spending your Let's Encrypt rate limit. A record that reads cleanly but is empty or unparseable still counts as no certificate and orders a new one.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, a store read error was taken as "no certificate" and triggered a fresh order.
+
+</Note>
+
 ## Step 4 — verify
 
 ```bash

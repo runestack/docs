@@ -134,9 +134,9 @@ The check marks the volume `Released` before it deletes the row. After that the 
 - `…changed while deleting; it is marked Released, run the delete again`: the row was written after it was marked.
 - `…is marked Released and unmounted but its row remains; run the delete again: <cause>`: the final delete failed.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.151">
 
-On `dev`; ships after v0.0.1-dev.150. Until then delete had no check and no `--force`: it unmounted the volume under running containers.
+Since v0.0.1-dev.151. Before that, delete had no check and no `--force`: it unmounted the volume under running containers.
 
 </Note>
 
