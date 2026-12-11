@@ -46,6 +46,7 @@ rune delete status <id>
 | `-n, --namespace` | context | Target namespace.                                |
 | `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
 | `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
+| `--ignore-not-found` | false | Exit successfully if the target doesn't exist. Only a real not-found answer from the server counts; any other failure is still an error. |
 | `--wait`          | `true`  | Wait for deletion to complete.                   |
 | `--no-wait`       | false   | Return immediately with a deletion op ID.         |
 | `--timeout`       | `5m`    | Wait timeout.                                    |
@@ -55,9 +56,9 @@ rune delete status <id>
 
 `rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` has no effect on the volume: it never deletes one that is in use, so use `rune delete volume --force` or `rune volume delete --force` for that.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.151">
 
-On `dev`; ships after v0.0.1-dev.150.
+Since v0.0.1-dev.151.
 
 </Note>
 
@@ -71,6 +72,22 @@ Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/fi
 4. Remove the resource from the store.
 
 You can interrogate any of those steps with `rune delete status <id>`.
+
+## When the target doesn't exist
+
+Deleting something that isn't there fails with the server's not-found answer, for example:
+
+```text
+resource not found: configmap not found: default/app-settings
+```
+
+With `--ignore-not-found` it prints `… not found (ignored)` and succeeds. A delete that fails for any other reason is still an error, including a storage failure whose text happens to say "not found". The `rune delete <name>` shorthand only moves on to try a secret, configmap or volume of that name when the service really doesn't exist.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, `rune delete configmap <missing>` printed an internal error (code 13), and a failed delete could print `not found (ignored)` and let the shorthand go on to delete something else with the same name.
+
+</Note>
 
 ## Stuck deletions
 

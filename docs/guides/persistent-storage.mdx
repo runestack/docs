@@ -1062,7 +1062,7 @@ rune restart web -n prod
 
 Most of these point at `rune restart <service> -n <ns>` (`rune restart` its service, when the instance has none), which goes through the orchestrator and binds the volumes properly. The in-use refusals end as described above instead.
 
-Two limits. A container started through the API keeps its stored status ([rune#384](https://github.com/runestack/rune/issues/384)), so one stored as `Stopped`, `Exited`, `Failed`, `Stalled` or `Deleted` is invisible to `rune volume delete` and `rune volume detach`, which can then unmount the volume under it. And an instance counts as a user of its volumes from before it binds them, while it is still `Pending`, so a delete or detach at that moment is refused; if `runed` crashed and left an instance `Pending`, they keep refusing until it is reaped or you pass `--force`.
+Two limits. A container started through the API keeps its stored status ([rune#384](https://github.com/runestack/rune/issues/384)), so one stored as `Stopped`, `Exited` or `Stalled` is invisible to `rune volume delete` and `rune volume detach`, which can then unmount the volume under it. And an instance counts as a user of its volumes from before it binds them, while it is still `Pending`, so a delete or detach at that moment is refused; if `runed` crashed and left an instance `Pending`, they keep refusing until it is reaped or you pass `--force`.
 
 Not covered yet: `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
 
@@ -1072,9 +1072,9 @@ Since v0.0.1-dev.150. Before that, a new instance rebound the volume to its own 
 
 </Note>
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.151">
 
-On `dev`; ships after v0.0.1-dev.150. Until then `rune volume delete` unmounted a volume under running containers, the instance start and restart API calls didn't check the volume, and detach and delete didn't see an instance that was still starting.
+Since v0.0.1-dev.151. Before that, `rune volume delete` unmounted a volume under running containers, the instance start and restart API calls didn't check the volume, and detach and delete didn't see an instance that was still starting.
 
 </Note>
 
