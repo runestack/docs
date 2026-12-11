@@ -46,7 +46,7 @@ rune delete status <id>
 | `-n, --namespace` | context | Target namespace.                                |
 | `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
 | `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
-| `--ignore-not-found` | false | Succeed when the service or configmap doesn't exist. Only a real not-found answer from a dev.151 or later server counts; other failures are still errors. The other `rune delete` kinds accept the flag but ignore it. |
+| `--ignore-not-found` | false | Succeed when the target doesn't exist. Only a real not-found answer from the server counts; other failures are still errors. |
 | `--wait`          | `true`  | Wait for deletion to complete.                   |
 | `--no-wait`       | false   | Return immediately with a deletion op ID.         |
 | `--timeout`       | `5m`    | Wait timeout.                                    |
@@ -75,21 +75,31 @@ You can interrogate any of those steps with `rune delete status <id>`.
 
 ## When the target doesn't exist
 
-Deleting a service or configmap that isn't there fails with the server's not-found answer, for example:
+Deleting something that isn't there fails with the server's not-found answer, for example:
 
 ```text
 resource not found: configmap not found: default/app-settings
 ```
 
-Other kinds word it differently: a missing secret comes back as an internal error starting `delete: …`.
+With `--ignore-not-found`, every `rune delete` kind (service, secret, configmap, volume, storage class) prints `… not found (ignored)` and succeeds. A delete that fails for any other reason is still an error, including a storage failure whose text happens to say "not found". The CLI ignores only a real NotFound answer, so a server that still answers Internal for a missing resource (v0.0.1-dev.150 or earlier for services and configmaps, anything before this change for secrets) is reported, not ignored.
 
-With `--ignore-not-found`, `rune delete service` and `rune delete configmap` print `… not found (ignored)` and succeed. Secrets, volumes and storage classes accept the flag but don't use it. A delete that fails for any other reason is still an error, including a storage failure whose text happens to say "not found". The flag needs a v0.0.1-dev.151 or later server: an older one answers a missing service or configmap with an internal error, so the CLI reports it instead of ignoring it.
+## The shorthand
 
-The `rune delete <name>` shorthand moves on to try a secret, configmap, volume and storage class of that name only when the service really doesn't exist. With `--ignore-not-found` it never moves on: a missing service prints `Service <ns>/<name> not found (ignored)` and stops.
+`rune delete <name>` tries a service, then a secret, configmap, volume and storage class of that name, and deletes the first that exists. It moves on only when the server answers NotFound. Any other error ends the search and is reported, so a token that can't delete secrets, or an unavailable server, never leads it to delete something else by that name. A volume that is in use is refused, not skipped over.
+
+- **`--ignore-not-found`** applies once, at the end. If nothing by that name exists it prints `<name> not found in namespace <ns> (ignored)` and succeeds; if a secret has that name, it is deleted.
+- **`--dry-run`** covers services only. A service by that name shows its dry run; for any other kind the shorthand deletes nothing and fails with `--dry-run covers services only, and <ns>/<name> is not a service` (or, with `--ignore-not-found`, says so and succeeds).
+- **Not found anywhere** fails with `failed to delete resource '<name>' in namespace <ns>: not found`.
 
 <Note title="Since v0.0.1-dev.151">
 
 Since v0.0.1-dev.151. Before that, `rune delete configmap <missing>` printed an internal error (code 13), and a failed delete could print `not found (ignored)` and let the shorthand go on to delete something else with the same name.
+
+</Note>
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.151. Until then `--ignore-not-found` worked only for services and configmaps, a missing secret was an internal error (code 13), the shorthand stopped at a missing service under the flag, and `--dry-run` on the shorthand really deleted a secret, configmap, volume or storage class of that name. A new CLI against a server older than this change stops the shorthand at the secret step with code 13 for a configmap, volume or storage class name, because the old server answers a missing secret as an internal error. Nothing is deleted; `rune delete configmap|volume|storageclass <name>` still work.
 
 </Note>
 
