@@ -82,6 +82,8 @@ rune release rollback my-app-prod --to 2
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
 ## Package and distribute
 
 ```sh

@@ -19,6 +19,8 @@ rune release rollback my-app-prod --to 3
 rune release delete my-app-prod --yes
 ```
 
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
 All subcommands take `-n, --namespace` (default `default`) and `-o, --output`
 (`table` \| `json` \| `yaml`).
 
@@ -119,6 +121,8 @@ rune release history my-app-prod             # find the revision
 rune release rollback my-app-prod --to 3
 ```
 
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
 | Flag              | Default   | Notes                                                   |
 | ----------------- | --------- | ------------------------------------------------------- |
 | `--to <rev>`      | `0`       | Target revision. Always pass it (see below).            |
@@ -134,10 +138,8 @@ the command reports success ([rune#465](https://github.com/runestack/rune/issues
 
 <Warning>
 
-Rollback fetches the source again: the package file, URL or Git ref you cast from.
-If that now holds something newer, the newer content is applied. `rune pack` reuses
-the same file name by default, so pack each version to its own file (`-o`), and
-cast Git tags or commits, not branches.
+The same goes for a URL or a Git ref: rollback fetches it again, so cast tags or
+commits, not branches. `rune pack` reuses the same file name unless you pass `-o`.
 
 </Warning>
 
