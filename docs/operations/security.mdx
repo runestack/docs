@@ -173,7 +173,7 @@ These are real and tracked. Don't let them surprise you in an audit.
 | Process runner accepts but doesn't enforce `readOnlyFS`, capabilities, syscall filters | Security claims in spec are not enforced            | Run as unprivileged `user:` only                  | RUNE-004↑  |
 | gRPC reflection is on by default                                       | Schema introspection on prod                                          | Front-door with a proxy that strips it             | RUNE-028   |
 | No rate limiting / brute-force protection on auth                      | Unbounded credential brute-force                                      | Run behind a proxy that rate-limits               | RUNE-028   |
-| Bootstrap is gated to localhost server-side (good)                    | Fine — but `allow_remote_admin: true` removes the gate                | Don't enable `allow_remote_admin`                  | —          |
+| Bootstrap is gated to localhost server-side (good)                    | `allow_remote_admin` doesn't lift this for bootstrap                  | —                                                  | —          |
 
 If any of these matter for your environment, deploy `runed` behind a TLS-terminating, rate-limiting reverse proxy and accept that this is a Release-1 single-node platform under active hardening.
 
