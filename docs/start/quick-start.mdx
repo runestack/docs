@@ -9,11 +9,7 @@ This guide gets you from zero to a running service. Estimated time: 5 minutes.
 
 - Linux or macOS (`amd64` or `arm64`).
 - Docker, if you want to run container services. The process runner works without it, but process services can't be created through a castfile yet ([rune#362](https://github.com/runestack/rune/issues/362)).
-- `runed` and `rune` installed. See [Installation](/start/installation) — or run the one-liner below.
-
-```sh
-curl -fsSL https://install.runestack.io | sudo sh
-```
+- `runed` and `rune` installed. See [Installation](/start/installation); the server install there is one command.
 
 ## 1. Start the server
 
@@ -24,11 +20,17 @@ sudo systemctl start runed
 sudo systemctl status runed
 ```
 
-For local hacking you can run it directly:
+For local hacking you can run it directly. `runed` needs a runefile, even a minimal one:
 
 ```sh
-runed --data-dir ~/.rune/data --grpc-addr :7863 --http-addr :7861
+mkdir -p -m 700 ~/.rune && mkdir -p ~/.rune/data
+cat > ~/.rune/runefile.toml <<EOF
+data_dir = "$HOME/.rune/data"
+EOF
+runed --config ~/.rune/runefile.toml
 ```
+
+The ports default to `:7863` (gRPC) and `:7861` (REST).
 
 `runed` listens on:
 
@@ -40,14 +42,14 @@ runed --data-dir ~/.rune/data --grpc-addr :7863 --http-addr :7861
 The first time you talk to `runed`, you create the root admin token. This call is gated to localhost on the server side, so run it on the same machine:
 
 ```sh
-mkdir -p ~/.rune
+mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
 Output:
 
 ```
-Bootstrap successful. Token written to ~/.rune/token (mode 0600).
+Bootstrap token written to ~/.rune/token
 ```
 
 The token is a long random string of the form `<uuid>.<uuid>`. Keep it safe — it has full root privileges.
@@ -60,7 +62,7 @@ Point the CLI at your server and tell it which token to use:
 rune login local \
   --server localhost:7863 \
   --token-file ~/.rune/token \
-  --namespace default
+  --default-namespace default
 ```
 
 Verify:

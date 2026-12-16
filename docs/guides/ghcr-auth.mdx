@@ -44,22 +44,29 @@ pulls.
 
 ## 2a. Direct: register the token with `runed`
 
-There are two equivalent ways to add a registry entry: at runtime via
-`rune admin registry add`, or statically in the runefile.
+You can add a registry entry with `rune admin registry add` or write it in
+the runefile. Both apply when `runed` starts.
 
-### Runtime (no restart)
+### With the CLI
 
 Run from the same host as `runed` (admin commands are localhost-only by
-default):
+default). Keep the token in a secret in the `system` namespace, so it isn't
+on a command line:
 
-```bash
-rune admin registry add \
-  --name ghcr \
-  --registry ghcr.io \
-  --type basic \
-  --username "$GITHUB_USER" \
-  --password "$GHCR_PAT"
+```sh
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username="$GITHUB_USER" \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+
+rune admin registry add --name ghcr \
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
 ```
+
+Create the secret first: `registry add` accepts a name that doesn't exist, and
+`runed` then refuses to start until you remove the entry from the runefile.
 
 Verify:
 
@@ -68,8 +75,11 @@ rune admin registry list
 rune admin registry test ghcr
 ```
 
-`test` performs a real auth handshake and returns `ok` or the registry
-error message verbatim.
+Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
+
+`test` doesn't contact the registry
+for basic auth: a wrong token also returns `ok`. Cast a private image to check
+it.
 
 ### Static (in the runefile)
 
@@ -84,8 +94,7 @@ docker:
         password: ${GHCR_PAT}
 ```
 
-`runed` reads its config at startup, so changes here require a restart.
-Prefer the `rune admin registry` route once the cluster is running.
+`runed` reads its config at startup, so restart it after a change.
 
 <Warning title="No password-file field">
 

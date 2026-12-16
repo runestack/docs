@@ -21,7 +21,7 @@ rune admin registry [add | list | remove]
 Mints the root token. Only works on a fresh server. Create the output directory first: if the write fails the mint is already spent, and the token is lost.
 
 ```sh
-mkdir -p ~/.rune
+mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
@@ -33,7 +33,7 @@ rune admin bootstrap --out-file ~/.rune/token
 
 ```sh
 # Create or update
-rune admin user create alice --email alice@example.com
+rune admin user create --name alice --email alice@example.com
 
 # List
 rune admin user list
@@ -52,7 +52,7 @@ Mint **service accounts** — non-human identities for CI pipelines, deploy bots
 rune admin service create ci-stg \
   --namespace stg \
   --permissions cast \
-  --ttl 90d \
+  --ttl 2160h \
   --description "GitHub Actions deploys to stg" \
   --out-file ci-stg.token
 
@@ -67,7 +67,7 @@ rune admin service create dashboard \
 | ---------------- | ------------------------------------------------------------------------------------------- |
 | `--namespace`    | Pin granted permissions to this namespace. Omit for cluster-wide.                           |
 | `--permissions`  | One or more of `cast`, `read`, `admin` (comma-separated, default `cast`).                   |
-| `--ttl`          | Token lifetime (e.g. `720h`, `90d`). Omit for no expiry.                                    |
+| `--ttl`          | Token lifetime (e.g. `720h`). Days aren't supported. Omit for no expiry.                    |
 | `--description`  | Free-text description (shown in `admin token list`).                                        |
 | `--out-file`     | Write token to file (mode `0600`) instead of stdout.                                        |
 
@@ -86,31 +86,37 @@ The plaintext token is printed (or written to `--out-file`) **once**. Treat it l
 ## `rune admin policy`
 
 ```sh
-# Create from a file
-rune admin policy create -f policy.yaml
+# Create from a JSON file
+rune admin policy create --file policy.json
 
 # Inspect
-rune admin policy get readwrite
 rune admin policy list
 
 # Attach / detach
-rune admin policy attach readwrite --to-user alice
-rune admin policy detach readwrite --from-user alice
+rune admin policy attach --policy readwrite --subject alice
+rune admin policy detach --policy readwrite --subject alice
 
 # Delete
 rune admin policy delete obsolete-policy
 ```
 
-Policy YAML:
+Policy file (JSON; YAML is rejected):
 
-```yaml
-name: editor-prod
-description: Edit services in 'prod' only
-rules:
-  - resource: service
-    verbs: [get, list, watch, create, update, delete, scale, exec]
-    namespace: prod
+```json
+{
+  "name": "editor-prod",
+  "description": "Edit services in 'prod' only",
+  "rules": [
+    {
+      "resource": "service",
+      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"],
+      "namespace": "prod"
+    }
+  ]
+}
 ```
+
+`rune admin policy get` prints nothing on v0.0.1-dev.151; use `policy list`.
 
 Built-in policies (`root`, `admin`, `readwrite`, `readonly`, `cast`) are seeded automatically and cannot be modified or deleted.
 
@@ -118,43 +124,57 @@ Built-in policies (`root`, `admin`, `readwrite`, `readonly`, `cast`) are seeded 
 
 ```sh
 # Create
-rune admin token create alice-laptop \
-  --subject-name alice \
-  --policies readwrite \
+rune admin token create \
+  --name alice-laptop \
+  --subject-id alice \
   --ttl 720h \
   --out-file ./alice.token
 
-# List
+# List (--json shows each token's id)
 rune admin token list
 
 # Revoke
-rune admin token revoke <token-id>
+rune admin token revoke --id <token-id>
 ```
 
 | Flag              | Notes                                                          |
 | ----------------- | -------------------------------------------------------------- |
-| `--subject-name`  | Existing user name.                                            |
-| `--subject-id`    | Existing user ID (alternative to name).                        |
-| `--policies`      | Comma-separated policy names (attached if missing).            |
-| `--ttl`           | Duration (`720h`, `30d`). Omit for no expiry.                  |
+| `--name`          | Token name.                                                    |
+| `--subject-id`    | Existing user name or ID.                                      |
+| `--subject-type`  | `user` (default) or `service`.                                 |
+| `--policy`        | Default policy to attach if the subject is created (repeatable). |
+| `--ttl`           | Duration in hours or smaller units (`720h`). Days aren't supported. Omit for no expiry. |
 | `--description`   | Free-text description.                                         |
 | `--out-file`      | Write token secret to file (mode `0600`). Else stdout.         |
 
 The plaintext secret is printed once. Store it like a password.
 
+<span id="rune-admin-registry"></span>
+
 ## `rune admin registry`
 
 Manage Docker registry credentials so `runed` can pull private images:
 
+Put the credential in a secret in the `system` namespace and point the registry at it, so the password isn't on a command line:
+
 ```sh
-rune admin registry add \
-  --name ghcr-private \
-  --server ghcr.io \
-  --username my-bot \
-  --password-file ./ghcr.token
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username=my-bot \
+  --from-file=password=./ghcr.token
+rm ghcr.token
 
+rune admin registry add --name ghcr-private \
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
+```
+
+`runed` reads registries when it starts, so a new or changed entry applies after the restart. Create the secret first: `registry add` accepts a name that doesn't exist, and `runed` then refuses to start until you remove the entry from the runefile.
+
+Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
+
+```sh
 rune admin registry list
-
 rune admin registry remove ghcr-private
 ```
 

@@ -333,7 +333,7 @@ For first-boot bootstrapping (e.g. from the [Terraform module](https://github.co
 | `immutable`  | If `true`, the seeded secret rejects subsequent writes via the API.                              |
 | `data`       | Bootstrap seed map (env-expanded against runed's process env). **Ignored at runtime resolution** — only consumed when `bootstrap = true`. |
 
-Manage credentials at runtime with [`rune admin registry`](/cli/admin) — no restart required.
+Manage entries with [`rune admin registry`](/cli/admin#rune-admin-registry); restart `runed` for a change to apply.
 See the [GHCR guide](/guides/ghcr-auth) for a private-image walkthrough.
 
 ### `networking`
