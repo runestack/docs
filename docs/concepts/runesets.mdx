@@ -5,7 +5,7 @@ lede: Runesets package multi-service applications with templating and values, li
 
 A **runeset** is a directory (or `.runeset.tgz` archive) that bundles several Rune resources behind a single template + values surface. Use them when one application is actually 3–10 services, secrets, and configmaps that ship together.
 
-A runeset is the *package*; installing it produces a [**release**](/concepts/releases) — the stateful record of what was deployed. Every `rune cast` is tracked as a release, so you can list, diff, upgrade-with-prune, roll back, and uninstall it in one shot.
+A runeset is the *package*; installing it produces a [**release**](/concepts/releases) — the stateful record of what was deployed. Every `rune cast` is tracked as a release, so you can list, diff, upgrade-with-prune, and uninstall it in one shot.
 
 ## Anatomy
 
@@ -78,11 +78,25 @@ rune release list                       # all releases + revision + status
 rune release status my-app-prod         # owned resources, references, revision
 rune release history my-app-prod        # revision log
 rune release diff my-app-prod           # what a re-cast would change
-rune release rollback my-app-prod --to 2
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
-Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+<Warning title="Don't use release rollback">
+
+Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
+release's services or deploy the wrong contents, with or without `--to`, and
+still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
+[cast the old version again](/cli/release#release-rollback).
+
+</Warning>
+
+```sh
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
+```
+
+Use the `--release`, `-n`, `--set` and values files you used the first time, and
+read the plan before you run it without `--dry-run`. This needs the old package,
+so pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
 
 ## Package and distribute
 

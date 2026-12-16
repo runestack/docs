@@ -1,6 +1,6 @@
 ---
 title: rune release
-lede: Operate stateful runeset releases — list, status, history, diff, rollback, and uninstall.
+lede: Operate stateful runeset releases — list, status, history, diff, and uninstall.
 ---
 
 Aliases: `releases`.
@@ -15,11 +15,17 @@ rune release list
 rune release status my-app-prod
 rune release history my-app-prod
 rune release diff my-app-prod
-rune release rollback my-app-prod --to 3
 rune release delete my-app-prod --yes
 ```
 
-Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+<Warning title="Don't use release rollback">
+
+Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
+release's services or deploy the wrong contents, with or without `--to`, and
+still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
+[cast the old version again](/cli/release#release-rollback).
+
+</Warning>
 
 All subcommands take `-n, --namespace` (default `default`) and `-o, --output`
 (`table` \| `json` \| `yaml`).
@@ -111,51 +117,63 @@ and shows the full 3-way plan.
 
 ## `release rollback`
 
-Roll a release **forward** to a prior revision. Rollback never mutates history —
-it re-renders the target revision's stored source + values and casts it forward as
-a new revision, through the same plan → apply → verify → prune pipeline as a normal
-cast.
+<Warning title="Don't use it, up to and including v0.0.1-dev.152">
+
+`rune release rollback` can delete the release's services or deploy the wrong
+contents, and still report success. `--to` doesn't prevent this
+([rune#468](https://github.com/runestack/rune/issues/468)).
+
+</Warning>
+
+It renders with the name in `runeset.yaml` instead of the release's name, ignores
+the values the revision was cast with, reads the source as it is now, and deletes
+without asking.
+
+### Go back to an older version
+
+Cast the old version again, with the same `--release`, `-n`, `--set` and values
+files as the first time. Look at the plan first:
 
 ```sh
-rune release history my-app-prod             # find the revision
-rune release rollback my-app-prod --to 3
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
 ```
 
-Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+```text
+Release "my-app-prod"   (namespace: default)
+  + create    0
+  ~ update    1  (service/my-app-prod-web)
+  - prune     1  (service/my-app-prod-worker)        ⚠ destructive
+  ↪ adopt     0
+  = reference 0
+```
 
-| Flag              | Default   | Notes                                                   |
-| ----------------- | --------- | ------------------------------------------------------- |
-| `--to <rev>`      | `0`       | Target revision. Always pass it (see below).            |
-| `--yes`           | false     | Skip the confirm prompt for plans that prune or adopt.  |
-| `-n, --namespace` | `default` | Namespace.                                              |
+Here `my-app-prod-worker` was added after 1.0.0, so going back deletes it. If the
+plan creates or deletes something you don't expect, check `--release` and `-n`.
+The plan doesn't show values; replace `--dry-run` with `--render` to print the
+rendered files.
 
-<Warning title="Always pass --to">
+Then apply it, and type `yes` if it asks (in a script, add `--yes`):
 
-Without it, the current revision is applied again and nothing rolls back, although
-the command reports success ([rune#465](https://github.com/runestack/rune/issues/465)).
+```sh
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one
+```
 
-</Warning>
+The same command repairs the names and values after a rollback has already
+changed them. It doesn't bring back data from a deleted volume.
 
-<Warning>
+To be able to go back, keep for every version:
 
-The same goes for a URL or a Git ref: rollback fetches it again, so cast tags or
-commits, not branches. `rune pack` reuses the same file name unless you pass `-o`.
-
-</Warning>
-
-<Warning>
-
-Rollback only works for **reproducible** sources (`tgz`, `github`, `url`). A
-revision whose source was a local directory can't be re-rendered and fails with a
-clear error — re-cast from the runeset source instead.
-
-</Warning>
+- **The source.** Pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+  `pack` reuses the same file name unless you pass `-o`. From Git or a URL, cast a
+  tag or commit, not a branch.
+- **The values.** Keep your values files and `--set` flags; no command reads back
+  the values a revision used.
 
 ## `release delete`
 
 Alias: `uninstall`. Removes every resource the release owns, in reverse dependency
 order, then keeps a soft `uninstalled` tombstone by default so the release stays in
-`release list --all` and can be reinstalled or rolled back. A resource that has since been taken over by another owner is left in place, not deleted (see [Adoption](/cli/cast#adoption)).
+`release list --all` and can be reinstalled. A resource that has since been taken over by another owner is left in place, not deleted (see [Adoption](/cli/cast#adoption)).
 
 ```sh
 rune release delete my-app-prod --yes
