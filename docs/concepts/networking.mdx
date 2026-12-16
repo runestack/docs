@@ -144,10 +144,10 @@ The node's dataplane agent registers these metrics with the Prometheus registry 
 
 | Metric                                                                  | What it means                                                              |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `rune_proxy_connections_active{service,protocol}`                       | Active proxy connections                                                   |
-| `rune_proxy_connections_total{service,protocol,result}`                 | Proxy connection attempts, by outcome                                      |
-| `rune_proxy_listeners_open{service,protocol}`                           | Open per-VIP proxy listeners                                               |
-| `rune_proxy_endpoint_health{service}`                                   | Endpoints last seen for a service, healthy or not                          |
+| `rune_proxy_connections_active{service,namespace,protocol}`             | Active proxy connections                                                   |
+| `rune_proxy_connections_total{service,namespace,protocol,result}`       | Proxy connection attempts, by outcome                                      |
+| `rune_proxy_listeners_open{service,namespace,protocol}`                 | Open per-VIP proxy listeners                                               |
+| `rune_proxy_endpoint_health{service,namespace}`                         | Endpoints last seen for a service, healthy or not                          |
 | `rune_proxy_watch_lag_seconds`                                          | Seconds since the last watch event from the control plane                  |
 | `rune_policy_drops_total{service,namespace,policy,direction,reason}`    | Connections rejected by network policy — alert when non-zero               |
 | `rune_policy_allows_total{service,namespace,policy}`                    | Connections explicitly allowed by network policy                           |
@@ -156,7 +156,13 @@ The node's dataplane agent registers these metrics with the Prometheus registry 
 | `rune_policy_source_unidentified_total{service,namespace}`              | Connections whose source resolved to no service, so egress rules weren't applied |
 | `rune_policy_local_instances`                                           | Container-IP rows on this node; sanity check                               |
 
-On every metric with a `service` label except `rune_policy_source_unidentified_total`, the label holds the service's ID (a UUID), not its name.
+On these metrics `service` is the service's name, with `namespace` alongside. When a service is deleted, its `rune_policy_rules`, `rune_policy_last_seq`, `rune_proxy_endpoint_health` and `rune_proxy_listeners_open` series are deleted with it. The counters and `rune_proxy_connections_active` stay, so `rate()` carries on if the service is recreated under the same name. The dataplane's own log lines, such as `connection dropped by network policy`, still carry the service's ID as `service_id`.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.151. Until then, `service` held the service's ID (a UUID) on every one of these metrics except `rune_policy_source_unidentified_total`, and the `rune_proxy_*` metrics had no `namespace` label. Gauges for a deleted service stayed until `runed` restarted. `rune_proxy_nftables_rules`, which was always 0, is removed. After upgrading, a query that matches a service ID stops matching, and `sum by (service)` becomes `sum by (namespace, service)`, or services with the same name in different namespaces are added together.
+
+</Note>
 
 ## What ships, what's next
 
