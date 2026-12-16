@@ -166,11 +166,11 @@ findmnt -rn -o TARGET | grep '^/var/lib/rune/'
 
 This deletes the database, the key that encrypts secrets, and every `local` volume on the host, `reclaimPolicy: retain` ones included. Back up anything you want to keep first.
 
+These are the default paths. Check your runefile before the command below deletes it: if it sets `data_dir` or `localVolumeRoot`, delete those directories too.
+
 ```sh
 sudo rm -rf --one-file-system /var/lib/rune /etc/rune
 ```
-
-These are the default paths; if your runefile sets `data_dir` or `localVolumeRoot`, delete those directories too.
 
 ## Verify
 

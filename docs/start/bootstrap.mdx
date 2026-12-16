@@ -179,23 +179,33 @@ The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `
 
 ### Before you cast
 
-**Back up your volumes, and remove init steps that format or seed them.** By default an init step runs on a fresh volume, and the record that it already ran was in the old database. It will run again, on your existing data.
+**Back up your volumes, and deal with init steps that format or seed them.** By default an init step runs on a fresh volume, and the record that it already ran was in the old database, so it runs again on your existing data. On these volumes, either leave such a step out of the service for good, or give it a `fileMissing` condition that names a file your data already has:
 
-Then recreate your namespaces, storage classes, secrets, configmaps and users, and add the registry entries back. Create the storage classes before you cast: a volume cast without its class stays `Failed`.
+```yaml
+  initSteps:
+    - name: format
+      # image, command and args as before
+      runIf:
+        type: fileMissing
+        path: /data/formatted   # as the container sees it
+```
+
+Keep it that way in the file itself. Removing or guarding the step for one cast isn't enough: cast the unguarded step later, from an old copy for instance, and it runs then.
+
+Then recreate your namespaces, storage classes, secrets, configmaps and users, and add the registry entries back. Create the storage classes before you cast: a volume cast without its class stays `Failed` until you run `rune volume retry-provision <name> -n <namespace>`.
 
 Cast your services with the same namespace (`-n`), service and volume names. A `local` volume then gets its old data. Cloud volumes are still at your provider. On DigitalOcean, Hetzner and Google Cloud, the same names pick the old volume up again. On AWS you may get the old volume or a new empty one, so check before you write to it.
 
 ### Go back
 
-To undo the reset, remove any containers cast since, and put the old database back. That restores your services, secrets and users, not a lost token. Use the `store.old-…` name you have:
+To undo the reset, remove any containers cast since, and put the old database back. That restores your services, secrets and users, not a lost token. Replace `DATE` with the rest of your `store.old-…` name (`ls /var/lib/rune`):
 
 ```sh
 sudo systemctl stop runed
 sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
 sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
 sudo mv /var/lib/rune/store /var/lib/rune/store.new
-sudo mv /var/lib/rune/store.old-<date> /var/lib/rune/store
-sudo systemctl start runed
+sudo mv -T /var/lib/rune/store.old-DATE /var/lib/rune/store && sudo systemctl start runed
 ```
 
 Add the registry entries back first if you removed them. Once you're sure you won't go back, delete `store.old-…`: it holds the old secrets.
