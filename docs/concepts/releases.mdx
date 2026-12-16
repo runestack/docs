@@ -113,9 +113,10 @@ because prune is last, a failed apply prunes nothing.
 
 ### Rollback
 
-`rune release rollback X` re-applies a prior revision's rendered set as a *new*
-revision — forward-rolling, never mutating history. It re-renders that revision's
-stored source + values and casts it forward through the same pipeline, so it works
+`rune release rollback X --to <revision>` re-applies a prior revision as a *new*
+revision — forward-rolling, never mutating history. It fetches that revision's
+source again, renders it with the stored values and casts it forward through the
+same pipeline ([keep old sources unchanged](/cli/release#release-rollback)). It works
 for reproducible sources (`tgz`, `github`, `url`). A revision whose source was a
 local directory is no longer reproducible and fails with a clear error — re-cast
 from the runeset source instead.
