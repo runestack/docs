@@ -10,10 +10,13 @@ The very first call to a fresh `runed` is `rune admin bootstrap`. It mints a roo
 `AdminBootstrap` is the only RPC that doesn't require auth. It's also gated to `localhost` on the server side unless `auth.allow_remote_admin` is true. Run it on the server:
 
 ```sh
+mkdir -p ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
 The token is written with mode `0600`. It's a one-time mint — calling bootstrap a second time on a server that already has tokens will fail.
+
+Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. The only way back is to stop `runed` and clear its data directory, which deletes everything.
 
 ## 2. Configure your CLI to use the root token
 
