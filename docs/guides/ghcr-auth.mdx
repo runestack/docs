@@ -75,8 +75,9 @@ rune admin registry list
 rune admin registry test ghcr
 ```
 
-`list` prints the token, so don't paste its output anywhere, and keep the
-runefile readable only by root and `rune`. `test` doesn't contact the registry
+Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
+
+`test` doesn't contact the registry
 for basic auth: a wrong token also returns `ok`. Cast a private image to check
 it.
 

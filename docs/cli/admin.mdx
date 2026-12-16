@@ -171,7 +171,7 @@ sudo systemctl restart runed
 
 `runed` reads registries when it starts, so a new or changed entry applies after the restart. Create the secret first: `registry add` accepts a name that doesn't exist, and `runed` then refuses to start until you remove the entry from the runefile.
 
-`rune admin registry list` prints the password, and the runefile can end up holding it in plain text, so keep that file readable only by root and `rune`.
+Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
 
 ```sh
 rune admin registry list
