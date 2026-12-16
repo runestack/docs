@@ -9,13 +9,20 @@ For the conceptual picture, see [Concepts: Networking](/concepts/networking). Fo
 
 ## Ingress
 
-Inspect ingress + TLS certificate state. Read-only — these commands never mutate cluster state.
+Inspect ingresses and their TLS mode. Read-only — these commands never mutate cluster state.
+
+<Note title="Certificate status isn't published yet">
+
+Until [rune#398](https://github.com/runestack/rune/issues/398) lands, the CERT and EXPIRES columns show `-` and there is no `cert` object. Check the `runed` log, or the site itself. See [Expose a service](/guides/expose-service).
+
+</Note>
+
 
 <span id="rune-get-ingresses"></span>
 
 ### `rune get ingresses`
 
-List every service whose `spec.expose.host` is set, with its TLS mode, certificate state, and time-to-expiry.
+List every service whose `spec.expose.host` is set, with its TLS mode. The CERT and EXPIRES columns are for certificate state and time-to-expiry, and show `-` today.
 
 ```bash
 rune get ingresses [-n <namespace>] [-A] [-o table|json|yaml]
@@ -30,15 +37,15 @@ rune get ingresses [-n <namespace>] [-A] [-o table|json|yaml]
 **Sample output:**
 
 ```text
-NAMESPACE  SERVICE  HOST             TLS     CERT     EXPIRES
-default    api      api.example.com  acme    ready    89d
-default    admin    admin.example.io manual  ready    12d
-jobs       worker   jobs.example.com acme    pending  -
+NAMESPACE  SERVICE  HOST             TLS     CERT  EXPIRES
+default    api      api.example.com  acme    -     -
+default    admin    admin.example.io manual  -     -
+jobs       worker   jobs.example.com acme    -     -
 ```
 
 Sort order is stable: namespace, then host, then service. Diff-friendly across runs.
 
-The JSON form returns one object per row:
+The JSON form returns one object per row, with a `cert` object once certificate status is published:
 
 ```json
 [
@@ -48,20 +55,14 @@ The JSON form returns one object per row:
     "host": "api.example.com",
     "path": "",
     "port": "http",
-    "tlsMode": "acme",
-    "cert": {
-      "state": "ready",
-      "host": "api.example.com",
-      "issuedAt": "2026-02-08T14:21:00Z",
-      "expiresAt": "2026-05-09T14:21:00Z"
-    }
+    "tlsMode": "acme"
   }
 ]
 ```
 
 ### `rune get ingress <service>`
 
-Show the full `IngressCertStatus` for one service.
+Show one service's ingress, and its `IngressCertStatus` once that is published.
 
 ```bash
 rune get ingress <service> [-n <namespace>] [-o table|json|yaml]
@@ -73,14 +74,10 @@ service:   default/api
 host:      api.example.com
 port:      http
 tls mode:  acme
-cert:
-  state:   ready
-  host:    api.example.com
-  issued:  2026-02-08T14:21:00Z
-  expires: 2026-05-09T14:21:00Z (in 89d)
+cert:      (none)
 ```
 
-When a request is failing, `Last error` and `Next retry` populate. The orchestrator retries with exponential backoff; existing certificates keep serving traffic during the retry loop.
+The orchestrator retries a failed order with exponential backoff, capped at one hour; a certificate that is already stored keeps serving until it expires. See [Expose a service](/guides/expose-service).
 
 ## Network policy
 
@@ -146,11 +143,7 @@ If `Allocated + Pending releases` approaches `Capacity`, you're running out of V
 
 **"Did my certificate just renew?"**
 
-```bash
-watch rune get ingresses
-```
-
-State will move `pending → ready` and the expiry counter will jump to `in 89d`.
+Certificate status isn't published yet ([rune#398](https://github.com/runestack/rune/issues/398)), so `rune get ingresses` can't tell you. Look for `acme cert issued` in the `runed` log instead, or request the site.
 
 **"Why can't service A reach service B?"**
 

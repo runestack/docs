@@ -134,13 +134,7 @@ On edge nodes (`--node-role=edge`), `runed`:
 3. Serves the HTTP-01 challenge from `/.well-known/acme-challenge/` on port 80.
 4. Once issued, hot-reloads the `tls.Config` so the next handshake on `:443` uses the new cert.
 
-You can watch progress with [`rune get ingresses`](/reference/cli-network/#rune-get-ingresses):
-
-```text
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST              TLS   CERT    EXPIRES
-default    api      api.example.com   acme  ready   89d
-```
+[`rune get ingresses`](/reference/cli-network/#rune-get-ingresses) lists the ingress, but doesn't show certificate status yet ([rune#398](https://github.com/runestack/rune/issues/398)). Watch the `runed` log for `acme cert issued`, or see [Expose a service](/guides/expose-service).
 
 `mode=manual` lets you point at a pre-existing TLS secret instead of using ACME — useful for wildcard certs you manage out-of-band.
 
@@ -156,7 +150,6 @@ Every networking-layer subsystem registers metrics with the Prometheus registry 
 | `rune_policy_drops_total{service,namespace,reason}`     | Packets dropped by policy — alert when non-zero      |
 | `rune_policy_local_instances`                           | Container-IP rows on this node; sanity check         |
 | `rune_ingress_requests_total{host,status}`              | Edge HTTP/HTTPS request rate (edge nodes only)       |
-| `rune_acme_certificates{state}`                         | Certs by lifecycle state — `pending`/`ready`/`error` |
 
 Combine with `rune_dataplane_stale_seconds > 30` for a "data plane is falling behind" alert.
 
