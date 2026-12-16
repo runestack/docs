@@ -19,6 +19,8 @@ rune release rollback my-app-prod --to 3
 rune release delete my-app-prod --yes
 ```
 
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
 All subcommands take `-n, --namespace` (default `default`) and `-o, --output`
 (`table` \| `json` \| `yaml`).
 
@@ -105,6 +107,8 @@ and shows the full 3-way plan.
 
 </Note>
 
+<span id="release-rollback"></span>
+
 ## `release rollback`
 
 Roll a release **forward** to a prior revision. Rollback never mutates history —
@@ -113,15 +117,31 @@ a new revision, through the same plan → apply → verify → prune pipeline as
 cast.
 
 ```sh
-rune release rollback my-app-prod            # to the immediately-preceding revision
-rune release rollback my-app-prod --to 3     # to a specific revision
+rune release history my-app-prod             # find the revision
+rune release rollback my-app-prod --to 3
 ```
+
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
 
 | Flag              | Default   | Notes                                                   |
 | ----------------- | --------- | ------------------------------------------------------- |
-| `--to <rev>`      | `0`       | Target revision (`0` = the previous revision).          |
+| `--to <rev>`      | `0`       | Target revision. Always pass it (see below).            |
 | `--yes`           | false     | Skip the confirm prompt for plans that prune or adopt.  |
 | `-n, --namespace` | `default` | Namespace.                                              |
+
+<Warning title="Always pass --to">
+
+Without it, the current revision is applied again and nothing rolls back, although
+the command reports success ([rune#465](https://github.com/runestack/rune/issues/465)).
+
+</Warning>
+
+<Warning>
+
+The same goes for a URL or a Git ref: rollback fetches it again, so cast tags or
+commits, not branches. `rune pack` reuses the same file name unless you pass `-o`.
+
+</Warning>
 
 <Warning>
 

@@ -177,6 +177,8 @@ rune release rollback my-app-prod --to 2  # roll forward to a prior revision
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
+Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
 Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to retain volume data. By default a soft `uninstalled` tombstone is kept so the release can be reinstalled or rolled back; `--purge` forgets it.
 
 ## Package and distribute
