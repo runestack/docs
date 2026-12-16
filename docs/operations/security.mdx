@@ -120,23 +120,23 @@ Automated rotation is roadmap.
 
 Built-in policies are wide. For real teams, write scoped policies:
 
-```yaml
-# policies/team-alpha.yaml
-name: team-alpha
-description: Alpha team — full edit on alpha namespaces only
-rules:
-  - resource: "*"
-    verbs: [get, list, watch, create, update, delete, scale, exec]
-    namespace: alpha
-  - resource: "*"
-    verbs: [get, list, watch, create, update, delete, scale, exec]
-    namespace: alpha-staging
+Policy files are JSON; YAML isn't accepted. Save this as `policies/team-alpha.json`:
+
+```json
+{
+  "name": "team-alpha",
+  "description": "Alpha team: full edit on alpha namespaces only",
+  "rules": [
+    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"], "namespace": "alpha"},
+    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"], "namespace": "alpha-staging"}
+  ]
+}
 ```
 
 ```sh
-rune admin policy create -f policies/team-alpha.yaml
-rune admin policy attach team-alpha --to-user alice
-rune admin policy detach readwrite --from-user alice
+rune admin policy create --file policies/team-alpha.json
+rune admin policy attach --policy team-alpha --subject alice
+rune admin policy detach --policy readwrite --subject alice
 ```
 
 ## Referencing another namespace

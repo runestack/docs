@@ -63,21 +63,18 @@ docker run --rm hello-world
 
 ## Step 4 — install `runed`
 
-Grab the latest release binary. Replace `<VERSION>` with the current release tag (or build from source):
+Grab a release. Set `RUNE_VERSION` to the current tag:
 
 ```bash
-RUNE_VERSION=v0.5.0    # check https://github.com/runestack/rune/releases
+RUNE_VERSION=v0.0.1-dev.151    # check https://github.com/runestack/rune/releases
 ARCH=$(uname -m)
 case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64) ARCH=arm64 ;;
 esac
 
-curl -fsSL "https://github.com/runestack/rune/releases/download/${RUNE_VERSION}/rune_${RUNE_VERSION#v}_linux_${ARCH}.tar.gz" \
+curl -fsSL "https://github.com/runestack/rune/releases/download/${RUNE_VERSION}/rune_linux_${ARCH}.tar.gz" \
   | tar -xz -C /usr/local/bin runed rune
-
-# Allow runed to bind low ports (80, 443) without running as root.
-setcap 'cap_net_bind_service=+ep' /usr/local/bin/runed
 
 mkdir -p /var/lib/rune /etc/rune
 ```
@@ -163,7 +160,7 @@ Verify:
 
 ```bash
 $ rune whoami
-Subject: root
+Name: root
 Policies: [root]
 ```
 

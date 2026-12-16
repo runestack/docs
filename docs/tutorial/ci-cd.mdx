@@ -20,7 +20,7 @@ From your laptop (still logged in as admin from [part 2](/tutorial/terraform)):
 rune admin service create ci-myapp \
   --namespace dev \
   --permissions cast \
-  --ttl 90d \
+  --ttl 2160h \
   --description "GitHub Actions deploys to dev" \
   --out-file ci-myapp.token
 ```
@@ -260,14 +260,14 @@ Open the workflow in GitHub Actions. The first run typically:
 Calendar a rotation a week before TTL:
 
 ```sh
-rune admin token list
+rune admin token list --json    # note the old token's "id"
 rune admin service create ci-myapp \
-  --namespace dev --permissions cast --ttl 90d \
+  --namespace dev --permissions cast --ttl 2160h \
   --out-file ci-myapp.token
 gh secret set RUNE_TOKEN --body "$(cat ci-myapp.token)"
 shred -u ci-myapp.token
 # revoke the old one
-rune admin token revoke <old-token-id>
+rune admin token revoke --id <old-token-id>
 ```
 
 ---

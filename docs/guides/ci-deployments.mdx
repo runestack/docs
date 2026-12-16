@@ -16,7 +16,7 @@ On a workstation that already has admin/root credentials loaded:
 rune admin service create ci-stg \
   --namespace stg \
   --permissions cast \
-  --ttl 90d \
+  --ttl 2160h \
   --description "GitHub Actions deploys to stg" \
   --out-file ci-stg.token
 ```
@@ -33,7 +33,7 @@ What this does:
 ```sh
 rune admin service create ci-all \
   --permissions cast \
-  --ttl 90d \
+  --ttl 2160h \
   --out-file ci-all.token
 ```
 
@@ -155,15 +155,15 @@ Sometimes you just want `rune get`, `rune logs`, etc. in CI without a full cast.
 ## Rotation and revocation
 
 ```sh
-# Inspect what's out there.
-rune admin token list
+# Inspect what's out there, with each token's "id".
+rune admin token list --json
 
 # Revoke immediately if a token leaks.
-rune admin token revoke <token-id>
+rune admin token revoke --id <token-id>
 
 # Re-mint (idempotent — same name upserts the subject).
 rune admin service create ci-stg \
-  --namespace stg --permissions cast --ttl 90d \
+  --namespace stg --permissions cast --ttl 2160h \
   --out-file ci-stg.token
 gh secret set RUNE_TOKEN --body "$(cat ci-stg.token)" --env staging
 shred -u ci-stg.token
