@@ -37,6 +37,8 @@ rune create secret tls-cert \
 rune create secret db-credentials --from-literal=password=new-pass --replace
 ```
 
+For a real password use `--from-file=password=<path>`: a `--from-literal` value shows up in `ps` and your shell history. The file's bytes are stored as they are, so leave no trailing newline.
+
 ## Config
 
 ```sh

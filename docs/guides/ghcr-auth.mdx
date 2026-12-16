@@ -1,6 +1,6 @@
 ---
 title: Pull from GitHub Container Registry (GHCR)
-lede: Authenticate Rune to ghcr.io so it can pull private images, using a GitHub personal access token or an existing docker login.
+lede: Authenticate Rune to ghcr.io so it can pull private images, using a GitHub personal access token.
 ---
 
 GHCR (`ghcr.io`) is a container registry hosted by GitHub. Public images
@@ -8,13 +8,10 @@ work with no setup — Rune pulls them like any other registry. **Private**
 images need credentials: a GitHub token with `read:packages`, registered
 with `runed` so the Docker runner can use it on every pull.
 
-This guide covers the two supported flows:
-
-1. **Direct (recommended)** — paste a GitHub PAT into a registry entry.
-2. **From an existing `docker login`** — reuse `~/.docker/config.json`.
-
-Both flows result in `ghcr.io` images pulling without `ImageUnreachable`
-on `rune cast`.
+This guide puts a GitHub token in a secret and points a registry entry at it.
+Handing `runed` a Docker `config.json` as a `dockerconfigjson` entry or secret
+doesn't work through v0.0.1-dev.151
+([rune#445](https://github.com/runestack/rune/issues/445)); use a token.
 
 ## 1. Mint a GitHub token
 
@@ -42,7 +39,7 @@ docker pull ghcr.io/<org>/<image>:<tag>
 If `docker pull` works, Rune will work — the same daemon performs both
 pulls.
 
-## 2a. Direct: register the token with `runed`
+## 2. Register the token with `runed`
 
 You can add a registry entry with `rune admin registry add` or write it in
 the runefile. Both apply when `runed` starts.
@@ -78,8 +75,9 @@ rune admin registry test ghcr
 Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
 
 `test` doesn't contact the registry
-for basic auth: a wrong token also returns `ok`. Cast a private image to check
-it.
+for basic auth: a wrong token also returns `ok`
+([rune#446](https://github.com/runestack/rune/issues/446)). Cast a private image
+to check it.
 
 ### Static (in the runefile)
 
@@ -103,27 +101,6 @@ must be inline (use `${ENV}` expansion to keep the literal token out of
 the file), or sourced from a Rune Secret via `auth.fromSecret: <name>`.
 
 </Warning>
-
-## 2b. Reuse an existing `docker login`
-
-If the host already has working `docker login ghcr.io`, you can hand the
-contents of `~/.docker/config.json` to Rune verbatim instead of
-re-typing the credentials:
-
-```bash
-rune admin registry add \
-  --name ghcr-from-docker \
-  --registry ghcr.io \
-  --type dockerconfigjson \
-  --data dockerconfigjson="$(cat ~/.docker/config.json)"
-```
-
-This is useful when:
-
-- You manage GHCR auth via a CI step that runs `docker login` for you
-  (e.g. `docker/login-action` on a self-hosted runner).
-- You want to ship one credential blob that covers multiple registries
-  in a single file.
 
 ## 3. Cast a private image
 

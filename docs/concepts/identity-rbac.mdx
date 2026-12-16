@@ -76,13 +76,13 @@ Seeded at first boot:
 Tokens are issued for a subject:
 
 ```sh
-rune admin token create alice-laptop \
-  --subject-name alice \
-  --policies readwrite \
-  --ttl 720h
+rune admin token create --name alice-laptop \
+  --subject-id alice \
+  --ttl 720h \
+  --out-file ./alice.token
 ```
 
-The plaintext secret is printed once. After that, only the SHA-256 hash is in the database.
+The plaintext secret is written to that file, or printed once without `--out-file`. After that, only the SHA-256 hash is in the database.
 
 | Property      | Notes                                                                                |
 | ------------- | ------------------------------------------------------------------------------------ |
@@ -96,7 +96,8 @@ The plaintext secret is printed once. After that, only the SHA-256 hash is in th
 Revoke immediately:
 
 ```sh
-rune admin token revoke <token-id>
+rune admin token list --json    # each token's "id"
+rune admin token revoke --id <token-id>
 ```
 
 ## Special cases

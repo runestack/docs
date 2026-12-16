@@ -332,6 +332,8 @@ rune create secret do-api-token \
   -n shared
 ```
 
+For a real token use `--from-file=token=<path>`: a `--from-literal` value shows up in `ps` and your shell history. Leave no trailing newline in the file.
+
 <Note>
 
 The reference is re-resolved on every driver operation, detach
@@ -556,6 +558,8 @@ rune create secret hcloud-api-token \
   --from-literal=token=<your_hcloud_token_here> \
   -n shared
 ```
+
+For a real token use `--from-file=token=<path>`: a `--from-literal` value shows up in `ps` and your shell history. Leave no trailing newline in the file.
 
 ### Step 3 — Create the StorageClass
 
