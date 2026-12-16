@@ -119,14 +119,20 @@ This is the same compiled form the in-process evaluator uses, rendered determini
 Every drop increments a Prometheus counter:
 
 ```text
-rune_policy_drops_total{service="4f1c9a52-7b0e-4c1d-9a35-0d2e6f8b1a77",namespace="default",policy="api",direction="ingress",reason="no_matching_rule"} 14
+rune_policy_drops_total{service="api",namespace="default",policy="api",direction="ingress",reason="no_matching_rule"} 14
 ```
 
 Read the labels carefully, because two of them mean different things:
 
-- `service` / `namespace` — the **destination**: who was being connected to. `service` holds the service's ID (a UUID), not its name.
+- `service` / `namespace` — the **destination**: who was being connected to.
 - `policy` — the service whose rules did the denying. For an ingress drop that is the destination itself; for an **egress** drop it is the *source* service, so this is the spec you should go and read.
 - `direction` — `ingress` or `egress`.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.151. Until then, `service` held the service's ID (a UUID), not its name. See [Observability](/concepts/networking#observability).
+
+</Note>
 
 Useful PromQL for "policy bites in the last 5 minutes":
 

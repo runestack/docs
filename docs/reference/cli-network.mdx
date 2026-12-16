@@ -151,7 +151,7 @@ rune get netpolicy B -n <ns>
 # look for service A in the ALLOW list; if missing, write a policy
 ```
 
-Cross-reference with `rune_policy_drops_total{service="<B's service ID>",reason=...}` on `/metrics` (the `service` label is the service's ID, not its name) to confirm packets are being dropped (and why).
+Cross-reference with `rune_policy_drops_total{service="B",namespace="<ns>",reason=...}` on `/metrics` to confirm packets are being dropped (and why).
 
 **"Am I about to run out of VIPs?"**
 
