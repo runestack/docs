@@ -201,9 +201,9 @@ rune get services
 From your laptop:
 
 ```bash
-curl -I https://api.example.com/
-# HTTP/2 200
-# server: rune-ingress
+curl -sv -o /dev/null https://api.example.com/
+# ...  SSL certificate verify ok.
+# < HTTP/2 200
 ```
 
 That's it. You have a single-droplet Rune cluster with:

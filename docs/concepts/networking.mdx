@@ -140,18 +140,22 @@ On edge nodes (`--node-role=edge`), `runed`:
 
 ## Observability
 
-Every networking-layer subsystem registers metrics with the Prometheus registry served on `--metrics-addr` (default `127.0.0.1:9100`). The high-signal counters:
+The node's dataplane agent registers these metrics with the Prometheus registry served on `--metrics-addr` (default `127.0.0.1:9100`; empty disables it):
 
-| Metric                                                  | What it means                                        |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| `rune_vip_allocations_total`                            | VIPs handed out; jumps on cast                       |
-| `rune_endpoints_published_total{service,namespace}`     | Endpoint set rewrites; one per scale/health change   |
-| `rune_dataplane_stale_seconds`                          | Lag between agent watch and OrderedLog tail          |
-| `rune_policy_drops_total{service,namespace,reason}`     | Packets dropped by policy — alert when non-zero      |
-| `rune_policy_local_instances`                           | Container-IP rows on this node; sanity check         |
-| `rune_ingress_requests_total{host,status}`              | Edge HTTP/HTTPS request rate (edge nodes only)       |
-
-Combine with `rune_dataplane_stale_seconds > 30` for a "data plane is falling behind" alert.
+| Metric                                                                  | What it means                                                              |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `rune_proxy_connections_active{service,protocol}`                       | Active proxy connections                                                   |
+| `rune_proxy_connections_total{service,protocol,result}`                 | Proxy connection attempts, by outcome                                      |
+| `rune_proxy_listeners_open{service,protocol}`                           | Open per-VIP proxy listeners                                               |
+| `rune_proxy_endpoint_health{service}`                                   | Endpoints last seen for a service, healthy or not                          |
+| `rune_proxy_watch_lag_seconds`                                          | Seconds since the last watch event from the control plane                  |
+| `rune_proxy_nftables_rules`                                             | nftables rules currently programmed (Linux only)                           |
+| `rune_policy_drops_total{service,namespace,policy,direction,reason}`    | Connections rejected by network policy — alert when non-zero               |
+| `rune_policy_allows_total{service,namespace,policy}`                    | Connections explicitly allowed by network policy                           |
+| `rune_policy_rules{service,namespace}`                                  | Compiled ingress and egress rules active for a service                     |
+| `rune_policy_last_seq{service,namespace}`                               | Unix time of the last policy refresh for a service                         |
+| `rune_policy_source_unidentified_total{service,namespace}`              | Connections whose source resolved to no service, so egress rules weren't applied |
+| `rune_policy_local_instances`                                           | Container-IP rows on this node; sanity check                               |
 
 ## What ships, what's next
 

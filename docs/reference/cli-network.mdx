@@ -31,7 +31,7 @@ rune get ingresses [-n <namespace>] [-A] [-o table|json|yaml]
 | Flag                | Description                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `-n, --namespace`   | Restrict to one namespace. Defaults to the context's default namespace.                  |
-| `-A, --all`         | List across all namespaces.                                                              |
+| `-A, --all-namespaces` | List across all namespaces.                                                           |
 | `-o, --output`      | `table` (default), `json`, or `yaml`.                                                    |
 
 **Sample output:**
@@ -53,7 +53,6 @@ The JSON form returns one object per row, with a `cert` object once certificate 
     "namespace": "default",
     "service": "api",
     "host": "api.example.com",
-    "path": "",
     "port": "http",
     "tlsMode": "acme"
   }
@@ -160,11 +159,6 @@ Cross-reference with `rune_policy_drops_total{service="B",reason=...}` on `/metr
 rune get network
 ```
 
-Or alert on the Prometheus gauge:
-
-```promql
-rune_vip_allocated / rune_vip_capacity > 0.9
-```
 
 ## What's not here yet
 
