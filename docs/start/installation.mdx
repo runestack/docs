@@ -65,7 +65,7 @@ After it finishes, [bootstrap your first user](/start/bootstrap). Other options 
 
 ## From source
 
-Requires Go 1.23+.
+Requires Go 1.25.8+.
 
 ```sh
 git clone https://github.com/runestack/rune.git
@@ -135,15 +135,39 @@ The installer enables the unit but doesn't restart a running `runed`, so the old
 
 ## Uninstall
 
+Stop `runed`, then remove the containers it started. They keep running without it:
+
 ```sh
-sudo systemctl stop runed
-sudo systemctl disable runed
+sudo systemctl disable --now runed
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
+```
+
+Remove the service and binaries:
+
+```sh
 sudo rm /etc/systemd/system/runed.service
 sudo rm /usr/local/bin/rune /usr/local/bin/runed
-# State (delete only if you really mean it). Unmount anything under
-# /var/lib/rune/mounts first, or this deletes the volumes' contents too.
-findmnt -rn -o TARGET | grep /var/lib/rune/mounts   # must print nothing
-sudo rm -rf /var/lib/rune /etc/rune
+```
+
+To delete Rune's state too, first unmount the volumes. They stay mounted when `runed` stops:
+
+```sh
+findmnt -rn -o TARGET | grep '^/var/lib/rune/' | sort -r | xargs -r -n1 sudo umount
+```
+
+Then check:
+
+```sh
+findmnt -rn -o TARGET | grep '^/var/lib/rune/'
+```
+
+**Stop here if this prints anything.** Something is still mounted, and deleting would empty it.
+
+This deletes the database, the key that encrypts secrets, and every `local` volume on the host, `reclaimPolicy: retain` ones included. Back up anything you want to keep first.
+
+```sh
+sudo rm -rf --one-file-system /var/lib/rune /etc/rune
 ```
 
 ## Verify
