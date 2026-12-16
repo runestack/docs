@@ -159,15 +159,29 @@ rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one
 ```
 
 The same command repairs the names and values after a rollback has already
-changed them. It doesn't bring back data from a deleted volume.
+changed them. It doesn't bring back data from a deleted volume. If the plan
+prunes a `volume/…`, first copy out anything written to it since the rollback:
+with `reclaimPolicy: delete`, its data is deleted.
 
 To be able to go back, keep for every version:
 
 - **The source.** Pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
   `pack` reuses the same file name unless you pass `-o`. From Git or a URL, cast a
   tag or commit, not a branch.
-- **The values.** Keep your values files and `--set` flags; no command reads back
-  the values a revision used.
+- **The values.** Keep your values files and `--set` flags. The CLI has no
+  command that reads back the values a revision used.
+
+If you've lost them, the API returns them to a token with `releases:reveal`. On
+the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
+
+```sh
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"namespace":"default","name":"my-app-prod","revision":1}' \
+  localhost:7863 rune.api.ReleaseService/RevealReleaseValues
+```
+
+`valuesJson` holds the values files and `--set` flags merged. It may contain
+secrets.
 
 ## `release delete`
 
