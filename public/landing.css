@@ -182,7 +182,7 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   margin-top: 26px; display: flex; align-items: center; gap: 0;
   background: var(--inset); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; max-width: 460px;
 }
-.install code { flex: 1; font-family: var(--mono); font-size: 13px; color: var(--text-2); padding: 12px 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.install code { flex: 1; font-family: var(--mono); font-size: 13px; color: var(--text-2); padding: 12px 15px; overflow-wrap: anywhere; }
 .install code .pr { color: var(--accent-2); }
 .install .copy { border: none; border-left: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); padding: 0 14px; align-self: stretch; cursor: pointer; display: flex; align-items: center; transition: color .14s, background .14s; }
 .install .copy:hover { color: var(--text); background: var(--surface-3); }
