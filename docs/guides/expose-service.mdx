@@ -100,7 +100,7 @@ Since v0.0.1-dev.151. Before that, a store read error was taken as "no certifica
 
 **A stored certificate was refused.** A stored certificate that doesn't parse, or whose key doesn't match, is not ordered over either. That includes one a `runed` from before this change saved itself: after upgrading, that host is refused and needs the delete below. The stored pair is checked when Rune first tracks the request: at a `runed` start, or when a service or host is first exposed. A switch from ACME to manual TLS and back within one `runed` run is not checked again. The ingress normally has no working copy of such a pair, so the host is already without TLS when you see this. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
 
-A mismatched pair often comes from manual TLS, which doesn't check the pair it stores. If a manual-TLS service on the same host holds the mismatched pair in its source secret, fix that secret first: Rune copies the pair from it into the store, at a `runed` start and whenever the secret changes, so a delete alone wouldn't hold.
+A mismatched pair often comes from manual TLS, which doesn't check the pair it stores. If a manual-TLS service on the same host holds the mismatched pair in its source secret, fix that secret first: Rune keeps writing the mismatched pair back, about every two seconds, until the secret is fixed, so a delete alone doesn't hold.
 
 **Clearing a refusal.** The `runed` warn log, `acme issuance refused`, carries the `host`, the `reason`, and a `recovery` field with the exact command:
 
