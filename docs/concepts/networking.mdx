@@ -52,7 +52,7 @@ Every networking write goes through `OrderedLog.Propose`. Today the backend is B
 
 Practically:
 
-- **Stale-budget protection.** Each subsystem tracks the last applied OrderedLog sequence; if the watch falls behind by more than a configurable budget (default 30s), the subsystem fails closed instead of serving stale data. You'll see `rune_dataplane_stale_seconds` climb on `/metrics` before things break.
+- **Stale-budget protection.** Each subsystem tracks the last applied OrderedLog sequence; if the watch falls behind by more than a configurable budget (default 30s), the subsystem fails closed instead of serving stale data. You'll see `rune_proxy_watch_lag_seconds` climb on `/metrics` before things break.
 - **Hot reload.** Updating a `ServiceNetworkPolicy` is one OrderedLog write. The agent compiles it, atomically swaps the rule table, and the next packet sees the new policy. No restarts.
 - **No split brain on cast.** `cast` flips the desired state in the store; the orchestrator publishes endpoints; the agent picks them up. There is no out-of-band signalling.
 
@@ -109,7 +109,7 @@ Two rules to keep in mind:
 - **Service-name selectors are same-node only in v1.** Cross-node identity (so `from: { service: web }` matches web instances on *other* nodes) is planned alongside multi-node. CIDR selectors work everywhere today.
 - **Egress is narrower than ingress.** Because enforcement lives in the proxy, egress rules only constrain connections addressed to another service's VIP, and only when the agent can identify the source — which excludes `runtime: process` services and cross-node sources, where the connection is allowed rather than denied. See the [guide's limitations](/guides/network-policy#v1-limitations-to-know-about) before treating it as a security boundary.
 
-Dropped packets increment `rune_policy_drops_total{service,namespace,policy,reason}` so you can alert on policy bites in production.
+Dropped packets increment `rune_policy_drops_total{service,namespace,policy,direction,reason}` so you can alert on policy bites in production.
 
 ## Ingress + automatic TLS
 
@@ -149,13 +149,14 @@ The node's dataplane agent registers these metrics with the Prometheus registry 
 | `rune_proxy_listeners_open{service,protocol}`                           | Open per-VIP proxy listeners                                               |
 | `rune_proxy_endpoint_health{service}`                                   | Endpoints last seen for a service, healthy or not                          |
 | `rune_proxy_watch_lag_seconds`                                          | Seconds since the last watch event from the control plane                  |
-| `rune_proxy_nftables_rules`                                             | nftables rules currently programmed (Linux only)                           |
 | `rune_policy_drops_total{service,namespace,policy,direction,reason}`    | Connections rejected by network policy — alert when non-zero               |
 | `rune_policy_allows_total{service,namespace,policy}`                    | Connections explicitly allowed by network policy                           |
 | `rune_policy_rules{service,namespace}`                                  | Compiled ingress and egress rules active for a service                     |
 | `rune_policy_last_seq{service,namespace}`                               | Unix time of the last policy refresh for a service                         |
 | `rune_policy_source_unidentified_total{service,namespace}`              | Connections whose source resolved to no service, so egress rules weren't applied |
 | `rune_policy_local_instances`                                           | Container-IP rows on this node; sanity check                               |
+
+On every metric with a `service` label except `rune_policy_source_unidentified_total`, the label holds the service's ID (a UUID), not its name.
 
 ## What ships, what's next
 

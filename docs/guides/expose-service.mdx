@@ -124,7 +124,7 @@ curl -sv -o /dev/null https://api.example.com/healthz
 # < HTTP/2 200
 ```
 
-A `200` with `SSL certificate verify ok` (the issuer line shows the CA that signed it) confirms the request reached your service over the freshly issued certificate.
+A `200` with a verified certificate (`SSL certificate verify ok`, or `SSL certificate verified via OpenSSL` on newer curl; the issuer line shows the CA that signed it) confirms the request reached your service over the freshly issued certificate.
 
 ## Manual TLS (BYO certificate)
 
