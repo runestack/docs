@@ -154,7 +154,7 @@
     { g: "CLI", n: "rune exec", u: "/cli/exec", s: "cli" },
     { g: "CLI", n: "rune create", u: "/cli/create", s: "cli" },
     { g: "Reference", n: "Service spec", u: "/reference/service-spec", s: "ref" },
-    { g: "Reference", n: "API surface (gRPC + REST)", u: "/reference/api", s: "ref" },
+    { g: "Reference", n: "API surface (gRPC)", u: "/reference/api", s: "ref" },
     { g: "Reference", n: "Runefile", u: "/reference/runefile", s: "ref" },
     { g: "Guides", n: "Deploy your first service", u: "/guides/first-service", s: "guide" },
     { g: "Guides", n: "Use secrets & configmaps", u: "/guides/secrets-configmaps", s: "guide" },

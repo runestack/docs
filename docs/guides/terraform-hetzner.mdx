@@ -3,7 +3,7 @@ title: Provision Hetzner Cloud with Terraform
 lede: Use the official terraform-hetzner-rune module to spin up a Rune edge node on a Hetzner Cloud server — server, firewall, cloud-init install, and an optional one-shot admin bootstrap.
 ---
 
-The [`runestack/rune/hcloud`](https://github.com/runestack/terraform-hetzner-rune)
+The [`terraform-hetzner-rune`](https://github.com/runestack/terraform-hetzner-rune)
 module provisions a single Rune node on Hetzner Cloud: server,
 firewall, cloud-init install, and an optional in-module
 `rune admin bootstrap` that hands you a ready-to-paste `rune login`
@@ -11,13 +11,13 @@ command.
 
 It's the Hetzner sibling of [`terraform-digitalocean-rune`](/guides/terraform-digitalocean)
 and accepts almost identical inputs, so switching providers is a
-one-line module source swap.
+module source swap.
 
 <Warning title="Pre-1.0">
 
-The module is at `v0.0.1` and tracks Rune's pre-1.0 development.
-Pin the module version (`version = "0.0.1"`) and the Rune version
-(`rune_version = "v0.0.1-dev.46"`) until v1.0.
+The module isn't published on the Terraform registry and has no releases, so
+the examples use its GitHub source pinned to a commit. Also pin the Rune version
+(`rune_version`; the default is `v0.0.1-dev.46`).
 
 </Warning>
 
@@ -45,8 +45,7 @@ terraform {
 }
 
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys  = ["my-laptop"]
   node_role = "worker"
@@ -75,8 +74,7 @@ Same recipe, with edge ingress and Let's Encrypt:
 
 ```hcl
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys = ["my-laptop"]
 
@@ -111,8 +109,7 @@ a ready-to-paste `rune login` command:
 
 ```hcl
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys = ["my-laptop"]
 

@@ -256,13 +256,13 @@
       <a href="#concepts">Concepts</a>
       <a href="#cli">CLI</a>
       <a href="#runesets">Runesets</a>
-      <a href="#api">API</a>
+      <a href="#scripting">Scripting</a>
       <a href="#runesight">RuneSight</a>
       <a href="#compare">Compare</a>
     </nav>
     <div class="nav-right">
       <button class="kbtn" id="kbtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><span class="ktxt">Search docs…</span><kbd>⌘K</kbd></button>
-      <a class="gh" href="https://github.com/runestack/rune" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49l-.01-1.7c-2.78.62-3.37-1.22-3.37-1.22-.46-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05A9.4 9.4 0 0112 6.84c.85 0 1.71.12 2.51.34 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9l-.01 2.81c0 .27.18.6.69.49A10.06 10.06 0 0022 12.25C22 6.58 17.52 2 12 2z"/></svg><b>GitHub</b></a>
+      <a class="gh" href="https://github.com/runestack/rune" aria-label="GitHub" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49l-.01-1.7c-2.78.62-3.37-1.22-3.37-1.22-.46-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05A9.4 9.4 0 0112 6.84c.85 0 1.71.12 2.51.34 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9l-.01 2.81c0 .27.18.6.69.49A10.06 10.06 0 0022 12.25C22 6.58 17.52 2 12 2z"/></svg><b>GitHub</b></a>
       <a class="btn primary sm" href="/start/quick-start">Get started</a>
     </div>
   </div>
@@ -279,15 +279,16 @@
       <div class="hero-grid">
         <div>
           <h1 class="display">Simple orchestration for <em>modern services</em>.</h1>
-          <p class="lede">Deploy your services and processes with a single binary, from one server to production infrastructure.</p>
+          <p class="lede">Deploy your services with a single binary, from one server to production infrastructure.</p>
           <div class="hero-cta">
             <a class="btn primary" href="/start/quick-start">Quick start <span class="arr">→</span></a>
             <a class="btn ghost" href="/start/what-is-rune">Read the docs</a>
           </div>
           <div class="install">
-            <code><span class="pr">$</span> curl -fsSL https://get.runestack.io | sh</code>
-            <button class="copy" data-copy="curl -fsSL https://get.runestack.io | sh" title="Copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15a2 2 0 01-2-2V5a2 2 0 012-2h8a2 2 0 012 2"/></svg></button>
+            <code><span class="pr">$</span> curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151</code>
+            <button class="copy" data-copy="curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151" title="Copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15a2 2 0 01-2-2V5a2 2 0 012-2h8a2 2 0 012 2"/></svg></button>
           </div>
+        <p class="rs-note" style="margin-top:10px">Installs the <code>rune</code> CLI. <a href="/start/installation">Set up a server</a> next.</p>
         </div>
       </div>
     </div>
@@ -323,7 +324,7 @@
             <div class="oxsidecard">
               <div class="oxsc-h">ARTIFACT</div>
               <div class="oxsc-row on">runed</div>
-              <div class="oxsc-row">28 MB</div>
+              <div class="oxsc-row">108 MB</div>
               <div class="oxsc-row">linux/amd64</div>
             </div>
           </div>
@@ -331,12 +332,12 @@
         <div class="oxspecs">
           <div class="oxspec"><b>One</b> static binary</div>
           <div class="oxspec"><b>Zero</b> control-plane sprawl</div>
-          <div class="oxspec"><b>28 MB</b> drop-and-run</div>
+          <div class="oxspec"><b>108 MB</b> server binary</div>
         </div>
       </div>
 
       <div class="oxcard">
-        <div class="oxhead">Containers or processes <span class="oxcaret">&#9654;</span></div>
+        <div class="oxhead">Supervised containers <span class="oxcaret">&#9654;</span></div>
         <div class="oxpanel oxp-wl">
           <div class="oxp-strip"></div>
           <div class="oxwl-body">
@@ -344,7 +345,7 @@
               <span class="oxck"></span><span class="oxtag">CONTAINER</span><span class="oxname">web-gateway</span><span class="oxstat">ready</span>
             </div>
             <div class="oxwl-row on">
-              <span class="oxck on"></span><span class="oxtag alt">PROCESS</span><span class="oxname">worker-queue</span><span class="oxstat">ready</span>
+              <span class="oxck on"></span><span class="oxtag">CONTAINER</span><span class="oxname">worker-queue</span><span class="oxstat">ready</span>
             </div>
             <div class="oxwl-row">
               <span class="oxck"></span><span class="oxtag">CONTAINER</span><span class="oxname">postgres</span><span class="oxstat">ready</span>
@@ -353,8 +354,8 @@
         </div>
         <div class="oxspecs">
           <div class="oxspec"><b>OCI</b> image workloads</div>
-          <div class="oxspec"><b>Native</b> process supervision</div>
-          <div class="oxspec"><b>One</b> unified scheduler</div>
+          <div class="oxspec"><b>Health</b> checks and restarts</div>
+          <div class="oxspec"><b>Rolling</b> updates</div>
         </div>
       </div>
 
@@ -362,17 +363,17 @@
         <div class="oxhead">CLI-driven <span class="oxcaret">&#9654;</span></div>
         <div class="oxpanel oxp-cli">
           <div class="oxcli-list">
-            <div class="oxcli-row" data-t="1.8s"><span class="cmd">rune cast</span><span class="v">1.8s</span></div>
-            <div class="oxcli-row on" data-t="12ms"><span class="cmd">rune get</span><span class="v">12ms</span></div>
-            <div class="oxcli-row" data-t="0.4s"><span class="cmd">rune scale</span><span class="v">0.4s</span></div>
-            <div class="oxcli-row" data-t="live"><span class="cmd">rune logs</span><span class="v">live</span></div>
-            <div class="oxcli-row" data-t="&mdash;"><span class="cmd">rune exec</span><span class="v">&mdash;</span></div>
+            <div class="oxcli-row" data-t="apply"><span class="cmd">rune cast</span><span class="v">apply</span></div>
+            <div class="oxcli-row on" data-t="inspect"><span class="cmd">rune get</span><span class="v">inspect</span></div>
+            <div class="oxcli-row" data-t="resize"><span class="cmd">rune scale</span><span class="v">resize</span></div>
+            <div class="oxcli-row" data-t="stream"><span class="cmd">rune logs</span><span class="v">stream</span></div>
+            <div class="oxcli-row" data-t="shell"><span class="cmd">rune exec</span><span class="v">shell</span></div>
           </div>
         </div>
         <div class="oxspecs">
           <div class="oxspec"><b>Declarative</b> service specs</div>
           <div class="oxspec"><b class="mono">cast &middot; scale &middot; logs &middot; exec</b></div>
-          <div class="oxspec"><b>gRPC + REST</b> control API</div>
+          <div class="oxspec"><b>gRPC</b> control API</div>
         </div>
       </div>
 
@@ -398,10 +399,10 @@
         <div class="oxpanel oxp-host oxp-resil">
           <div class="oxresil">
             <div class="oxr-left">
-              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span class="n">WEB_1</span><span class="ms">26ms</span></div>
-              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span class="n">WEB_2</span><span class="ms">22ms</span></div>
-              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l7-2v18M13 21V9l5 1.5V21M9 8h0M9 12h0"/></svg><span class="n">IOS_1</span><span class="ms">76ms</span></div>
-              <div class="oxr-row dim"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l7-2v18M13 21V9l5 1.5V21M9 8h0M9 12h0"/></svg><span class="n">TEST</span><span class="ms">25ms</span></div>
+              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span class="n">WEB_1</span></div>
+              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span class="n">WEB_2</span></div>
+              <div class="oxr-row"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l7-2v18M13 21V9l5 1.5V21M9 8h0M9 12h0"/></svg><span class="n">IOS_1</span></div>
+              <div class="oxr-row dim"><svg class="oxr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l7-2v18M13 21V9l5 1.5V21M9 8h0M9 12h0"/></svg><span class="n">TEST</span></div>
             </div>
             <div class="oxr-right oxfield" id="oxfield">
               <span class="oxpill green" id="oxpill-g">WEB_1</span>
@@ -413,7 +414,7 @@
         </div>
         <div class="oxspecs">
           <div class="oxspec"><b>Self-host</b> anywhere</div>
-          <div class="oxspec"><b>Terraform</b> any cloud</div>
+          <div class="oxspec"><b>Terraform</b> for four clouds</div>
           <div class="oxspec"><b>Local</b> data &amp; keys</div>
         </div>
       </div>
@@ -439,7 +440,7 @@
       <a class="concept" href="/concepts/instances">
         <svg class="c-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         <div class="c-name">Instances</div>
-        <div class="c-desc">The running replicas of a service, scheduled across your nodes.</div>
+        <div class="c-desc">The running replicas of a service.</div>
         <div class="c-arr">concepts/instances →</div>
       </a>
       <a class="concept" href="/concepts/namespaces">
@@ -463,7 +464,7 @@
       <a class="concept" href="/concepts/networking">
         <svg class="c-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M12 16v6M2 12h6M16 12h6M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg>
         <div class="c-name">Networking</div>
-        <div class="c-desc">Service discovery plus default-deny network policy, built in.</div>
+        <div class="c-desc">Service discovery, plus network policy that is default-deny for the services you add it to.</div>
         <div class="c-arr">concepts/networking →</div>
       </a>
       <a class="concept" href="/concepts/storage">
@@ -475,7 +476,7 @@
       <a class="concept" href="/concepts/identity-rbac">
         <svg class="c-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.5 11a4 4 0 100-8 4 4 0 000 8zM21 21v-2a4 4 0 00-3-3.87"/></svg>
         <div class="c-name">Identity &amp; RBAC</div>
-        <div class="c-desc">Users, service accounts and roles scoped per namespace or cluster.</div>
+        <div class="c-desc">Users, tokens and policies, with rules per namespace or for all of them.</div>
         <div class="c-arr">concepts/identity →</div>
       </a>
     </div>
@@ -505,41 +506,32 @@
             <button data-pane="exec">exec</button>
           </div>
           <div class="codewell" id="cli-well">
-            <div class="pane on" data-pane="cast"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune cast</span> <span class="t-flag">-f</span> service.rune
-<span class="t-ok">✓</span> <span class="t-dim">parsed service.rune · 1 service</span>
-<span class="t-ok">✓</span> <span class="t-dim">pushed ghcr.io/acme/api-core:1.4.0</span>
-<span class="t-num">→</span> rolling out <span class="t-cmd">api-core</span>  <span class="t-dim">production</span>
-  <span class="t-ok">✓</span> instance api-core-7fk2d  <span class="t-ok">ready</span>
-  <span class="t-ok">✓</span> instance api-core-9xb1c  <span class="t-ok">ready</span>
-  <span class="t-ok">✓</span> instance api-core-2mn8p  <span class="t-ok">ready</span>
-<span class="t-ok">✓</span> api-core cast to <span class="t-cmd">production</span> at <span class="t-num">v4</span>  <span class="t-dim">3/3 ready · 1.8s</span></div></div>
+            <div class="pane on" data-pane="cast"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune cast</span> api-core <span class="t-flag">-n</span> production
+Release "api-core"   (namespace: production)
+  + create    2  (configmap/api-config, service/api-core)
+  ~ update    0
+  - prune     0
+<span class="t-ok">✓</span> Release "api-core" deployed (revision 1, status deployed)
+<span class="t-dim">done in 12.2s</span></div></div>
             <div class="pane" data-pane="get"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune get</span> services <span class="t-flag">-n</span> production
-<span class="t-dim">NAME           READY   STATUS     VERSION   AGE</span>
-web-gateway    3/3     <span class="t-ok">running</span>    1.24.0    14d
-api-core       4/4     <span class="t-ok">running</span>    3.11.2    6d
-auth-service   2/2     <span class="t-ok">running</span>    2.0.7     14d
-payments       2/3     <span class="t-warn">degraded</span>   1.8.4     2d
-worker-queue   5/5     <span class="t-ok">running</span>    1.8.4     2d
-postgres       1/1     <span class="t-ok">running</span>    16.3      29d</div></div>
-            <div class="pane" data-pane="scale"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune scale</span> worker-queue <span class="t-flag">--to</span> <span class="t-num">5</span>
-<span class="t-num">→</span> scaling <span class="t-cmd">worker-queue</span>  3 <span class="t-dim">→</span> 5
-  <span class="t-ok">✓</span> instance worker-queue-a1  <span class="t-ok">ready</span>
-  <span class="t-ok">✓</span> instance worker-queue-b2  <span class="t-ok">ready</span>
-<span class="t-ok">✓</span> worker-queue scaled to <span class="t-num">5</span>  <span class="t-dim">5/5 ready</span></div></div>
-            <div class="pane" data-pane="logs"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune logs</span> api-core <span class="t-flag">-f</span>
-<span class="t-dim">12:04:41.882</span> <span class="t-key">info</span>  request completed <span class="t-dim">method=GET path=/v1/orders status=200 dur=42ms</span>
-<span class="t-dim">12:04:41.903</span> <span class="t-key">info</span>  db pool acquired <span class="t-dim">conn=11/25 wait=0ms</span>
-<span class="t-dim">12:04:42.140</span> <span class="t-warn">warn</span>  upstream latency high <span class="t-dim">service=payments p99=820ms</span>
-<span class="t-dim">12:04:42.512</span> <span class="t-key">info</span>  grpc auth.Verify ok <span class="t-dim">subject=user:48211 dur=8ms</span>
-<span class="t-dim">12:04:42.770</span> <span class="t-key">info</span>  request completed <span class="t-dim">method=POST path=/v1/checkout status=201 dur=118ms</span></div></div>
-            <div class="pane" data-pane="exec"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune exec</span> api-core <span class="t-flag">--</span> sh
-<span class="t-dim"># in api-core-7fk2d</span>
-<span class="t-pr">$</span> ls /etc/secrets/db
-url  username  password
-<span class="t-pr">$</span> cat /etc/config/log.level
-info
-<span class="t-pr">$</span> env | grep DATABASE
-DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
+<span class="t-dim">NAME         | TYPE      | STATUS  | READY | REASON | EXTERNAL | GEN | AGE</span>
+api-core     | container | <span class="t-ok">Running</span> | 3/3   | -      | -        | 1   | Just now
+auth-service | container | <span class="t-ok">Running</span> | 2/2   | -      | -        | 1   | Just now
+web-gateway  | container | <span class="t-ok">Running</span> | 2/2   | -      | -        | 1   | Just now</div></div>
+            <div class="pane" data-pane="scale"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune scale</span> api-core <span class="t-num">5</span> <span class="t-flag">-n</span> production
+↻ scaling api-core in production (3 → 5)
+[rune] scaling: 3/5 ready, 1 pending
+[rune] scaling: 4/5 ready, 1 pending
+[rune] scaling: 5/5 ready
+<span class="t-dim">[rune] scaling: complete in 6.0s</span></div></div>
+            <div class="pane" data-pane="logs"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune logs</span> api-core <span class="t-flag">-n</span> production <span class="t-flag">-f</span>
+172.18.0.1 - - [16/Dec/2026:21:07:16 +0000] "GET / HTTP/1.1" 200 896
+172.18.0.1 - - [16/Dec/2026:21:07:20 +0000] "GET / HTTP/1.1" 200 896
+172.18.0.1 - - [16/Dec/2026:21:07:26 +0000] "GET / HTTP/1.1" 200 896</div></div>
+            <div class="pane" data-pane="exec"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune exec</span> api-core <span class="t-flag">-n</span> production <span class="t-flag">--</span> ls /etc/secrets/jwt
+key
+<span class="t-pr">$</span> <span class="t-cmd">rune exec</span> api-core <span class="t-flag">-n</span> production <span class="t-flag">--</span> printenv LOG_LEVEL
+info</div></div>
           </div>
         </div>
       </div>
@@ -552,30 +544,37 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
       <div class="split rev">
         <div>
           <div class="filecard">
-            <div class="fc-bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg><span class="fname">api-core.rune</span><span class="badge">service spec</span></div>
+            <div class="fc-bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg><span class="fname">casts/api-core.yaml</span><span class="badge">service spec</span></div>
             <pre><span class="t-key">service</span>:
   <span class="t-key">name</span>: <span class="t-cmd">api-core</span>
-  <span class="t-key">image</span>: <span class="t-str">ghcr.io/acme/api-core:1.4.0</span>
-  <span class="t-key">namespace</span>: <span class="t-cmd">production</span>
-  <span class="t-key">instances</span>: <span class="t-num">3</span>
+  <span class="t-key">image</span>: <span class="t-str">nginx:alpine</span>
+  <span class="t-key">scale</span>: <span class="t-num">3</span>
   <span class="t-key">ports</span>:
-    - <span class="t-str">8080/http</span>
+    - <span class="t-key">name</span>: <span class="t-str">http</span>
+      <span class="t-key">port</span>: <span class="t-num">80</span>
   <span class="t-key">envFrom</span>:
-    - <span class="t-key">secretRef</span>: <span class="t-cmd">db-credentials</span>
-    - <span class="t-key">configRef</span>: <span class="t-cmd">api-config</span>
+    - <span class="t-key">secret</span>: <span class="t-cmd">db-credentials</span>
+    - <span class="t-key">configmap</span>: <span class="t-cmd">api-config</span>
   <span class="t-key">secretMounts</span>:
-    - <span class="t-key">secretName</span>: <span class="t-cmd">jwt-signing-key</span>
+    - <span class="t-key">name</span>: <span class="t-cmd">jwt</span>
+      <span class="t-key">secretName</span>: <span class="t-cmd">jwt-signing-key</span>
       <span class="t-key">mountPath</span>: <span class="t-str">/etc/secrets/jwt</span>
   <span class="t-key">health</span>:
-    <span class="t-key">http</span>: <span class="t-str">/healthz</span>
-    <span class="t-key">interval</span>: <span class="t-str">10s</span></pre>
+    <span class="t-key">liveness</span>:
+      <span class="t-key">type</span>: <span class="t-str">http</span>
+      <span class="t-key">path</span>: <span class="t-str">/</span>
+      <span class="t-key">port</span>: <span class="t-num">80</span>
+    <span class="t-key">readiness</span>:
+      <span class="t-key">type</span>: <span class="t-str">http</span>
+      <span class="t-key">path</span>: <span class="t-str">/</span>
+      <span class="t-key">port</span>: <span class="t-num">80</span></pre>
           </div>
         </div>
         <div>
           <h2 class="title">Package once. <em>Version</em> forever.</h2>
-          <p class="lede" style="margin-top:16px">A runeset bundles the services, secrets refs, config and policy for an app into one versioned artifact — Rune's answer to a Helm chart. Lint it, pack it, cast it, roll it back. The file above is all it takes to stand a service up with secrets, config and health checks wired in.</p>
+          <p class="lede" style="margin-top:16px">A runeset bundles an app's services, secrets and config into one versioned package — Rune's answer to a Helm chart. Pack it, cast it, and roll back to an earlier revision with <code class="mono">--to</code>. The file above is one service from it, with secrets, config and health checks wired in.</p>
           <div class="feat-list">
-            <div class="feat"><span class="fk">rune lint</span><span class="fv">Static-check a runeset before it ever touches a cluster.</span></div>
+            <div class="feat"><span class="fk">rune lint</span><span class="fv">Static-check spec files before they reach a cluster.</span></div>
             <div class="feat"><span class="fk">rune pack</span><span class="fv">Bundle into a versioned, distributable artifact.</span></div>
             <div class="feat"><span class="fk">rune deps</span><span class="fv">Resolve and visualize service dependency order.</span></div>
           </div>
@@ -590,13 +589,13 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     <div class="block" style="padding-bottom:56px">
       <div class="block-head">
         <h2 class="title">From a single droplet to a <em>Terraform</em> fleet.</h2>
-        <p class="lede" style="margin-top:16px">Official Terraform modules provision <code class="mono">runed</code> across the major clouds. <code class="mono">terraform apply</code>, point your CLI at the context, and cast.</p>
+        <p class="lede" style="margin-top:16px">Official Terraform modules provision <code class="mono">runed</code> across the major clouds. Set <code class="mono">rune_version</code> (the modules default to an older release), <code class="mono">terraform apply</code>, point your CLI at the context, and cast.</p>
       </div>
       <div class="providers">
-        <div class="prov"><div class="pv-name">DigitalOcean</div><div class="pv-mod">module "rune/digitalocean"</div><div class="pv-sub">Droplet + block storage</div></div>
-        <div class="prov"><div class="pv-name">AWS</div><div class="pv-mod">module "rune/aws"</div><div class="pv-sub">EC2 + EBS + security groups</div></div>
-        <div class="prov"><div class="pv-name">Hetzner</div><div class="pv-mod">module "rune/hetzner"</div><div class="pv-sub">Cloud server + volumes</div></div>
-        <div class="prov"><div class="pv-name">Google Cloud</div><div class="pv-mod">module "rune/google"</div><div class="pv-sub">Compute Engine + PD</div></div>
+        <div class="prov"><div class="pv-name">DigitalOcean</div><div class="pv-mod">source "runestack/rune/digitalocean"</div><div class="pv-sub">Droplet + firewall</div></div>
+        <div class="prov"><div class="pv-name">AWS</div><div class="pv-mod">source "runestack/rune/aws"</div><div class="pv-sub">EC2 + security group + Elastic IP</div></div>
+        <div class="prov"><div class="pv-name">Hetzner</div><div class="pv-mod">source "github.com/runestack/terraform-hetzner-rune"</div><div class="pv-sub">Cloud server + firewall</div></div>
+        <div class="prov"><div class="pv-name">Google Cloud</div><div class="pv-mod">source "runestack/rune/google"</div><div class="pv-sub">Compute Engine + firewall</div></div>
       </div>
     </div>
   </section>
@@ -613,13 +612,12 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
           <tr><th>Capability</th><th class="rune">Rune</th><th>Kubernetes</th><th>Nomad</th></tr>
         </thead>
         <tbody>
-          <tr><td class="cap">Install footprint</td><td class="rune"><span class="mono">single 28MB binary</span></td><td><span class="mono">control plane + etcd + kubelet</span></td><td><span class="mono">server + agents</span></td></tr>
+          <tr><td class="cap">Install footprint</td><td class="rune"><span class="mono">one server binary + Docker</span></td><td><span class="mono">control plane + etcd + kubelet</span></td><td><span class="mono">server + agents</span></td></tr>
           <tr><td class="cap">Runs containers</td><td class="rune"><span class="yes">●</span> yes</td><td><span class="yes">●</span> yes</td><td><span class="yes">●</span> yes</td></tr>
-          <tr><td class="cap">Runs raw processes</td><td class="rune"><span class="yes">●</span> yes</td><td><span class="no">—</span></td><td><span class="yes">●</span> yes</td></tr>
           <tr><td class="cap">Encrypted secrets built-in</td><td class="rune"><span class="yes">●</span> envelope encryption</td><td><span class="mono">base64 + addons</span></td><td><span class="mono">via Vault</span></td></tr>
           <tr><td class="cap">Networking &amp; policy</td><td class="rune"><span class="yes">●</span> built-in</td><td><span class="mono">CNI plugins</span></td><td><span class="mono">via Consul</span></td></tr>
           <tr><td class="cap">Identity &amp; RBAC</td><td class="rune"><span class="yes">●</span> built-in</td><td><span class="yes">●</span> yes</td><td><span class="mono">ACLs</span></td></tr>
-          <tr><td class="cap">Control API</td><td class="rune"><span class="mono">gRPC + REST</span></td><td><span class="mono">REST</span></td><td><span class="mono">HTTP</span></td></tr>
+          <tr><td class="cap">Control API</td><td class="rune"><span class="mono">gRPC</span></td><td><span class="mono">REST</span></td><td><span class="mono">HTTP</span></td></tr>
           <tr><td class="cap">Time to first deploy</td><td class="rune"><span class="mono">minutes</span></td><td><span class="mono">days</span></td><td><span class="mono">hours</span></td></tr>
         </tbody>
       </table>
@@ -627,52 +625,28 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     </div>
   </section>
 
-  <!-- =================== API THREE-PANE =================== -->
-  <section class="section" id="api">
+  <!-- =================== SCRIPTING =================== -->
+  <section class="section" id="scripting">
     <div class="block" style="padding-bottom:56px">
       <div class="block-head">
-        <h2 class="title">A reference you <em>host</em>.</h2>
-        <p class="lede" style="margin-top:16px">Rune's gRPC + REST surface renders as a Markline three-pane reference — endpoints, schemas and a request explorer — generated on every build and served from your own box.</p>
+        <h2 class="title">Script <em>it</em>.</h2>
+        <p class="lede" style="margin-top:16px">The CLI talks to <code class="mono">runed</code> over gRPC. Add <code class="mono">-o yaml</code> or <code class="mono">-o json</code> to <code class="mono">rune get</code> and script against the result.</p>
       </div>
-      <div class="threepane">
-        <div class="tp-nav">
-          <div class="tp-grp">Services</div>
-          <div class="tp-ep on"><span class="verb post">POST</span> Cast service</div>
-          <div class="tp-ep"><span class="verb get">GET</span> List services</div>
-          <div class="tp-ep"><span class="verb get">GET</span> Get service</div>
-          <div class="tp-ep"><span class="verb del">DEL</span> Delete service</div>
-          <div class="tp-grp">Secrets</div>
-          <div class="tp-ep"><span class="verb post">POST</span> Create secret</div>
-          <div class="tp-ep"><span class="verb get">GET</span> List secrets</div>
-          <div class="tp-grp">Volumes</div>
-          <div class="tp-ep"><span class="verb post">POST</span> Create volume</div>
-        </div>
-        <div class="tp-mid">
-          <div class="ep-title">Cast service</div>
-          <div class="ep-url"><span style="color:var(--green)">POST</span> https://rune-prod:7700/v1/services:cast</div>
-          <div class="ep-desc">Apply a service spec. Creates or updates the service and rolls its instances with health gating. Idempotent on <span class="mono">(namespace, name)</span>.</div>
-          <div class="ep-ph">Body parameters</div>
-          <div class="param"><span class="pk">spec<span class="req">required</span></span><span class="pt">ServiceSpec</span><span class="pd">The full service definition — image, instances, ports, mounts.</span></div>
-          <div class="param"><span class="pk">namespace</span><span class="pt">string</span><span class="pd">Target namespace. Defaults to <span class="mono">default</span>.</span></div>
-          <div class="param"><span class="pk">dryRun</span><span class="pt">boolean</span><span class="pd">Validate and diff without applying.</span></div>
-        </div>
-        <div class="tp-right">
-          <div class="rq-bar"><span class="on">grpcurl</span><span>curl</span><span>Go</span></div>
-          <pre><span class="t-pr">$</span> grpcurl -d '{
-  "namespace":"production",
-  "spec":{ "name":"api-core" }
-}' rune-prod:7700 \
-  rune.v1.Services/Cast</pre>
-          <div class="resp">
-            <div class="status">● 200 OK · 1.8s</div>
-            <pre>{
-  <span class="t-key">"service"</span>: <span class="t-str">"api-core"</span>,
-  <span class="t-key">"version"</span>: <span class="t-num">4</span>,
-  <span class="t-key">"ready"</span>: <span class="t-str">"3/3"</span>
-}</pre>
-          </div>
-        </div>
-      </div>
+      <div class="codewell"><div class="pane on"><div class="cl"><span class="t-pr">$</span> <span class="t-cmd">rune get</span> service api-core <span class="t-flag">-n</span> production <span class="t-flag">-o</span> yaml
+- id: 53172944-a1f3-4cc6-8112-efeab1bf754b
+  name: api-core
+  namespace: production
+  image: nginx:alpine
+  envFrom:
+    - secretName: db-credentials
+      namespace: production
+    - configmapName: api-config
+      namespace: production
+  scale: 3
+  ports:
+    - name: http
+      port: 80
+<span class="t-dim">  …</span></div></div></div>
     </div>
   </section>
 
@@ -681,7 +655,7 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     <div class="block" style="padding-bottom:64px">
       <div class="block-head">
         <h2 class="title">Every line your cluster emits, <em>queryable</em>.</h2>
-        <p class="lede" style="margin-top:16px"><span class="mono" style="color:var(--accent-2)">rune.sight</span> is the log explorer that ships with <code class="mono">runed</code> — label-based search, saved views, log-based alerts and retention, served from the same box. No agents to wire up, no external SaaS to pay for.</p>
+        <p class="lede" style="margin-top:16px"><span class="mono" style="color:var(--accent-2)">rune.sight</span> is the log explorer that ships with <code class="mono">runed</code> — label-based search, saved views, log-based alerts and retention, served from the same box. No agents to wire up, no external SaaS to pay for. Off by default: set <code class="mono">observability.enabled</code>.</p>
       </div>
 
       <div class="rs-demo">
@@ -729,18 +703,18 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
         <div class="rs-feat">
           <svg class="rf-ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--c-pink)"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
           <h4>Alert Rules</h4>
-          <p>Fire on log patterns — error rates, 5xx spikes, ingest drops — straight from a saved query.</p>
+          <p>Send a webhook or Slack message when a log query's match count crosses a threshold.</p>
         </div>
         <div class="rs-feat">
           <svg class="rf-ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--c-orange)"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
           <h4>Ingestion</h4>
-          <p>Per-node rates, top streams and 14-day retention — all stored on your own box.</p>
+          <p>Per-node rates, top streams and 7-day retention by default — all stored on your own box.</p>
         </div>
       </div>
 
       <div class="rs-cta">
-        <a class="btn primary" href="/guides/logs-exec">Open RuneSight <span class="arr">→</span></a>
-        <span class="rs-note">// ships with runed 0.34 · no external SaaS</span>
+        <a class="btn primary" href="/observability/overview">Open RuneSight <span class="arr">→</span></a>
+        <span class="rs-note">// ships with runed · no external SaaS</span>
       </div>
     </div>
   </section>
@@ -750,14 +724,14 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     <div class="block" style="padding-bottom:0">
       <div class="block-head">
         <h2 class="title">Read the source. <em>Run</em> the source.</h2>
-        <p class="lede" style="margin-top:16px">Rune is MIT-licensed and built in the open. No SaaS, no seats, no phone-home — the same binary you read is the one you ship.</p>
+        <p class="lede" style="margin-top:16px">Rune is Apache-2.0 licensed and built in the open. No SaaS, no seats, no phone-home — the same binary you read is the one you ship.</p>
       </div>
     </div>
     <div class="community">
       <div class="cstat"><div class="cv">0</div><div class="ck">SaaS dependencies</div></div>
-      <div class="cstat"><div class="cv">MIT</div><div class="ck">License · fork it</div></div>
+      <div class="cstat"><div class="cv">Apache</div><div class="ck">License · fork it</div></div>
       <div class="cstat"><div class="cv">1</div><div class="ck">Binary to deploy</div></div>
-      <div class="cstat"><div class="cv">v0.34</div><div class="ck">Latest release</div></div>
+      <div class="cstat"><div class="cv">dev.151</div><div class="ck">Latest pre-release</div></div>
     </div>
   </section>
 
@@ -768,8 +742,8 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
       <h2 class="display" style="margin-top:18px">Own your <em>platform</em>.</h2>
       <p class="lede" style="margin:18px auto 0;text-align:center">One binary to install. One CLI to learn. Zero control planes to babysit.</p>
       <div class="install">
-        <code><span class="pr">$</span> curl -fsSL https://get.runestack.io | sh</code>
-        <button class="copy" data-copy="curl -fsSL https://get.runestack.io | sh" title="Copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15a2 2 0 01-2-2V5a2 2 0 012-2h8a2 2 0 012 2"/></svg></button>
+        <code><span class="pr">$</span> curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151</code>
+        <button class="copy" data-copy="curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151" title="Copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15a2 2 0 01-2-2V5a2 2 0 012-2h8a2 2 0 012 2"/></svg></button>
       </div>
       <div class="cta-btns">
         <a class="btn primary" href="/start/quick-start">Quick start <span class="arr">→</span></a>
@@ -811,7 +785,7 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     </div>
     <div class="f-col">
       <h4>Operate</h4>
-      <a href="/guides/logs-exec">RuneSight — logs</a>
+      <a href="/observability/overview">RuneSight — logs</a>
       <a href="/operations/runed">Running runed</a>
       <a href="/operations/security">Security</a>
       <a href="/operations/upgrades">Upgrades</a>
@@ -819,8 +793,8 @@ DATABASE_URL=postgres://acme_app:***@postgres:5432/acme</div></div>
     </div>
   </div>
   <div class="footer-base">
-    <span>© 2026 Rune · MIT</span>
-    <span>rune v0.34.2</span>
+    <span>© 2026 Rune · Apache-2.0</span>
+    <span>rune v0.0.1-dev.151</span>
     <span class="built">built with <a href="https://markline.dev/" target="_blank" rel="noopener">Markline</a></span>
   </div>
 </footer>

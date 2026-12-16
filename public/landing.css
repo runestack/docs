@@ -182,7 +182,7 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   margin-top: 26px; display: flex; align-items: center; gap: 0;
   background: var(--inset); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; max-width: 460px;
 }
-.install code { flex: 1; font-family: var(--mono); font-size: 13px; color: var(--text-2); padding: 12px 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.install code { flex: 1; font-family: var(--mono); font-size: 13px; color: var(--text-2); padding: 12px 15px; overflow-wrap: anywhere; }
 .install code .pr { color: var(--accent-2); }
 .install .copy { border: none; border-left: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); padding: 0 14px; align-self: stretch; cursor: pointer; display: flex; align-items: center; transition: color .14s, background .14s; }
 .install .copy:hover { color: var(--text); background: var(--surface-3); }
@@ -426,6 +426,7 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   .hero-grid { grid-template-columns: 1fr; gap: 40px; }
   .pillars, .concepts, .providers, .community { grid-template-columns: repeat(2, 1fr); }
   .split, .split.rev { grid-template-columns: 1fr; gap: 32px; }
+  .split > * { min-width: 0; }
   .threepane { grid-template-columns: 1fr; }
   .threepane .tp-nav, .threepane .tp-mid { border-right: none; border-bottom: 1px solid var(--border); }
   .footer-in { grid-template-columns: 1fr 1fr; }
@@ -437,7 +438,8 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   .pillar { border-left: none; border-top: 1px solid var(--border-faint); }
   .pillar:first-child { border-top: none; }
   .kbtn { min-width: 0; }
-  .kbtn .ktxt, .gh span.ghl { display: none; }
+  .kbtn .ktxt, .kbtn kbd, .brand .tag, .gh b { display: none; }
+  .nav-in { gap: 12px; }
   .cmp { font-size: 12px; }
   .cmp th, .cmp td { padding: 10px 10px; }
 }
