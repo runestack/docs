@@ -167,7 +167,7 @@ machine. If you must support an older CLI, pin the module to
 | `rune_version` | `v0.0.1-dev.22` | Release tag passed to `install-server.sh`. Bump per Rune release. |
 | `cluster_cidr` | `10.96.0.0/16` | CIDR used by the Rune networking layer. |
 | `ssh_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Tighten in production. |
-| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC + HTTP API ports. |
+| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC and dashboard ports. |
 | `bootstrap` | `false` | Run `rune admin bootstrap` automatically after cloud-init. |
 | `bootstrap_ssh_private_key` | `""` | Required (PEM, sensitive) when `bootstrap = true`. |
 | `enable_backups` | `false` | Weekly droplet backups. |
@@ -183,7 +183,7 @@ The full schema lives in the [module README](https://github.com/runestack/terraf
 | `ipv4_address` | Public IPv4 of the droplet. |
 | `ipv6_address` | Public IPv6 (empty if `enable_ipv6 = false`). |
 | `grpc_endpoint` | `<ip>:7863` — paste into `rune login --server`. |
-| `http_endpoint` | `http://<ip>:7861` — REST API base URL. |
+| `http_endpoint` | `http://<ip>:7861`, the dashboard port. It is not an API, and without TLS it listens on loopback only. |
 | `firewall_id` | Firewall ID, or empty when `create_firewall = false`. |
 | `bootstrap_token_path` | Absolute path to the saved admin token (empty when `bootstrap = false`). |
 | `rune_login_command` | Ready-to-paste `rune login` command (empty when `bootstrap = false`). |

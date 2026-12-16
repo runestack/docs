@@ -5,7 +5,7 @@ lede: Rune is a lightweight, single-binary orchestration platform. Here's what i
 
 Rune is an orchestration platform — it takes declarative service definitions and keeps them running. It's inspired by Kubernetes and Nomad but trades surface area for simplicity. There are two binaries:
 
-- **`runed`** — the server (control plane). Stores state in BadgerDB, runs the orchestrator and reconcilers, exposes a gRPC API and a REST gateway.
+- **`runed`** — the server (control plane). Stores state in BadgerDB, runs the orchestrator and reconcilers, exposes a gRPC API and serves the dashboard.
 - **`rune`** — the CLI. Talks to `runed` over gRPC.
 
 That's it. No etcd. No kubelet. No CRDs.
@@ -46,12 +46,12 @@ If you need any of those today, reach for Kubernetes or Nomad.
 ## How the pieces fit
 
 ```
-┌─────────┐  gRPC + REST  ┌──────────────────────────────┐
+┌─────────┐     gRPC      ┌──────────────────────────────┐
 │  rune   │ ────────────▶ │            runed              │
 │  (CLI)  │               │                                │
 └─────────┘               │  ┌─────────────────────────┐  │
                           │  │     Orchestrator        │  │
-┌──────────┐  REST/gRPC   │  │  (controllers, probes)  │  │
+┌──────────┐    gRPC      │  │  (controllers, probes)  │  │
 │  app /   │ ───────────▶ │  └────────────┬────────────┘  │
 │  CI/CD   │              │               ▼               │
 └──────────┘              │   ┌──────────────────────┐    │

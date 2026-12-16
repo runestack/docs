@@ -221,7 +221,7 @@ not module variables.
 | `private_ip` | Internal IPv4 of the instance. |
 | `zone` | Zone the instance (and its disks) live in. |
 | `grpc_endpoint` | `<ip>:7863` — paste into `rune login --server`. |
-| `http_endpoint` | `http://<ip>:7861` — REST API base URL. |
+| `http_endpoint` | `http://<ip>:7861`, the dashboard port. It is not an API, and without TLS it listens on loopback only. |
 | `network_tag` | Network tag targeted by the firewall rules. |
 | `service_account_email` | Service account attached to the node. |
 | `static_ip` | Reserved static external IP (empty when `allocate_static_ip = false`). |
