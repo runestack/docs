@@ -23,7 +23,7 @@ sudo systemctl status runed
 For local hacking you can run it directly. `runed` needs a runefile, even a minimal one:
 
 ```sh
-mkdir -p ~/.rune/data
+mkdir -p -m 700 ~/.rune && mkdir -p ~/.rune/data
 cat > ~/.rune/runefile.toml <<EOF
 data_dir = "$HOME/.rune/data"
 EOF

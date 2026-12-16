@@ -1,9 +1,9 @@
 ---
 title: Installation
-lede: Install the rune CLI or the runed server with a one-liner. Both default to the latest release.
+lede: Install the rune CLI or the runed server with one command each. Name the version you want.
 ---
 
-Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt, checksum-verified release. Always name the version: the live installer scripts don't resolve the latest release yet, and without `--version` the CLI script builds from source and installs the `master` branch instead. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.151`.
+Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt release. Always name the version: the live installer scripts don't resolve the latest release yet, and without `--version` the CLI script builds from source and installs the `master` branch instead. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.151`.
 
 The scripts are bash scripts, so pipe them into `bash`. On Ubuntu `sh` is dash, which stops at `set -o pipefail`.
 
@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.151/scrip
   | sudo bash -s -- --version v0.0.1-dev.151 --acme-email you@example.com
 ```
 
-`--acme-email` is there because it makes the installer write `/etc/rune/runefile.toml`, which `runed` needs to start. The address is only used if you later expose services over HTTPS. Don't use the shorter `install.runestack.io | sudo bash` for now: its unit has no runefile, no docker group and no capabilities, so `runed` crash-loops and reports success ([rune#407](https://github.com/runestack/rune/issues/407)).
+Through v0.0.1-dev.151, `--acme-email` is there because it makes the installer write `/etc/rune/runefile.toml`, which `runed` needs to start. The address is only used if you later expose services over HTTPS. Don't use the shorter `install.runestack.io | sudo bash` for now: its unit has no runefile, no docker group and no capabilities, so `runed` crash-loops and reports success ([rune#407](https://github.com/runestack/rune/issues/407)).
 
 What it does:
 
@@ -47,10 +47,10 @@ What it does:
 3. Creates the `rune` system user and `/var/lib/rune` for state (BadgerDB + KEK).
 4. Writes `/etc/rune/runefile.toml` and installs and enables `runed.service`.
 
-For an edge node pass `--edge` instead of `--acme-email`, then clear the file capabilities and restart ([rune#419](https://github.com/runestack/rune/issues/419)):
+For an edge node, through v0.0.1-dev.151, also pass `--edge` (keep `--acme-email`: ACME needs it), then clear the file capabilities and restart ([rune#419](https://github.com/runestack/rune/issues/419)):
 
 ```sh
-sudo setcap -r /usr/local/bin/runed && sudo systemctl restart runed
+sudo setcap -r /usr/local/bin/runed; sudo systemctl restart runed
 ```
 
 On an edge node a service on port 80 or 443 needs a different `port`; see [Common gotchas](/guides/expose-service#common-gotchas).
@@ -80,7 +80,7 @@ go install github.com/runestack/rune/cmd/runed@latest
 rune version
 ```
 
-The CLI installer can build from source too — `curl -fsSL https://get.runestack.io | bash -s -- --from-source`.
+The CLI installer can build from source too — `curl -fsSL https://get.runestack.io | sudo bash -s -- --from-source`.
 
 The `Makefile` targets:
 
@@ -113,13 +113,17 @@ sudo tar -C /usr/local/bin -xzf /tmp/rune.tgz rune runed
 
 Re-run the installer with the new version:
 
+Set `VER` to the release tag you are upgrading to. On a machine with only the CLI, `--force` replaces the `rune` already installed; without it the script falls back to building from source and replaces your Go toolchain:
+
 ```sh
-VER=<new version>   # a release tag, e.g. v0.0.1-dev.152
+VER=v0.0.1-dev.151
+curl -fsSL https://get.runestack.io | sudo bash -s -- --version "$VER" --force
+```
 
-# CLI
-curl -fsSL https://get.runestack.io | sudo bash -s -- --version "$VER"
+On a server, the server installer replaces `rune` too. Through v0.0.1-dev.151:
 
-# Server
+```sh
+VER=v0.0.1-dev.151
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-server.sh" \
   | sudo bash -s -- --version "$VER" --acme-email you@example.com
 sudo systemctl restart runed

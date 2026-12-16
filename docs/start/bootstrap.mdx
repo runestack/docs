@@ -26,6 +26,12 @@ sudo systemctl start runed
 
 Empty the directory; don't remove it. `runed` runs as `rune` and can't recreate `/var/lib/rune`, so it would exit with "permission denied".
 
+The service containers from before keep running, and the new `runed` doesn't know them. Remove them on a server that runs only Rune:
+
+```sh
+docker ps -aq --filter label=rune.instance.id | xargs -r docker rm -f
+```
+
 ## 2. Configure your CLI to use the root token
 
 ```sh
@@ -52,21 +58,21 @@ Built-in policies seeded at startup:
 Create a developer user and attach `readwrite`:
 
 ```sh
-rune admin user create alice --email alice@example.com
-rune admin policy attach readwrite --to-user alice
+rune admin user create --name alice --email alice@example.com
+rune admin policy attach --policy readwrite --subject alice
 ```
 
 ## 4. Issue a token for that user
 
 ```sh
-rune admin token create alice-laptop \
-  --subject-name alice \
-  --policies readwrite \
+rune admin token create \
+  --name alice-laptop \
+  --subject-id alice \
   --ttl 720h \
   --out-file ./alice.token
 ```
 
-`--ttl` is optional; omit for a non-expiring token. The token secret is printed once and written to the file. Store it like any other credential.
+`--subject-id` takes the user's name or ID. `--ttl` is optional; omit for a non-expiring token. The token secret is printed once and written to the file. Store it like any other credential.
 
 ## 5. Switch contexts
 
@@ -91,20 +97,26 @@ rune use-context dev
 
 Built-ins are wide. To restrict alice to a namespace:
 
-```yaml
-# alice-dev-policy.yaml
-name: alice-dev
-description: Read/write only in 'dev' namespace
-rules:
-  - resource: "*"
-    verbs: ["get", "list", "watch", "create", "update", "delete", "scale", "exec"]
-    namespace: "dev"
+```json
+{
+  "name": "alice-dev",
+  "description": "Read/write only in 'dev' namespace",
+  "rules": [
+    {
+      "resource": "*",
+      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"],
+      "namespace": "dev"
+    }
+  ]
+}
 ```
 
+Save that as `alice-dev-policy.json`. The file must be JSON; YAML is rejected.
+
 ```sh
-rune admin policy create -f alice-dev-policy.yaml
-rune admin policy detach readwrite --from-user alice
-rune admin policy attach alice-dev --to-user alice
+rune admin policy create --file alice-dev-policy.json
+rune admin policy detach --policy readwrite --subject alice
+rune admin policy attach --policy alice-dev --subject alice
 ```
 
 Now alice can only act inside `dev`.
@@ -112,8 +124,8 @@ Now alice can only act inside `dev`.
 ## 7. Revoke when needed
 
 ```sh
-rune admin token list
-rune admin token revoke <token-id>
+rune admin token list --json    # each token's "id"
+rune admin token revoke --id <token-id>
 ```
 
 Revocation is immediate — the next request with that token returns `Unauthenticated`.
