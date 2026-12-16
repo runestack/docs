@@ -112,9 +112,9 @@ The delete also removes the certificate stored for the host. One new certificate
 - **Still serving** (usually after a refused new certificate): don't restart after the delete, or it loses its cached certificate and has none until the new one arrives.
 - **Already down** (a refused stored pair, or a host whose first certificate was refused): restart after the delete, and the order goes out at once instead of within the hour.
 
-Only the delete clears a refused new certificate: `rune secret set` on single keys keeps the refusal marker. For a refused stored pair you can instead put a pair that loads into the record with `rune secret set` or `rune secret update`.
+For a refused new certificate, use the delete; `rune secret set` on single keys keeps the refusal marker. For a refused stored pair you can instead put a pair that loads into the record with `rune secret set` or `rune secret update`.
 
-If a manual-TLS service on the same host holds the mismatched pair in its source secret, fix that secret first: Rune keeps writing the mismatched pair back, about every two seconds (the `runed` log says `manual TLS: cert store Set failed`), so a delete alone doesn't hold.
+A manual-TLS secret whose `tls.crt` and `tls.key` don't load as a pair is not stored (see [Manual TLS](#manual-tls-byo-certificate)), so a bad rotation no longer causes this refusal. A mismatched pair that an earlier `runed` already stored still does; the delete clears it for good.
 
 **When a stored pair is checked.** When Rune first tracks the request: at a `runed` start, when a service or host is first exposed, and when a service that started on manual TLS first switches to ACME. A switch from ACME to manual TLS and back within one `runed` run is not checked again. Rune still counts the request as issued, so it logs no refusal, and a delete alone orders nothing until renewal. Delete and then restart `runed`, or store a matching pair.
 
@@ -186,11 +186,21 @@ rune cast api-tls.yaml
 
 Rotate by updating the secret — the ingress controller observes the new `Secret.Version` on its next reconcile tick (default 2 s) and pushes the new cert into the loader. No service restart needed.
 
-<Warning title="Check the pair matches before you update the secret">
+**If the new `tls.crt` and `tls.key` don't match,** Rune doesn't store them. The host keeps serving the certificate it had, including after a `runed` restart (unless another manual-TLS service shares the host, see below); a host that never had one serves none. `runed` warns at once, then about every 5 minutes while the secret stays bad:
 
-Rune copies the pair into its certificate store without checking it. A `tls.crt` and `tls.key` that don't match overwrite the working stored certificate and drop the cached one, so the host loses TLS at the next handshake. Updating the secret again with a matching pair restores it within seconds. A fix is tracked in [rune#390](https://github.com/runestack/rune/issues/390) (item 12).
+```text
+manual TLS: secret's tls.crt and tls.key do not load as a pair; not stored, the host keeps any cert it had
+```
 
-</Warning>
+Fix the secret and the next pass (about 2 s) picks it up. On a manual-only host the delete above orders nothing, so the host has no certificate until its secret holds a good pair. A secret that is deleted and recreated, or an `expose` pointed at another secret, is picked up too.
+
+If two manual-TLS services share a host and both secrets are good, the last one rotated is served, until a `runed` restart, which picks the last by namespace and service name. Use the same secret for both. Deleting one service gives the host back to the other's certificate.
+
+<Note title="Unreleased">
+
+On `dev`; ships after v0.0.1-dev.151. Until then, a mismatched pair overwrote the stored certificate: on v0.0.1-dev.151 the host lost TLS at the next handshake, and on earlier versions at the next `runed` restart. The bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
+
+</Note>
 
 ## Origin hardening (lock the origin to your front door)
 
