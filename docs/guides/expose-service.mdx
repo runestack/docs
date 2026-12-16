@@ -96,7 +96,7 @@ Since v0.0.1-dev.151. Before that, a store read error was taken as "no certifica
 
 **If saving a new certificate fails.** The `runed` log says `acme cert store failed`. Rune keeps the issued certificate and key in memory and retries the save, instead of ordering another one: each order counts against Let's Encrypt's duplicate-certificate limit. The held certificate is dropped once it is stored, or if it has less than an hour left, in which case a new one is ordered. It is lost if `runed` restarts, and a new one is ordered then.
 
-**A certificate Rune can't use.** A newly issued certificate that doesn't parse, or whose key doesn't match, is never saved over the stored one. A certificate already stored keeps serving until it expires, and nothing renews it while the refusal stands, so clear the refusal before then. No new order is placed automatically either: the request goes to `Failed` and is retried with backoff, but each retry only checks again. The refusal is recorded with the stored certificate, so it survives a `runed` restart. A stored certificate that doesn't parse is not ordered over either, which includes one a `runed` from before this change saved itself: after upgrading, that host is refused and needs the delete below. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
+**A certificate Rune can't use.** A newly issued certificate that doesn't parse, or whose key doesn't match, is never saved over the stored one. A certificate already stored keeps serving until it expires, and nothing renews it while the refusal stands, so clear the refusal before then. No new order is placed automatically either: the request goes to `Failed` and is retried with backoff, but each retry only checks again. The refusal is recorded with the stored certificate, so it survives a `runed` restart. A stored certificate that doesn't parse, or whose key doesn't match, is not ordered over either, which includes one a `runed` from before this change saved itself: after upgrading, that host is refused and needs the delete below. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
 
 The `runed` warn log, `acme issuance refused`, carries the `host`, the `reason`, and a `recovery` field with the exact command to clear the refusal:
 
@@ -104,15 +104,17 @@ The `runed` warn log, `acme issuance refused`, carries the `host`, the `reason`,
 rune delete secret acme-cert-<hash> -n system
 ```
 
-**The delete also removes the certificate stored for the host.** A running `runed` keeps serving the certificate it has cached, but one that restarts afterwards has none until the new certificate arrives, so don't restart it in between. One new certificate is ordered on the next retry (within about an hour).
+**The delete also removes the certificate stored for the host.** A running `runed` keeps serving the certificate it has cached, but one that restarts afterwards has none until the new certificate arrives, so don't restart it in between. One new certificate is ordered on the next retry (within about an hour). Replacing the record with a pair that loads recovers too.
+
+A stored pair is checked when Rune first tracks the request: at a `runed` start, or when a service switches from manual TLS to ACME on a running server. If a manual-TLS service on the same host holds the mismatched pair in its source secret, fix that secret first: Rune writes the pair back from it every couple of seconds, so a delete wouldn't stick.
 
 If the store can be read but not written, the refusal is held in memory only: a restart clears it and one more order follows, so a crash loop can still reach the duplicate-certificate limit.
 
-Two limits for now. No certificate status reaches `rune get ingress` yet (rune#398, above), so the `runed` log is the only place to look. And a stored certificate whose key doesn't match is still reused ([rune#390](https://github.com/runestack/rune/issues/390), item 10).
+Two limits for now. No certificate status reaches `rune get ingress` yet (rune#398, above), so the `runed` log is the only place to look. And a renewal that runs inside a running `runed` doesn't read the store, so it doesn't run this check ([rune#390](https://github.com/runestack/rune/issues/390), item 11).
 
 <Note title="Unreleased">
 
-On `dev`; ships after v0.0.1-dev.151. Until then, a newly issued certificate that didn't parse was saved over the stored one, the ingress rejected it, and the request went to `Failed` and ordered another certificate on every backoff retry, with no restart needed. A failed save also ordered a new certificate on every retry, and a record missing its certificate or key was replaced without a warning.
+On `dev`; ships after v0.0.1-dev.151. Until then, a newly issued certificate that didn't parse was saved over the stored one, the ingress rejected it, and the request went to `Failed` and ordered another certificate on every backoff retry, with no restart needed. A failed save also ordered a new certificate on every retry, and a record missing its certificate or key was replaced without a warning. A stored certificate whose key didn't match was reused as `Issued` although the ingress couldn't load it, so the host had no working TLS and nothing said why; if it was expired or due for renewal, one new order replaced it when the request was first tracked.
 
 </Note>
 
