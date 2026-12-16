@@ -173,13 +173,27 @@ rune release list                       # all releases + revision + status
 rune release status my-app-prod         # owned resources, references, revision
 rune release history my-app-prod        # every revision
 rune release diff my-app-prod           # what a re-cast would change
-rune release rollback my-app-prod --to 2  # roll forward to a prior revision
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
-Keep each packaged version: rollback reads the package file again, so if you've overwritten it, you get the new content. Pack to a versioned name: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+<Warning title="Don't use release rollback">
 
-Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to retain volume data. By default a soft `uninstalled` tombstone is kept so the release can be reinstalled or rolled back; `--purge` forgets it.
+Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
+release's services or deploy the wrong contents, with or without `--to`, and
+still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
+[cast the old version again](/cli/release#release-rollback).
+
+</Warning>
+
+```sh
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
+```
+
+Use the `--release`, `-n`, `--set` and values files you used the first time, and
+read the plan before you run it without `--dry-run`. This needs the old package,
+so pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+
+Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to retain volume data. By default a soft `uninstalled` tombstone is kept so the release can be reinstalled; `--purge` forgets it.
 
 ## Package and distribute
 
