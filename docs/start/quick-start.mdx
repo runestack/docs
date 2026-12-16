@@ -40,6 +40,7 @@ runed --data-dir ~/.rune/data --grpc-addr :7863 --http-addr :7861
 The first time you talk to `runed`, you create the root admin token. This call is gated to localhost on the server side, so run it on the same machine:
 
 ```sh
+mkdir -p ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 

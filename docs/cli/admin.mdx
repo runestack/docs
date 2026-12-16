@@ -18,9 +18,10 @@ rune admin registry [add | list | remove]
 
 ## `rune admin bootstrap`
 
-Mints the root token. Only works on a fresh server.
+Mints the root token. Only works on a fresh server. Create the output directory first: if the write fails the mint is already spent, and the token is lost.
 
 ```sh
+mkdir -p ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
