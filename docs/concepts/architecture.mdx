@@ -12,7 +12,7 @@ This page is the mental model for everything that follows. Read it once, the res
 | `runed` | Server. Owns state, runs the orchestrator, serves the API.           |
 | `rune`  | CLI. Pure client — no local state aside from `~/.rune/config.yaml`.  |
 
-The CLI talks to the server over **gRPC** on `:7863` by default. A REST gateway on `:7861` exposes the same surface for HTTP clients.
+The CLI talks to the server over **gRPC** on `:7863` by default. `:7861` serves the [dashboard](/guides/dashboard), not a public API.
 
 ## Server internals
 
@@ -20,7 +20,7 @@ The CLI talks to the server over **gRPC** on `:7863` by default. A REST gateway 
                    ┌──────────────────────────────────────┐
                    │              API Layer                │
    gRPC :7863  ──▶ │    auth → admin → rbac → handler      │
-   REST :7861  ──▶ │    (interceptors as a chain)          │
+                   │    (interceptors as a chain)          │
                    └────────────────────┬─────────────────┘
                                         │
                                         ▼
@@ -48,7 +48,6 @@ Code map:
 | ------------------------------------ | --------------------------------------------------------------- |
 | `pkg/api/server`                     | gRPC server, auth/RBAC interceptors, bootstrap.                 |
 | `pkg/api/service`                    | RPC handlers — one per resource.                                |
-| `pkg/api/rest`                       | REST gateway middleware (logging, CORS, recovery).              |
 | `pkg/orchestrator/{service,instance,scaling,health,volume,reconciler}` | Controllers for services, instances, scaling, health and volumes, and the reconciler that drives them. |
 | `pkg/release`                        | Release planning: the 3-way plan of what a cast creates, updates, adopts and prunes. |
 | `pkg/releasectl`                     | The release controller: applies a plan, verifies the rollout, prunes, rolls back and uninstalls. |
