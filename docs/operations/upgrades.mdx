@@ -41,8 +41,8 @@ The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as 
 
 ```sh
 VER=v0.0.1-dev.151
-sudo bash <(curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh") \
-  --version "$VER"
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
 
 What it does:
@@ -69,9 +69,8 @@ The `runed` binary itself emits its canonical unit via `runed print-systemd`, an
 
 ```sh
 VER=v0.0.1-dev.151
-sudo bash <(curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh") \
-  --version "$VER" \
-  --refresh-unit
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER" --refresh-unit
 ```
 
 The flow during a `--refresh-unit` run:
@@ -180,8 +179,8 @@ The correct flow with the TF module:
 ```sh
 # 1. SSH to the droplet and upgrade in place:
 VER=v0.0.1-dev.151
-sudo bash <(curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh") \
-  --version "$VER"
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER"
 
 # 2. Bump var.rune_version in your TF code so new droplets (DR rebuild,
 #    region migration, etc.) start at the same version. The apply will
