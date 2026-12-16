@@ -16,21 +16,7 @@ rune admin bootstrap --out-file ~/.rune/token
 
 The token is written with mode `0600`. It's a one-time mint — calling bootstrap a second time on a server that already has tokens will fail.
 
-Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. The only way back is to stop `runed`, empty its data directory and start it again. That erases everything on that server: services, secrets and users.
-
-```sh
-sudo systemctl stop runed
-sudo rm -rf /var/lib/rune/*
-sudo systemctl start runed
-```
-
-Empty the directory; don't remove it. `runed` runs as `rune` and can't recreate `/var/lib/rune`, so it would exit with "permission denied".
-
-The service containers from before keep running, and the new `runed` doesn't know them. Remove them on a server that runs only Rune:
-
-```sh
-docker ps -aq --filter label=rune.instance.id | xargs -r docker rm -f
-```
+Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. If another admin exists, they can issue you a new token (`rune admin token create`). If there is none, the recovery steps will be in the next update of this page.
 
 ## 2. Configure your CLI to use the root token
 

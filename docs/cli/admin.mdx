@@ -149,20 +149,32 @@ rune admin token revoke --id <token-id>
 
 The plaintext secret is printed once. Store it like a password.
 
+<span id="rune-admin-registry"></span>
+
 ## `rune admin registry`
 
 Manage Docker registry credentials so `runed` can pull private images:
 
+Put the credential in a secret in the `system` namespace and point the registry at it, so the password isn't on a command line:
+
 ```sh
-rune admin registry add \
-  --name ghcr-private \
-  --registry ghcr.io \
-  --type basic \
-  --username my-bot \
-  --password "$(cat ./ghcr.token)"
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username=my-bot \
+  --from-file=password=./ghcr.token
+rm ghcr.token
 
+rune admin registry add --name ghcr-private \
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
+```
+
+`runed` reads registries when it starts, so a new or changed entry applies after the restart. Create the secret first: `registry add` accepts a name that doesn't exist, and `runed` then refuses to start until you remove the entry from the runefile.
+
+`rune admin registry list` prints the password, and the runefile can end up holding it in plain text, so keep that file readable only by root and `rune`.
+
+```sh
 rune admin registry list
-
 rune admin registry remove ghcr-private
 ```
 

@@ -138,15 +138,21 @@ docker:
         password: ${GHCR_PAT}
 ```
 
-Or dynamic at runtime:
+Or add it with the CLI, keeping the password in a secret in the `system` namespace:
 
 ```sh
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username=my-bot \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+
 rune admin registry add --name ghcr-private \
-  --registry ghcr.io --type basic \
-  --username "$GHCR_USER" --password "$GHCR_PAT"
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
 ```
 
-Runtime registries don't require a `runed` restart. Static ones do.
+Both ways apply when `runed` starts. See [`rune admin registry`](/cli/admin#rune-admin-registry) for what to watch out for.
 
 `registry` can carry a repository path (`ghcr.io/myorg`), not only a
 host — the credential then claims only the repositories beneath it, and

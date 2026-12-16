@@ -140,7 +140,9 @@ sudo systemctl stop runed
 sudo systemctl disable runed
 sudo rm /etc/systemd/system/runed.service
 sudo rm /usr/local/bin/rune /usr/local/bin/runed
-# State (delete only if you really mean it):
+# State (delete only if you really mean it). Unmount anything under
+# /var/lib/rune/mounts first, or this deletes the volumes' contents too.
+findmnt -rn -o TARGET | grep /var/lib/rune/mounts   # must print nothing
 sudo rm -rf /var/lib/rune /etc/rune
 ```
 
