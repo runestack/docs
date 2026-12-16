@@ -426,6 +426,7 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   .hero-grid { grid-template-columns: 1fr; gap: 40px; }
   .pillars, .concepts, .providers, .community { grid-template-columns: repeat(2, 1fr); }
   .split, .split.rev { grid-template-columns: 1fr; gap: 32px; }
+  .split > * { min-width: 0; }
   .threepane { grid-template-columns: 1fr; }
   .threepane .tp-nav, .threepane .tp-mid { border-right: none; border-bottom: 1px solid var(--border); }
   .footer-in { grid-template-columns: 1fr 1fr; }
@@ -437,7 +438,8 @@ h2.title em { font-style: italic; color: var(--accent-2); }
   .pillar { border-left: none; border-top: 1px solid var(--border-faint); }
   .pillar:first-child { border-top: none; }
   .kbtn { min-width: 0; }
-  .kbtn .ktxt, .gh span.ghl { display: none; }
+  .kbtn .ktxt, .kbtn kbd, .brand .tag, .gh b { display: none; }
+  .nav-in { gap: 12px; }
   .cmp { font-size: 12px; }
   .cmp th, .cmp td { padding: 10px 10px; }
 }

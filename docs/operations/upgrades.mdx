@@ -10,7 +10,7 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 | Scenario | Path | Notes |
 | --- | --- | --- |
 | Routine `runed` version bump on an existing host | [`scripts/upgrade-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/upgrade-server.sh) | Swaps binaries, keeps file capabilities in step with the unit (see [file capabilities](#the-file-capability-trap)), restarts, rolls back on failure. **Doesn't** touch the systemd unit, runefile, or data dir. |
-| First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit as it is ("Systemd unit exists") and doesn't restart `runed`; to refresh a stale unit use `upgrade-server.sh --refresh-unit`. Through v0.0.1-dev.151, `--edge` runs `setcap` on `runed`, which breaks service addresses and the ingress: clear it with `sudo setcap -r /usr/local/bin/runed; sudo systemctl restart runed` ([rune#419](https://github.com/runestack/rune/issues/419)). |
+| First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit as it is ("Systemd unit exists") and doesn't restart `runed`; to refresh a stale unit see [Refreshing the systemd unit](#refreshing-the-systemd-unit). Through v0.0.1-dev.151, `--edge` runs `setcap` on `runed`, which breaks service addresses and the ingress: clear it with `sudo setcap -r /usr/local/bin/runed; sudo systemctl restart runed` ([rune#419](https://github.com/runestack/rune/issues/419)). |
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
 | Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-cli.sh) | Doesn't touch `runed`. |
 
@@ -67,10 +67,12 @@ The on-disk `/etc/systemd/system/runed.service` is written by `install-server.sh
 
 The `runed` binary itself emits its canonical unit via `runed print-systemd`, and `upgrade-server.sh --refresh-unit` uses that to swap in a current unit during the upgrade.
 
+With a script older than v0.0.1-dev.152, like the one below, add `--skip-caps`. Without it, on a unit that has no `AmbientCapabilities=`, the script sets a file capability on `runed` before it swaps the unit, reports success, and leaves `runed` with no ambient capabilities. From v0.0.1-dev.152, `--refresh-unit` is enough.
+
 ```sh
 VER=v0.0.1-dev.151
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
-  | sudo bash -s -- --version "$VER" --refresh-unit
+  | sudo bash -s -- --version "$VER" --refresh-unit --skip-caps
 ```
 
 The flow during a `--refresh-unit` run:
@@ -103,7 +105,7 @@ diff <(runed print-systemd) /etc/systemd/system/runed.service
 
 The unit `install-server.sh` writes gives `runed` its capabilities through `AmbientCapabilities=` (`CAP_NET_BIND_SERVICE`, `CAP_NET_ADMIN`, `CAP_SYS_ADMIN`, `CAP_CHOWN`, `CAP_FOWNER`). **A file capability on the binary (`setcap`) clears those ambient capabilities** when `runed` starts, so the host loses service addresses and the ingress, and can't mount cloud volumes. Don't `setcap` a `runed` that runs under such a unit.
 
-`cp` / `mv` / `install` drop file capabilities, so a plain binary swap is already correct for that unit. `upgrade-server.sh` handles the rest: if the unit declares `AmbientCapabilities=` it strips any file capability it finds; only for an older unit without it does it re-apply `cap_net_bind_service`, so that `runed`, running as the non-root `rune` user, can still bind `:80` / `:443` / `:53`. If your unit is that old, refresh it with `--refresh-unit`.
+`cp` / `mv` / `install` drop file capabilities, so a plain binary swap is already correct for that unit. `upgrade-server.sh` handles the rest: if the unit declares `AmbientCapabilities=` it strips any file capability it finds; only for an older unit without it does it re-apply `cap_net_bind_service`, so that `runed`, running as the non-root `rune` user, can still bind `:80` / `:443` / `:53`. If your unit is that old, [refresh it](#refreshing-the-systemd-unit).
 
 ## Upgrade `runed` — manual swap
 
