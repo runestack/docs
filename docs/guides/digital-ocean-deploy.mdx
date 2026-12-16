@@ -217,7 +217,7 @@ For real production traffic:
 1. **Firewall.** Open `:80` and `:443` to the world, restrict `:7863`/`:7861` (gRPC/HTTP API) to your management IPs.
 2. **Backups.** `data_dir` (`/var/lib/rune`) is the source of truth — snapshot it nightly.
 3. **Metrics.** Expose `:9100` to your scraper only (bind it to a private interface, or front it with a tunnel).
-4. **Tokens.** Rotate the bootstrap token (`rune admin token rotate`) after creating per-user tokens.
+4. **Tokens.** Create a token for each person ([Bootstrap & first user](/start/bootstrap)), including an admin one for yourself. Log in with it, then revoke the bootstrap token: `rune admin token list --json` shows its `id` (description `bootstrap-admin`), and `rune admin token revoke --id <token-id>` revokes it.
 5. **Image registries.** Configure private-registry auth via `rune admin registry add` if you're pulling from a private repo.
 
 ## Where to go next
