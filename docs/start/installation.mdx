@@ -3,17 +3,27 @@ title: Installation
 lede: Install the rune CLI or the runed server with a one-liner. Both default to the latest release.
 ---
 
-Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). The fastest way to get either is a one-liner — both pull a prebuilt, checksum-verified binary for your OS/arch and default to the latest release.
+Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt, checksum-verified release. Always name the version: the live installer scripts don't resolve the latest release yet, and without `--version` the CLI script builds from source and installs the `master` branch instead. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.151`.
+
+The scripts are bash scripts, so pipe them into `bash`. On Ubuntu `sh` is dash, which stops at `set -o pipefail`.
 
 ## CLI — your machine
 
-Installs just the `rune` CLI. No root required:
+Installs just the `rune` CLI. As root it goes in `/usr/local/bin`:
 
 ```sh
-curl -fsSL https://get.runestack.io | sh
+curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151
 ```
 
-It drops `rune` in `/usr/local/bin` (or `~/.local/bin` if you're not root — it prints a PATH hint if that dir isn't on your `PATH`). Verify:
+Without root, choose a directory you own. It must exist already:
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://get.runestack.io | bash -s -- --version v0.0.1-dev.151 --install-dir ~/.local/bin
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The installer exits 1 when that directory isn't on your `PATH` yet, even though `rune` is installed; open a new login shell or run the `export` line. Verify:
 
 ```sh
 rune version
@@ -21,37 +31,35 @@ rune version
 
 ## Server — a host
 
-Installs both binaries plus Docker (if missing) and a systemd unit, then enables `runed`. Requires root, so pipe into `sudo sh`:
+Installs both binaries plus Docker (if missing) and a systemd unit, then enables `runed`. Requires root:
 
 ```sh
-curl -fsSL https://install.runestack.io | sudo sh
+curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.151/scripts/install-server.sh \
+  | sudo bash -s -- --version v0.0.1-dev.151 --acme-email you@example.com
 ```
+
+`--acme-email` is there because it makes the installer write `/etc/rune/runefile.toml`, which `runed` needs to start. The address is only used if you later expose services over HTTPS. Don't use the shorter `install.runestack.io | sudo bash` for now: its unit has no runefile, no docker group and no capabilities, so `runed` crash-loops and reports success ([rune#407](https://github.com/runestack/rune/issues/407)).
 
 What it does:
 
 1. Installs `rune` and `runed` to `/usr/local/bin`.
 2. Installs Docker if not already present.
 3. Creates the `rune` system user and `/var/lib/rune` for state (BadgerDB + KEK).
-4. Installs and enables `runed.service`.
+4. Writes `/etc/rune/runefile.toml` and installs and enables `runed.service`.
 
-After it finishes, [bootstrap your first user](/start/bootstrap).
-
-## Pinning a version & options
-
-Both default to the **latest** release. To pin a version or pass options, append them after `-s --`:
+For an edge node pass `--edge` instead of `--acme-email`, then clear the file capabilities and restart ([rune#419](https://github.com/runestack/rune/issues/419)):
 
 ```sh
-# Pin the CLI, or install it somewhere on your PATH
-curl -fsSL https://get.runestack.io | sh -s -- --version v0.0.1-dev.116
-curl -fsSL https://get.runestack.io | sh -s -- --install-dir ~/.local/bin
-
-# Pin the server version / set ports
-curl -fsSL https://install.runestack.io | sudo sh -s -- --version v0.0.1-dev.116 --http-port 7861
+sudo setcap -r /usr/local/bin/runed && sudo systemctl restart runed
 ```
+
+On an edge node a service on port 80 or 443 needs a different `port`; see [Common gotchas](/guides/expose-service#common-gotchas).
+
+After it finishes, [bootstrap your first user](/start/bootstrap). Other options go after `-s --`, for example `--http-port 7861`.
 
 <Note>
 
-The one-liners are served from `get.runestack.io` / `install.runestack.io`, which front the `install-cli.sh` and `install.sh` scripts in the repo. You can always pipe those raw URLs directly if you prefer.
+`get.runestack.io` and `install.runestack.io` front the `install-cli.sh` and `install.sh` scripts on the `master` branch, which differ from the scripts on `dev`. Pinning a version and using `bash` works with both.
 
 </Note>
 
@@ -89,7 +97,7 @@ The `Makefile` targets:
 Grab a release tarball directly (replace `VER` with a [release tag](https://github.com/runestack/rune/releases)):
 
 ```sh
-VER=v0.0.1-dev.116
+VER=v0.0.1-dev.151
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -103,17 +111,23 @@ sudo tar -C /usr/local/bin -xzf /tmp/rune.tgz rune runed
 
 ## Upgrading
 
-Re-run the installer — it overwrites in place with the latest release (or pin `--version`):
+Re-run the installer with the new version:
 
 ```sh
-# CLI
-curl -fsSL https://get.runestack.io | sh
+VER=<new version>   # a release tag, e.g. v0.0.1-dev.152
 
-# Server (rolls the systemd unit)
-curl -fsSL https://install.runestack.io | sudo sh
+# CLI
+curl -fsSL https://get.runestack.io | sudo bash -s -- --version "$VER"
+
+# Server
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-server.sh" \
+  | sudo bash -s -- --version "$VER" --acme-email you@example.com
+sudo systemctl restart runed
 runed --version
 sudo systemctl status runed --no-pager | cat
 ```
+
+The installer enables the unit but doesn't restart a running `runed`, so the old binary keeps running until you restart it.
 
 ## Uninstall
 
