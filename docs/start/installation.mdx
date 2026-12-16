@@ -170,6 +170,8 @@ This deletes the database, the key that encrypts secrets, and every `local` volu
 sudo rm -rf --one-file-system /var/lib/rune /etc/rune
 ```
 
+These are the default paths; if your runefile sets `data_dir` or `localVolumeRoot`, delete those directories too.
+
 ## Verify
 
 ```sh
