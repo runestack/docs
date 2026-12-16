@@ -121,12 +121,12 @@ On `dev`; ships after v0.0.1-dev.151. Until then, a newly issued certificate tha
 ## Step 4 — verify
 
 ```bash
-curl -I https://api.example.com/healthz
-# HTTP/2 200
-# server: rune-ingress
+curl -sv -o /dev/null https://api.example.com/healthz
+# ...  SSL certificate verify ok.
+# < HTTP/2 200
 ```
 
-`Server: rune-ingress` confirms the request went through Rune's edge proxy. The TLS handshake will use the freshly issued certificate.
+A `200` with a verified certificate (`SSL certificate verify ok`, or `SSL certificate verified via OpenSSL` on newer curl; the issuer line shows the CA that signed it) confirms the request reached your service over the freshly issued certificate.
 
 ## Manual TLS (BYO certificate)
 

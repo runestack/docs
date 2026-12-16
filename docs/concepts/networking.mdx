@@ -52,7 +52,7 @@ Every networking write goes through `OrderedLog.Propose`. Today the backend is B
 
 Practically:
 
-- **Stale-budget protection.** Each subsystem tracks the last applied OrderedLog sequence; if the watch falls behind by more than a configurable budget (default 30s), the subsystem fails closed instead of serving stale data. You'll see `rune_dataplane_stale_seconds` climb on `/metrics` before things break.
+- **Stale-budget protection.** Each subsystem tracks the last applied OrderedLog sequence; if the watch falls behind by more than a configurable budget (default 30s), the subsystem fails closed instead of serving stale data. You'll see `rune_proxy_watch_lag_seconds` climb on `/metrics` before things break.
 - **Hot reload.** Updating a `ServiceNetworkPolicy` is one OrderedLog write. The agent compiles it, atomically swaps the rule table, and the next packet sees the new policy. No restarts.
 - **No split brain on cast.** `cast` flips the desired state in the store; the orchestrator publishes endpoints; the agent picks them up. There is no out-of-band signalling.
 
@@ -109,7 +109,7 @@ Two rules to keep in mind:
 - **Service-name selectors are same-node only in v1.** Cross-node identity (so `from: { service: web }` matches web instances on *other* nodes) is planned alongside multi-node. CIDR selectors work everywhere today.
 - **Egress is narrower than ingress.** Because enforcement lives in the proxy, egress rules only constrain connections addressed to another service's VIP, and only when the agent can identify the source — which excludes `runtime: process` services and cross-node sources, where the connection is allowed rather than denied. See the [guide's limitations](/guides/network-policy#v1-limitations-to-know-about) before treating it as a security boundary.
 
-Dropped packets increment `rune_policy_drops_total{service,namespace,policy,reason}` so you can alert on policy bites in production.
+Dropped packets increment `rune_policy_drops_total{service,namespace,policy,direction,reason}` so you can alert on policy bites in production.
 
 ## Ingress + automatic TLS
 
@@ -134,31 +134,29 @@ On edge nodes (`--node-role=edge`), `runed`:
 3. Serves the HTTP-01 challenge from `/.well-known/acme-challenge/` on port 80.
 4. Once issued, hot-reloads the `tls.Config` so the next handshake on `:443` uses the new cert.
 
-You can watch progress with [`rune get ingresses`](/reference/cli-network/#rune-get-ingresses):
-
-```text
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST              TLS   CERT    EXPIRES
-default    api      api.example.com   acme  ready   89d
-```
+[`rune get ingresses`](/reference/cli-network/#rune-get-ingresses) lists the ingress, but doesn't show certificate status yet ([rune#398](https://github.com/runestack/rune/issues/398)). Watch the `runed` log for `acme cert issued`, or see [Expose a service](/guides/expose-service).
 
 `mode=manual` lets you point at a pre-existing TLS secret instead of using ACME — useful for wildcard certs you manage out-of-band.
 
 ## Observability
 
-Every networking-layer subsystem registers metrics with the Prometheus registry served on `--metrics-addr` (default `127.0.0.1:9100`). The high-signal counters:
+The node's dataplane agent registers these metrics with the Prometheus registry served on `--metrics-addr` (default `127.0.0.1:9100`; empty disables it):
 
-| Metric                                                  | What it means                                        |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| `rune_vip_allocations_total`                            | VIPs handed out; jumps on cast                       |
-| `rune_endpoints_published_total{service,namespace}`     | Endpoint set rewrites; one per scale/health change   |
-| `rune_dataplane_stale_seconds`                          | Lag between agent watch and OrderedLog tail          |
-| `rune_policy_drops_total{service,namespace,reason}`     | Packets dropped by policy — alert when non-zero      |
-| `rune_policy_local_instances`                           | Container-IP rows on this node; sanity check         |
-| `rune_ingress_requests_total{host,status}`              | Edge HTTP/HTTPS request rate (edge nodes only)       |
-| `rune_acme_certificates{state}`                         | Certs by lifecycle state — `pending`/`ready`/`error` |
+| Metric                                                                  | What it means                                                              |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `rune_proxy_connections_active{service,protocol}`                       | Active proxy connections                                                   |
+| `rune_proxy_connections_total{service,protocol,result}`                 | Proxy connection attempts, by outcome                                      |
+| `rune_proxy_listeners_open{service,protocol}`                           | Open per-VIP proxy listeners                                               |
+| `rune_proxy_endpoint_health{service}`                                   | Endpoints last seen for a service, healthy or not                          |
+| `rune_proxy_watch_lag_seconds`                                          | Seconds since the last watch event from the control plane                  |
+| `rune_policy_drops_total{service,namespace,policy,direction,reason}`    | Connections rejected by network policy — alert when non-zero               |
+| `rune_policy_allows_total{service,namespace,policy}`                    | Connections explicitly allowed by network policy                           |
+| `rune_policy_rules{service,namespace}`                                  | Compiled ingress and egress rules active for a service                     |
+| `rune_policy_last_seq{service,namespace}`                               | Unix time of the last policy refresh for a service                         |
+| `rune_policy_source_unidentified_total{service,namespace}`              | Connections whose source resolved to no service, so egress rules weren't applied |
+| `rune_policy_local_instances`                                           | Container-IP rows on this node; sanity check                               |
 
-Combine with `rune_dataplane_stale_seconds > 30` for a "data plane is falling behind" alert.
+On every metric with a `service` label except `rune_policy_source_unidentified_total`, the label holds the service's ID (a UUID), not its name.
 
 ## What ships, what's next
 

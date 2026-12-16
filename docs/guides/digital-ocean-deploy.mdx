@@ -196,24 +196,14 @@ rune get services
 
 ## Step 9 — watch the certificate land
 
-```bash
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  pending   -
-
-# … wait 10–30 seconds …
-
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  ready     89d
-```
+`rune get ingresses` doesn't show certificate status yet ([rune#398](https://github.com/runestack/rune/issues/398)): CERT and EXPIRES show `-`. Give it 10–30 seconds, then look for `acme cert issued` in the `runed` log, or request the site as below. See [Expose a service](/guides/expose-service) for what a failure looks like.
 
 From your laptop:
 
 ```bash
-curl -I https://api.example.com/
-# HTTP/2 200
-# server: rune-ingress
+curl -sv -o /dev/null https://api.example.com/
+# ...  SSL certificate verify ok.   (newer curl: SSL certificate verified via OpenSSL.)
+# < HTTP/2 200
 ```
 
 That's it. You have a single-droplet Rune cluster with:
@@ -237,5 +227,5 @@ For real production traffic:
 
 - [Concepts: Networking](/concepts/networking) — how the pieces fit together.
 - [Write a network policy](/guides/network-policy) — restrict service-to-service traffic.
-- [`rune get ingress` reference](/reference/cli-network) — list and inspect TLS certificate state.
+- [`rune get ingress` reference](/reference/cli-network) — list ingresses and their TLS mode.
 - [`runefile.md`](/reference/runefile) — every server-side knob.

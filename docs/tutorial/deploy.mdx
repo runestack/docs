@@ -56,15 +56,7 @@ The first cast pulls the image from GHCR — first pull on a fresh droplet can t
 
 ## 4. Confirm TLS
 
-If you used `tls.mode: auto`, watch the certificate get issued:
-
-```sh
-rune get ingresses -n dev
-# NAME   HOST              TLS    STATUS    READY  AGE
-# web    dev.example.com   auto   Issued    true   90s
-```
-
-Then hit the URL:
+If you used `tls.mode: auto`, the certificate is ordered once the first cast lands. `rune get ingresses` doesn't show certificate status yet, so look for `acme cert issued` in the `runed` log, or just hit the URL:
 
 ```sh
 curl -sI https://dev.example.com
@@ -72,7 +64,7 @@ curl -sI https://dev.example.com
 # server: Caddy
 ```
 
-If `STATUS` stays `Pending` for more than ~5 minutes, see [Expose a service → Troubleshooting](/guides/expose-service) — usually it's a DNS record that hasn't propagated.
+If the request still fails after ~5 minutes, look for `acme issuance failed` in the `runed` log and see [Expose a service](/guides/expose-service) — usually it's a DNS record that hasn't propagated.
 
 ## 5. Iterate
 
