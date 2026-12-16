@@ -198,7 +198,7 @@ If two manual-TLS services share a host and both secrets are good, the last one 
 
 <Note title="Unreleased">
 
-On `dev`; ships after v0.0.1-dev.151. Until then, a mismatched pair overwrote the stored certificate: on v0.0.1-dev.151 the host lost TLS at the next handshake, and on earlier versions at the next `runed` restart. On dev.151 the bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
+On `dev`; ships after v0.0.1-dev.151. Until then, a mismatched pair overwrote the stored certificate: on v0.0.1-dev.151 the host lost TLS at the next handshake, and on earlier versions at the next `runed` restart. The bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
 
 </Note>
 
