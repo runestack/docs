@@ -85,38 +85,6 @@ The full predicate set:
 artifacts and `freshVolume` is too coarse. Restrict the check to one
 mount with `runIf.volume`:
 
-<span id="filemissing-closed-folder"></span>
-
-<Warning title="fileMissing can run again on existing data">
-
-Up to and including v0.0.1-dev.152, a `fileMissing` step runs although the file
-is there, at any start, if `runed` isn't allowed to read the folder. On a normal
-install `runed` runs as the user `rune`, and databases such as Postgres close
-their data folder to everyone else. A step that formats or loads data then does
-it again, on live data.
-
-Don't point `fileMissing` at such a folder. Let the step check inside the
-container before it changes anything (the image needs a shell):
-
-```yaml
-    command: sh
-    args:
-      - -c
-      - |
-        ls /data >/dev/null || exit 1     # can't look: stop, don't guess
-        [ -e /data/.seeded ] && exit 0    # already done
-        /app/seed && touch /data/.seeded
-    runIf:
-      type: always
-```
-
-Check for a file your data already has. You can also keep `fileMissing` and give
-the marker a volume of its own, which the database never touches. Data that
-already exists has no marker there, so the step then runs once more: use the
-check above for that.
-
-</Warning>
-
 ```yaml
 volumes:
   - name: data
@@ -134,6 +102,52 @@ initSteps:
       volume: data
       path: /var/lib/app/.seeded
 ```
+
+<span id="filemissing-closed-folder"></span>
+
+<Warning title="fileMissing can run again on existing data">
+
+Up to and including v0.0.1-dev.152, a `fileMissing` step runs although the file
+is there, at any start, if `runed` isn't allowed to read the folder
+([rune#557](https://github.com/runestack/rune/issues/557)). On a normal install
+`runed` runs as the user `rune`, and databases such as Postgres close their data
+folder to everyone else. A step that formats or loads data then does it again, on
+live data.
+
+Don't point `fileMissing` at such a folder. Let the step check inside the
+container before it changes anything (the image needs a shell):
+
+```yaml
+initSteps:
+  - name: seed
+    image: postgres:16        # required; here, the service's own
+    command: sh
+    args:
+      - -c
+      - |
+        dir=/var/lib/postgresql/data          # the folder that holds the file
+        ls "$dir" >/dev/null || exit 1        # can't look: stop, don't guess
+        [ -e "$dir/PG_VERSION" ] && exit 0    # a file your data already has
+        exec /app/seed                        # what the step ran before
+    runIf:
+      type: always
+```
+
+- Check for a file your data already has: `PG_VERSION` for Postgres.
+- `ls` the folder that holds that file. With `PGDATA` in a subfolder, that's the
+  subfolder; a new volume doesn't have it yet, so the step stops there too.
+- Leave no file of your own in a database's data folder: `initdb` then fails on
+  the first start, and Postgres restarts over and over.
+- To switch a service that's already running, cast without `--atomic`, and don't
+  roll back to the old version: a rollback brings the old step back, and it runs
+  again.
+- If the check stops the step, the database stays down, because the old container
+  is already gone. The service shows only `LaunchFailed` and
+  `rune logs --init-step` shows nothing; the reason is in
+  `sudo journalctl -u runed`.
+- A step that fails halfway is repeated, so it must be safe to repeat.
+
+</Warning>
 
 `runIf.path` is the path **as the container sees it**, not a path
 relative to the volume root — so it has to sit under the `mountPath` of

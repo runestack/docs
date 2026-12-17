@@ -190,7 +190,7 @@ The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `
       args:
         - -c
         - |
-          ls /data >/dev/null || exit 1     # can't look: stop, don't guess
+          ls /data >/dev/null || exit 1     # the folder with that file; can't look: stop
           [ -e /data/formatted ] && exit 0  # your data already has it
           exec /app/format                  # what the step ran before
       runIf:
