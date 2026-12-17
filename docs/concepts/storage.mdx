@@ -104,9 +104,10 @@ service:
   `pgdata-postgres-2` on first reconcile.
 - Names are stable across reconciles — replica-N always re-binds to its
   own volume.
-- The volume row carries an `OwnerService` reference, so when the service is
-  deleted (with `--cascade`) the volumes are cleaned up by the
-  `VolumeCleanupFinalizer`. Otherwise instance death never reclaims a volume.
+- The volume row carries an `OwnerService` reference, so deleting the service
+  removes these volumes from Rune. `claimTemplate.reclaimPolicy` decides whether
+  their data is kept (`retain`, the default) or destroyed (`delete`). Instance
+  death never reclaims a volume.
 
 ## Access modes
 
