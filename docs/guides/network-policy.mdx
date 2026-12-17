@@ -21,13 +21,16 @@ service:
   networkPolicy:
     ingress:
       - from:
-          - service: web               # same namespace
+          - service: web
+            namespace: default
           - service: worker
             namespace: jobs            # cross-namespace
           - cidr: 10.0.0.0/8           # office subnet (any source)
         ports:
           - http
 ```
+
+Always write the namespace of a service peer.
 
 Apply it with `rune cast` like any other resource:
 
@@ -54,7 +57,7 @@ service:
   name: api
   networkPolicy:
     ingress:
-      - from: [{ service: web }, { cidr: 10.0.0.0/8 }]
+      - from: [{ service: web, namespace: default }, { cidr: 10.0.0.0/8 }]
 
 # Service B: gates worker too.
 # api stays default-deny because its own policy still exists.
@@ -63,7 +66,7 @@ service:
   name: worker
   networkPolicy:
     ingress:
-      - from: [{ service: api }]
+      - from: [{ service: api, namespace: default }]
 ```
 
 ## Egress — restricting what a service may call
@@ -77,7 +80,8 @@ service:
   networkPolicy:
     egress:
       - to:
-          - service: api                 # same namespace
+          - service: api
+            namespace: prod
           - service: db
             namespace: infra
         ports: [postgres]                # a port name from the destination's spec
@@ -161,7 +165,7 @@ The policy engine is single-node. Three limits are worth understanding before yo
    *Until then:* treat `egress:` as "which of my services may talk to which", and use a firewall outside Rune if you need to stop a workload reaching the internet. Kernel-level filtering is tracked in [#194](https://github.com/runestack/rune/issues/194); the process-runtime gap in [#197](https://github.com/runestack/rune/issues/197). `rune get netpolicy` will tell you when a service's egress rules are not being enforced.
 
 2. **Service-name selectors are same-node only.**
-   `from: { service: web }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires a multi-node identity backbone, which is planned but not yet implemented.
+   `from: { service: web, namespace: default }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires a multi-node identity backbone, which is planned but not yet implemented.
    *Until then:* use CIDR selectors for cross-node matches, or run the talking and target services co-scheduled.
 
 3. **No L7 rules.** Policies match on source IP / source service / destination port. There is no path, header, or method matching. If you need that, terminate at the [ingress controller](/guides/expose-service) and apply policy at the application layer.
@@ -183,7 +187,9 @@ service:
     ingress:
       - from:
           - service: api
+            namespace: default
           - service: worker
+            namespace: default
         ports: [postgres]
 ```
 
@@ -204,6 +210,7 @@ service:
           - cidr: 203.0.113.0/24       # corporate egress
           - cidr: 10.0.0.0/8           # VPN subnet
           - service: bastion
+            namespace: default
         ports: [http]
 ```
 
