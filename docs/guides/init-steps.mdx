@@ -39,7 +39,7 @@ service:
       mountPath: /data
       claimTemplate:
         storageClassName: local
-        size: 1Gi
+        size: 2Gi
         accessMode: ReadWriteOnce
   initSteps:
     - name: format

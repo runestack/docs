@@ -18,7 +18,7 @@ rune lint /etc/rune/runefile.toml
 rune lint ./manifests --recursive
 
 # JSON for CI
-rune lint examples/config/rune.yaml --format json
+rune lint examples/config/runefile.yaml --format json
 
 # Auto-fix simple issues
 rune lint manifests/ --recursive --fix
