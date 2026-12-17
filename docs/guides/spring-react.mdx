@@ -60,6 +60,8 @@ service:
   volumes:
     - name: pgdata
       mountPath: /var/lib/postgresql/data
+      fsUser: 70        # the image's postgres user
+      fsGroup: 70
       claimTemplate:
         size: 5Gi
         accessMode: ReadWriteOnce
@@ -86,6 +88,7 @@ service:
   name: api
   namespace: demo
   image: notes-api:dev
+  imagePull: missing   # use the image built here
   scale: 2
   ports:
     - name: http
@@ -134,6 +137,7 @@ service:
   name: web
   namespace: demo
   image: notes-web:dev
+  imagePull: missing   # use the image built here
   scale: 1
   ports:
     - name: http
@@ -160,7 +164,7 @@ All four resources live in one file, so:
 
 ```sh
 rune lint deploy/app.yaml
-rune create namespace demo        # once per server
+rune create namespace demo        # "already exists" is fine
 # -n, because cast ignores the namespace in the file (rune#457); --release, or the
 # release is named `app`, after the file, like the other guides'
 rune cast deploy/app.yaml -n demo --release notes
@@ -183,7 +187,8 @@ curl -X POST http://notes.local/api/notes \
 open http://notes.local
 ```
 
-In dev mode the ingress binds `:8080`, so use `http://notes.local:8080`.
+The ingress runs only on an [edge node](/guides/expose-service). In dev mode it
+binds `:8080`, so use `http://notes.local:8080`.
 
 ## 5. Day two
 
@@ -192,7 +197,11 @@ rune logs api -n demo -f
 rune exec postgres -n demo -- psql -U notes -c 'select * from note;'
 rune scale api 4 -n demo
 rune restart postgres -n demo     # data survives — the volume rebinds
+rune release delete notes -n demo --yes    # tear down
 ```
+
+The database files stay in `/var/lib/rune/volumes/demo/`, although
+`rune volume list` is then empty.
 
 When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes -n demo`.
 

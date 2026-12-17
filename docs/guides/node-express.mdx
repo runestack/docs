@@ -47,6 +47,7 @@ service:
   name: node-hello
   namespace: demo
   image: node-hello:dev
+  imagePull: missing   # use the image built here
   scale: 2
   ports:
     - name: http
@@ -75,7 +76,7 @@ cd rune-examples/node-express
 
 docker build -t node-hello:dev ./app
 rune lint deploy/app.yaml
-rune create namespace demo        # once per server
+rune create namespace demo        # "already exists" is fine
 # -n, because cast ignores the namespace in the file (rune#457); --release, or the
 # release is named `app`, after the file, like the other guides'
 rune cast deploy/app.yaml -n demo --release node-hello
@@ -88,7 +89,8 @@ curl http://node-hello.local/api/hello
 # {"message":"hello from node on rune","instance":"87f68dc74039"}
 ```
 
-In dev mode the ingress binds `:8080`, so use `http://node-hello.local:8080`.
+The ingress runs only on an [edge node](/guides/expose-service). In dev mode it
+binds `:8080`, so use `http://node-hello.local:8080`.
 
 ## Change config without rebuilding
 
