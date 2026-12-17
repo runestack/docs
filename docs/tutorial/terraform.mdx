@@ -87,13 +87,33 @@ module "rune" {
 ### `variables.tf`
 
 ```hcl
-variable "do_token"      { type = string  sensitive = true }
-variable "ssh_key_name"  { type = string }
-variable "region"        { type = string  default = "lon1" }
-variable "droplet_size"  { type = string  default = "s-2vcpu-4gb" }
-variable "environment"   { type = string  default = "dev" }
-variable "acme_email"    { type = string }
-variable "rune_version"  { type = string  default = "v0.0.1-dev.22" }
+variable "do_token" {
+  type      = string
+  sensitive = true
+}
+
+variable "ssh_key_name" { type = string }
+variable "acme_email" { type = string }
+
+variable "region" {
+  type    = string
+  default = "lon1"
+}
+
+variable "droplet_size" {
+  type    = string
+  default = "s-2vcpu-4gb"
+}
+
+variable "environment" {
+  type    = string
+  default = "dev"
+}
+
+variable "rune_version" {
+  type    = string
+  default = "v0.0.1-dev.152"
+}
 
 variable "docker_registries" {
   type      = any
@@ -136,7 +156,7 @@ region       = "lon1"
 droplet_size = "s-2vcpu-4gb"
 environment  = "dev"
 acme_email   = "ops@example.com"
-rune_version = "v0.0.1-dev.22"
+rune_version = "v0.0.1-dev.152"
 ```
 
 ## 3. Pre-load GHCR credentials (skip if you'll only pull public images)
@@ -182,8 +202,19 @@ What happens, in order:
 ```sh
 eval "$(terraform output -raw rune_login_command)"
 rune whoami
-# Subject: root  Policies: [root]
+# ...
+# Name: root
+# Policies: [root]
 ```
+
+<Warning title="This connection isn't encrypted">
+
+The server this creates serves gRPC without TLS, so tokens and secrets cross the
+network in clear, and the firewall opens port 7863 to everyone by default. Use it
+to try things out. For anything that matters, see [TLS](/operations/security#tls);
+the CI action in part 4 can't pin a self-signed certificate yet.
+
+</Warning>
 
 You're now an authenticated admin on a fresh server. Save the printed command — you'll need it again to mint the CI service token in [part 4](/tutorial/ci-cd).
 
