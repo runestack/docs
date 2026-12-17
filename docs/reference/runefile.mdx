@@ -248,7 +248,7 @@ docker:
 | `basic`            | `username`, `password`                   | Use for GHCR (PAT as password), Docker Hub, etc.   |
 | `token`            | `token`                                  | Bearer token in the `Authorization` header.        |
 | `ecr`              | `region`                                 | Pulls a fresh ECR token via the AWS SDK.           |
-| `dockerconfigjson` | `dockerconfigjson` (raw JSON)            | Never used for pulls through v0.0.1-dev.151 ([rune#445](https://github.com/runestack/rune/issues/445)). Use `basic`. |
+| `dockerconfigjson` | `dockerconfigjson` (raw JSON)            | Never used for pulls through v0.0.1-dev.152 ([rune#445](https://github.com/runestack/rune/issues/445)). Use `basic`. |
 | `gcp`              | —                                        | Mints a token from the GCE metadata service account at pull time. For `*.pkg.dev` / `gcr.io`. |
 | `none`             | —                                        | Explicitly credential-free. Carves a public repository out of a broader credentialed pattern — see below. (`anonymous` is accepted as a synonym.) |
 
@@ -321,7 +321,7 @@ docker:
         fromSecret: ghcr-credentials   # Secret name; runed infers auth type from its keys
 ```
 
-`runed` infers the auth type from the secret's keys: `username`+`password` → `basic`, `token` → bearer, `.dockerconfigjson` → docker config JSON (not used for pulls through v0.0.1-dev.151, [rune#445](https://github.com/runestack/rune/issues/445)), `awsAccessKeyId`+`awsSecretAccessKey` (+ optional `awsRegion`) → `ecr`. When `fromSecret` is set, do **not** also set `type` or inline `username`/`password`/`token` — they are ignored.
+`runed` infers the auth type from the secret's keys: `username`+`password` → `basic`, `token` → bearer, `.dockerconfigjson` → docker config JSON (not used for pulls through v0.0.1-dev.152, [rune#445](https://github.com/runestack/rune/issues/445)), `awsAccessKeyId`+`awsSecretAccessKey` (+ optional `awsRegion`) → `ecr`. When `fromSecret` is set, do **not** also set `type` or inline `username`/`password`/`token` — they are ignored.
 
 For first-boot bootstrapping (e.g. from the [Terraform module](https://github.com/runestack/terraform-digitalocean-rune)), the entry can also seed the secret on startup:
 

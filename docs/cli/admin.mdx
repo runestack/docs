@@ -117,7 +117,7 @@ Policy file (JSON; YAML is rejected):
 }
 ```
 
-`rune admin policy get` prints nothing, and `policy list` shows names only. To see the rules, [check the result](/concepts/identity-rbac#policy-schema) with `grpcurl`.
+`rune admin policy get` prints nothing through v0.0.1-dev.152, and `policy list` shows names only. To see the rules, [check the result](/concepts/identity-rbac#policy-schema) with `grpcurl`.
 
 Built-in policies (`root`, `admin`, `readwrite`, `readonly`, `cast`) are seeded automatically and cannot be modified or deleted.
 

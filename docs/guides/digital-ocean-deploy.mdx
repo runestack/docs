@@ -66,7 +66,7 @@ docker run --rm hello-world
 Grab a release. Set `RUNE_VERSION` to the current tag:
 
 ```bash
-RUNE_VERSION=v0.0.1-dev.151    # check https://github.com/runestack/rune/releases
+RUNE_VERSION=v0.0.1-dev.152    # check https://github.com/runestack/rune/releases
 ARCH=$(uname -m)
 case "$ARCH" in
   x86_64) ARCH=amd64 ;;
@@ -74,7 +74,7 @@ case "$ARCH" in
 esac
 
 curl -fsSL "https://github.com/runestack/rune/releases/download/${RUNE_VERSION}/rune_linux_${ARCH}.tar.gz" \
-  | tar -xz -C /usr/local/bin runed rune
+  | tar -xz --no-same-owner -C /usr/local/bin runed rune  # root owns the files
 
 mkdir -p /var/lib/rune /etc/rune
 ```
