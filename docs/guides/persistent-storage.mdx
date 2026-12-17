@@ -182,18 +182,40 @@ Snapshot drivers vary:
 Each replica is its own database, so dump each one:
 
 ```sh
-rune exec postgres-0 -n prod --no-tty -- pg_dumpall -U postgres > postgres-0.sql
+(umask 077; rune exec postgres-0 -n prod --no-tty --timeout 2h -- pg_dumpall -U postgres > postgres-0.sql)
 tail -n 5 postgres-0.sql    # must say "PostgreSQL database cluster dump complete"
 ```
 
-Restore into a new, empty Postgres. `rune exec` can't pass a file in yet, so copy
-the dump to the server that runs the container and use Docker there:
+Without `--timeout`, `rune exec` stops after 5 minutes, and it writes that error
+into the file, not on the screen. The `umask` is because the dump holds password
+hashes.
+
+Restore into a new, empty Postgres, for example the same file cast with
+`-n restore`. `rune exec` can't pass a file in yet
+([rune#546](https://github.com/runestack/rune/issues/546)), so copy the dump to
+the server that runs the container and use Docker there. Check first that the
+database is empty:
 
 ```sh
-docker exec -i "$(docker ps -qf 'name=^prod-postgres-0-')" psql -U postgres -d postgres < postgres-0.sql
+C=$(docker ps -qf 'name=^restore-postgres-0-[^-]*$')
+docker exec -i "$C" psql -U postgres -l          # only postgres, template0, template1
+docker exec -i "$C" psql -U postgres -c '\dt'    # Did not find any relations.
 ```
 
-The error `role "postgres" already exists` is expected.
+<Warning>
+
+Don't run this on a database that has data: it adds the rows again.
+
+</Warning>
+
+```sh
+docker exec -i "$C" psql -U postgres -d postgres < postgres-0.sql > /dev/null
+```
+
+`psql` exits 0 even after errors, so read them. `ERROR:  role "postgres" already
+exists` is expected; any other error means the restore failed. The restore also
+sets the `postgres` password to the one in the dump: the old `POSTGRES_PASSWORD`
+works, a new one doesn't.
 
 ## 5. Restore into a new volume
 
