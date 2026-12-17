@@ -140,7 +140,8 @@ visible in `release list --all` and can be reinstalled; `--purge`
 forgets it entirely. `--keep-volumes` keeps the volumes the
 release defines with `volume:`. A `claimTemplate` volume follows
 [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete` its data is still destroyed,
-so make a backup before you delete.
+so make a backup before you delete, or
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 ### Drift detection (planned)
 
