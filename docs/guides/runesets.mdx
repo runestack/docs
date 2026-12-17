@@ -173,17 +173,19 @@ rune release list                       # all releases + revision + status
 rune release status my-app-prod         # owned resources, references, revision
 rune release history my-app-prod        # every revision
 rune release diff my-app-prod           # what a re-cast would change
+rune release rollback my-app-prod       # cast the previous version again
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
-<Warning title="Don't use release rollback">
+<Warning title="Upgrade the CLI before you roll back">
 
-Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
-release's services or deploy the wrong contents, with or without `--to`, and
-still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
-[cast the old version again](/cli/release#release-rollback).
+[`rune release rollback`](/cli/release#release-rollback) needs a CLI from
+v0.0.1-dev.153 or later. An older one can delete the release's services or deploy
+the wrong contents ([rune#468](https://github.com/runestack/rune/issues/468)).
 
 </Warning>
+
+If it refuses, cast the old version again:
 
 ```sh
 rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
