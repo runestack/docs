@@ -440,7 +440,8 @@ to reap the DO Volume when the Rune Volume row goes away. On the
 StorageClass alone it has no effect: the DO Volume stays and keeps being
 billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is
 the safer default for irreplaceable data — make sure it matches your
-intent before you delete the row.
+intent before you delete the row. In a `claimTemplate` this only affects replicas that have no
+volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
 
 <Note title="Use retain for production do-volume today">
 
@@ -644,7 +645,17 @@ from the Hetzner Cloud Console or via
 Rune Volume row goes away. On the StorageClass alone it has no effect: the
 volume stays and keeps being billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is the safer default for
 irreplaceable data — match it to your intent before you delete the
-row.
+row. In a `claimTemplate` this only affects replicas that have no
+volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+
+<Note title="Use retain for production hcloud-volume today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`hcloud volume delete <id>`).
+
+</Note>
 
 ### Surviving a server rebuild
 
@@ -827,7 +838,17 @@ billed) until you delete it manually (`aws ec2 delete-volume
 --volume-id vol-…`). Set `reclaimPolicy: delete` on the volume or
 `claimTemplate` to have Rune reap it; on the StorageClass alone it has no
 effect ([rune#528](https://github.com/runestack/rune/issues/528)).
-`retain` is the safer default for irreplaceable data.
+`retain` is the safer default for irreplaceable data. In a `claimTemplate` this only affects replicas that have no
+volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+
+<Note title="Use retain for production aws-ebs today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`aws ec2 delete-volume --volume-id <id>`).
+
+</Note>
 
 ### Surviving an instance rebuild
 
@@ -977,7 +998,17 @@ Volume row is deleted, the Persistent Disk keeps existing (and being
 billed) until you delete it manually (`gcloud compute disks delete <name>
 --zone <zone>`). Set `reclaimPolicy: delete` on the volume or `claimTemplate`
 to have Rune reap it; on the StorageClass alone it has no effect
-([rune#528](https://github.com/runestack/rune/issues/528)).
+([rune#528](https://github.com/runestack/rune/issues/528)). In a `claimTemplate` this only affects replicas that have no
+volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+
+<Note title="Use retain for production gce-pd today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`gcloud compute disks delete <name> --zone <zone>`).
+
+</Note>
 
 ### Surviving an instance rebuild
 

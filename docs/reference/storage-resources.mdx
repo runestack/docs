@@ -109,7 +109,7 @@ volume:
 | `storageClassName` | string    | conditional | Required unless a default class is set. Falls back to `runefile.[storage].defaultStorageClass`. |
 | `size`             | quantity  | yes         | E.g. `10Gi`, `500Mi`, `1G`. Kubernetes Quantity syntax: binary suffixes (`Ki`/`Mi`/`Gi`/...) are powers of two, SI suffixes (`K`/`M`/`G`/...) are decimal. **Unitless integers are bytes**, not gigabytes — write `10Gi`, not `10`. Driver may treat as informational (e.g. hostPath). |
 | `accessMode`       | enum      | yes         | `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany`. Driver-gated.          |
-| `reclaimPolicy`    | enum      | no          | `retain` or `delete`. Defaults to `retain`; the class's policy isn't applied. |
+| `reclaimPolicy`    | enum      | no          | `retain` or `delete`. Defaults to `retain`, or for a restored volume to its source volume's policy; the class's isn't applied. |
 | `parameters`       | map[string]string | no  | Per-volume overrides merged on top of class parameters.                  |
 | `labels`           | map[string]string | no  | Free-form.                                                               |
 
