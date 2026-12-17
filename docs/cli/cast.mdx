@@ -56,8 +56,30 @@ Release "runesight" → revision 3   (namespace: observability)
 ```
 
 A plan that prunes or adopts asks for confirmation before applying — type `yes`,
-or pass `--yes` (CI and `--detach` skip the prompt). Pure create/update proceeds
-automatically.
+or pass `--yes`. `--detach` skips the prompt; with no terminal, as in CI, the
+cast refuses without `--yes`. Pure create/update proceeds automatically.
+
+Since v0.0.1-dev.153, with both the CLI and the server upgraded, a cast applies
+only the plan it showed. If the release or a resource in the plan changes first,
+nothing is applied and the new plan is shown. `--yes` and `--detach` accept
+whatever the plan turns out to be. With `--adopt`, the plan names the release
+each resource is taken from.
+
+## Remote sources
+
+Since v0.0.1-dev.153. Before that, casting a package from GitHub or a URL fails
+with `EOF` ([rune#477](https://github.com/runestack/rune/issues/477)).
+
+- **URL:** `https://host/app.runeset.tgz`, signed links with a query included.
+  The username, password, query and fragment aren't recorded with the release, so
+  [`release rollback`](/cli/release#release-rollback) can't download such a
+  package again.
+- **GitHub:** `github.com/org/repo/path@ref`, public repositories only. Without
+  `@ref` it uses the branch `main`; if the default branch has another name, give
+  the ref.
+- **Limits:** a download can be up to 100 MB. Any package, a local one too, can
+  unpack to at most 1 GB and 10,000 files and directories, and can't have links
+  in `casts/` or `values/`.
 
 ## Flags
 

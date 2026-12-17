@@ -27,8 +27,10 @@ release's services or deploy the wrong contents, and still report success
 
 </Warning>
 
-All subcommands take `-n, --namespace` (default `default`) and `-o, --output`
-(`table` \| `json` \| `yaml`).
+All subcommands take `-n, --namespace` and `-o, --output` (`table` \| `json` \|
+`yaml`). Without `-n` they use the context's default namespace, then `default`,
+as `cast` does. Before v0.0.1-dev.153 they always used `default`: a script that
+relies on that needs `-n default`.
 
 ## `release list`
 
@@ -42,7 +44,7 @@ rune release list --all           # include uninstalled (tombstone) records
 
 | Flag                 | Default   | Notes                                            |
 | -------------------- | --------- | ------------------------------------------------ |
-| `-n, --namespace`    | `default` | Namespace to list.                               |
+| `-n, --namespace`    | from context | Namespace to list.                            |
 | `-A, --all-namespaces` | false   | List releases across all namespaces.             |
 | `--all`              | false     | Include `uninstalled` tombstone records.         |
 | `-o, --output`       | `table`   | `table` \| `json` \| `yaml`.                      |
@@ -131,6 +133,7 @@ stored values, or it refuses and changes nothing.
 ```sh
 rune release rollback shop            # the previous version
 rune release rollback shop --to 1     # a given revision
+rune release rollback shop --dry-run  # look first
 ```
 
 It prints the revision it picked and why, then the plan:
@@ -149,13 +152,18 @@ These secrets are built from others outside the release, and use their current v
 
 | Flag              | Default   | Notes |
 | ----------------- | --------- | ----- |
-| `-n, --namespace` | `default` | |
+| `-n, --namespace` | from context | |
 | `--to`            | see below | Revision to roll back to. |
+| `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the rollback would be refused. |
 | `--yes`           | false     | Apply a plan that prunes without asking. Needed when there is no terminal. |
 
 Without `--to` it picks the last different revision that deployed before the
 current one. After a rollback, it steps back from the revision that was restored.
 If there is none, it refuses.
+
+It applies only the plan it showed. If the release changes while the prompt is
+open or the package is being fetched, nothing is applied, also with `--yes`.
+This needs the server on v0.0.1-dev.153 too.
 
 It asks for `--to`:
 
@@ -168,7 +176,9 @@ It asks for `--to`:
 file that is still at its path, an `https` URL or GitHub. A relative path is
 looked up from where you run the command. A local directory or loose cast files
 can't be rolled back to, and neither can a package that no longer gives what the
-revision deployed, for example one rebuilt at the same path.
+revision deployed, for example one rebuilt at the same path. A
+[package URL](/cli/cast#remote-sources) with a username, password or query isn't
+recorded in full, so a revision cast from one can't be downloaded again.
 
 **Secrets.** The release's own secrets go back to their contents at that
 revision. Secrets built from secrets outside the release use the current values.
@@ -176,7 +186,8 @@ The command lists both.
 
 **Permission.** A revision with values, including a package's own values file,
 needs `releases:reveal` to read them. Of the built-in policies, `admin` and
-`root` have it; `readwrite` and `cast` don't.
+`root` have it; `readwrite` and `cast` don't. With those,
+[cast the old version again](#cast-the-old-version-again).
 
 ### Cast the old version again
 
@@ -249,7 +260,7 @@ rune release uninstall my-app-prod --purge --yes
 | `--yes`           | false     | **Required** — confirms the destructive operation.         |
 | `--keep-volumes`  | false     | Retain volume data instead of reclaiming it.               |
 | `--purge`         | false     | Remove the release record entirely (forget the tombstone). |
-| `-n, --namespace` | `default` | Namespace.                                                 |
+| `-n, --namespace` | from context | Namespace.                                              |
 
 <Warning>
 
