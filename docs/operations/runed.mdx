@@ -132,7 +132,7 @@ Returns 200 when the orchestrator is reconciling. Returns 503 if the store is un
 | Scenario                          | Recovery                                                |
 | --------------------------------- | ------------------------------------------------------- |
 | `runed` crashes                   | Systemd restarts it. State persists on disk.            |
-| Disk fills                        | Reconciler logs errors; new writes fail. Free disk.     |
+| Disk fills                        | `runed` crashes at the next write, and its log doesn't mention the disk ([rune#554](https://github.com/runestack/rune/issues/554)). Free space; systemd starts it again. |
 | Docker daemon down                | Container ops fail. Process-runtime instances would keep running (no path creates one yet, [rune#362](https://github.com/runestack/rune/issues/362)). |
 | KEK file deleted/corrupt          | Server refuses to start. Restore from backup.           |
 | Runefile value of the wrong type  | Server exits 1 naming the file. Fix the value. See [Runefile errors](/operations/configuration#runefile-errors-and-typos). |

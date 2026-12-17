@@ -18,6 +18,19 @@ The token is written with mode `0600`. It's a one-time mint — calling bootstra
 
 Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. See [Recover a lost token](#recover-a-lost-token).
 
+<span id="tls-bootstrap"></span>
+
+**With TLS on**, `bootstrap` times out (`context deadline exceeded`) until the
+CLI trusts the server's certificate
+([rune#560](https://github.com/runestack/rune/issues/560)). Run these before it:
+
+```sh
+rune context set admin --server localhost:7863 --token none
+rune context trust admin    # compare the fingerprint with the one in the server log
+```
+
+Then carry on with `bootstrap` and step 2.
+
 ## 2. Configure your CLI to use the root token
 
 ```sh
