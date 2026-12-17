@@ -49,14 +49,23 @@ sudo journalctl -u runed -f
 
 **Back this up.** Loss = loss of every service spec, secret, user, and policy.
 
+Stopping `runed` leaves containers running, and `local` volumes are in
+`/var/lib/rune` too. A copy of a running database's files may not start. Scale
+such services to 0 first, or
+[use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume) and
+don't count on these files.
+
 ```sh
-# Snapshot
+rune scale postgres 0 -n prod    # each database on a local volume
 sudo systemctl stop runed
-sudo tar -czf rune-backup-$(date +%F).tgz -C /var/lib rune
+sudo sh -c 'umask 077; tar -czf rune-backup-$(date +%F).tgz -C /var/lib rune'
 sudo systemctl start runed
+rune scale postgres 3 -n prod    # back to what it was
 ```
 
-For online backup, use BadgerDB's snapshot tooling or copy while accepting that some recent writes may be missed. Multi-node with Raft snapshots is planned, not yet implemented.
+The archive can hold the encryption key: keep it private.
+
+For an online backup of Rune's own database (`store`), use BadgerDB's snapshot tooling or copy while accepting that some recent writes may be missed. Multi-node with Raft snapshots is planned, not yet implemented.
 
 ## Logs
 
