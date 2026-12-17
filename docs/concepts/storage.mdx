@@ -126,8 +126,11 @@ advertise — there is no "I'll try" path.
 
 ## Reclaim policy
 
-Each `Volume` has a `reclaimPolicy`, inherited from its `StorageClass` but
-overridable per-volume:
+Each `Volume` has a `reclaimPolicy`, set on the volume or its `claimTemplate`.
+The `StorageClass`'s policy isn't copied onto it ([rune#528](https://github.com/runestack/rune/issues/528)):
+
+Adding or changing it in a `claimTemplate` only affects replicas that have no
+volume yet; existing volumes keep theirs.
 
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
