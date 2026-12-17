@@ -46,26 +46,49 @@ sudo journalctl -u runed -f
 - BadgerDB state (services, instances, secrets ciphertexts, tokens, policies).
 - The KEK file, if `secret.encryption.kek.source: file` (default `<data_dir>/kek.b64`).
 - Per-resource version history.
+- `local` volumes (`volumes/`) and mounted cloud disks (`mounts/`).
 
 **Back this up.** Loss = loss of every service spec, secret, user, and policy.
 
-Stopping `runed` leaves containers running, and `local` volumes are in
-`/var/lib/rune` too. A copy of a running database's files may not start. Scale
-such services to 0 first, or
-[use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume) and
-don't count on these files.
+A database's files are safe to copy only while it's stopped. Scale every service
+with a `local` volume to 0, and stop here if that reports an error. (A
+[database's own dump](/guides/persistent-storage#back-up-and-restore-postgres)
+needs no downtime.)
 
 ```sh
-rune scale postgres 0 -n prod    # each database on a local volume
+rune scale postgres 0 -n prod    # each service with a local volume
 sudo systemctl stop runed
-sudo sh -c 'umask 077; tar -czf rune-backup-$(date +%F).tgz -C /var/lib rune'
+sudo sh -c 'umask 077; tar --exclude=var/lib/rune/mounts -czf rune-backup-$(date +%F).tgz -C / var/lib/rune etc/rune'
 sudo systemctl start runed
 rune scale postgres 3 -n prod    # back to what it was
 ```
 
-The archive can hold the encryption key: keep it private.
+Treat the archive like a password. It doesn't have everything, so keep these too:
 
-For an online backup of Rune's own database (`store`), use BadgerDB's snapshot tooling or copy while accepting that some recent writes may be missed. Multi-node with Raft snapshots is planned, not yet implemented.
+- The encryption key, if it comes from the environment, from systemd credentials
+  or from a path outside `/var/lib/rune`. Without it the secrets are lost.
+- Certificate files and other files your runefile names outside the two folders.
+- Cloud disks: back them up with your provider.
+
+### Restore
+
+On a new server with the same Rune version installed:
+
+```sh
+sudo systemctl stop runed
+sudo mv /var/lib/rune /var/lib/rune.fresh
+sudo tar --numeric-owner -xzf rune-backup-2026-12-17.tgz -C /
+old_uid=$(stat -c %u /var/lib/rune) old_gid=$(stat -c %g /var/lib/rune)
+sudo chown -R --from="$old_uid" rune /var/lib/rune /etc/rune
+sudo chown -R --from=":$old_gid" :rune /var/lib/rune /etc/rune
+sudo systemctl start runed
+rune scale postgres 3 -n prod    # the archive was made at 0
+```
+
+The two `chown` lines are there because the `rune` user may have another number
+on this server. If something wasn't in the archive, put it back before you start
+`runed`. Your tokens from the old server work again; ones made on the new server
+don't.
 
 ## Logs
 
