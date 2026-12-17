@@ -45,7 +45,7 @@ defaults:
     tag: "1.2.0"
 ```
 
-`name` is the default release name and `namespace` the default target namespace — both overridable at install time (`--release`, `-n`). `defaults` is an optional values block at the lowest precedence; most runesets keep their values in `values/values.yaml` instead.
+`name` is the default release name (`--release` overrides it). `namespace` applies to resources that [don't name one](/concepts/namespaces#which-namespace-a-resource-gets) when you don't pass `-n`. `defaults` is an optional values block at the lowest precedence; most runesets keep their values in `values/values.yaml` instead.
 
 ### `values/values.yaml`
 
@@ -91,7 +91,7 @@ service:
 | `{{ values:path.to.key }}`           | Merged values (defaults + `values/` + files + `--set`).      |
 | `{{ values:key \| default: x }}`     | `x` when the value is missing. The only built-in filter.     |
 | `{{ context:releaseName }}`          | Set via `--release` (defaults to the runeset name).          |
-| `{{ context:namespace }}`            | Target namespace (`-n`, else `namespace:` in the manifest).  |
+| `{{ context:namespace }}`            | The release's namespace: `-n`, else `namespace:` in the manifest, else the context's default.  |
 | `{{ context:mode }}`                 | `apply`, `render`, or `dry-run`.                             |
 | `{{ context:runeset.name }}`         | The runeset's name from `runeset.yaml`.                      |
 | `{{ context:runeset.version }}`      | The runeset's version.                                       |
@@ -173,17 +173,19 @@ rune release list                       # all releases + revision + status
 rune release status my-app-prod         # owned resources, references, revision
 rune release history my-app-prod        # every revision
 rune release diff my-app-prod           # what a re-cast would change
+rune release rollback my-app-prod       # cast the previous version again
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
-<Warning title="Don't use release rollback">
+<Warning title="Upgrade the CLI before you roll back">
 
-Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
-release's services or deploy the wrong contents, with or without `--to`, and
-still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
-[cast the old version again](/cli/release#release-rollback).
+[`rune release rollback`](/cli/release#release-rollback) needs a CLI from
+v0.0.1-dev.153 or later. An older one can delete the release's services or deploy
+the wrong contents ([rune#468](https://github.com/runestack/rune/issues/468)).
 
 </Warning>
+
+If it refuses, cast the old version again:
 
 ```sh
 rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
