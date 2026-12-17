@@ -35,7 +35,7 @@ defaults:
     tag: "1.2.0"
 ```
 
-`name` doubles as the default release name, `namespace` as the default target namespace (`-n` overrides it), and `defaults` seeds the values map at the lowest precedence.
+`name` doubles as the default release name, `namespace` as the namespace for resources that [don't name one](/concepts/namespaces#which-namespace-a-resource-gets) when you don't pass `-n`, and `defaults` seeds the values map at the lowest precedence.
 
 A cast (`casts/api.yaml`):
 

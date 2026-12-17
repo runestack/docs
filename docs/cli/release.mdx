@@ -155,11 +155,16 @@ These secrets are built from others outside the release, and use their current v
 | `-n, --namespace` | from context | |
 | `--to`            | see below | Revision to roll back to. |
 | `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the rollback would be refused. |
+| `--move`          | false     | Since v0.0.1-dev.154. Allow a rollback that moves resources to another namespace: the old ones are deleted, and their data isn't moved. |
 | `--yes`           | false     | Apply a plan that prunes without asking. Needed when there is no terminal. |
 
 Without `--to` it picks the last different revision that deployed before the
 current one. After a rollback, it steps back from the revision that was restored.
 If there is none, it refuses.
+
+Since v0.0.1-dev.154, a revision from an earlier version keeps its resources in
+the namespaces it had them in, and going back to before a move counts as a
+different version, even if the files are the same.
 
 It applies only the plan it showed. If the release changes while the prompt is
 open or the package is being fetched, nothing is applied, also with `--yes`.

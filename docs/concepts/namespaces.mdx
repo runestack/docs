@@ -54,7 +54,56 @@ rune login prod \
 
 Now `rune` defaults to `prod` for that context.
 
-The `service.namespace:` field in your YAML wins over `-n` if both are set, so prefer one approach per environment.
+## Which namespace a resource gets
+
+Since v0.0.1-dev.154. For each resource, `rune cast` uses:
+
+1. The `namespace` written on it. If you pass `-n` and it differs, the cast is
+   refused and nothing is applied.
+2. Otherwise `-n`, then `namespace` in `runeset.yaml`, then the context's default,
+   then `default`.
+
+The release itself follows rule 2. To deploy the same files to several
+namespaces, leave `namespace` out, or write it as a placeholder:
+
+```yaml
+service:
+  name: api
+  namespace: "{{ context:namespace }}"
+  image: nginx:alpine
+  scale: 1
+```
+
+## Upgrading to dev.154
+
+Earlier versions ignored `namespace` on a resource and in `runeset.yaml`:
+everything went to `-n`, the context's default or `default`. If your files name no
+namespace, or the one you already cast to, nothing changes. Otherwise the next
+cast stops, applies nothing and says why, also with `--yes`:
+
+| It says | Because |
+| --- | --- |
+| `-n staging doesn't match the namespace in the file` | You passed `-n` and a file names another one. |
+| `this would move resources to another namespace` | They're in the old place, and following the file would delete them there. |
+| `runeset.yaml puts release app in namespace demo, but it is already in default` | Following it would start a second release. |
+
+Then choose one:
+
+- **Keep everything where it is:** cast with `-n <current namespace> --override-namespace`.
+  This ignores the namespaces in the files, as before. It is refused if two
+  resources would end up with the same kind and name, and it doesn't change
+  references between resources, so a staging copy can still use a secret in
+  `prod`.
+- **Deploy the same files to several namespaces:** remove `namespace` from them,
+  or use `{{ context:namespace }}`.
+- **Really move:** cast with `--move`. The old resources are deleted, volumes
+  included, and their data isn't moved. Back up volumes first.
+
+If a release's files already put something in another namespace, leave `-n` out:
+it is refused even when it names the release's own namespace.
+
+In CI, `--dry-run -o json` exits 0 for a refused move, so check `applyable`; the
+reason is in `refused`.
 
 ## Cross-namespace references
 

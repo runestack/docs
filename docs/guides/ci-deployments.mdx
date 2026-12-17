@@ -92,6 +92,11 @@ That's it. The Action:
 
 ## Common patterns
 
+### Namespaces
+
+The `namespace` input is `-n`. Since v0.0.1-dev.154 the cast is refused if a file
+[names a different one](/concepts/namespaces#upgrading-to-dev-154).
+
 ### Removing a service
 
 Dropping a service from a release prunes it. In CI that needs `yes: true` and a
