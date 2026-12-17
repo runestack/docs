@@ -407,6 +407,15 @@ initSteps:
 | `path` | string | Absolute path as the container sees it, under the `mountPath` of a volume the step mounts. Rejected at cast time if it falls outside every such volume. Required iff `type: fileMissing`. |
 | `volume` | string | Optional parent volume name to restrict the `fileMissing` check to. |
 
+<Warning>
+
+Up to and including v0.0.1-dev.152, a `fileMissing` step runs again, although
+the file is there, if `runed` isn't allowed to read the folder, such as
+Postgres' data folder on a normal install.
+[What to do instead](/guides/init-steps#filemissing-closed-folder).
+
+</Warning>
+
 <span id="updatestrategy"></span>
 
 ### `updateStrategy`

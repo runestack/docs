@@ -85,23 +85,54 @@ The full predicate set:
 artifacts and `freshVolume` is too coarse. Restrict the check to one
 mount with `runIf.volume`:
 
+<span id="filemissing-closed-folder"></span>
+
+<Warning title="fileMissing can run again on existing data">
+
+Up to and including v0.0.1-dev.152, a `fileMissing` step runs although the file
+is there, at any start, if `runed` isn't allowed to read the folder. On a normal
+install `runed` runs as the user `rune`, and databases such as Postgres close
+their data folder to everyone else. A step that formats or loads data then does
+it again, on live data.
+
+Don't point `fileMissing` at such a folder. Let the step check inside the
+container before it changes anything (the image needs a shell):
+
+```yaml
+    command: sh
+    args:
+      - -c
+      - |
+        ls /data >/dev/null || exit 1     # can't look: stop, don't guess
+        [ -e /data/.seeded ] && exit 0    # already done
+        /app/seed && touch /data/.seeded
+    runIf:
+      type: always
+```
+
+Check for a file your data already has. You can also keep `fileMissing` and give
+the marker a volume of its own, which the database never touches. Data that
+already exists has no marker there, so the step then runs once more: use the
+check above for that.
+
+</Warning>
+
 ```yaml
 volumes:
   - name: data
-    mountPath: /var/lib/postgresql/data
+    mountPath: /var/lib/app
     claimTemplate:
       storageClassName: local
       size: 10Gi
       accessMode: ReadWriteOnce
 initSteps:
-  - name: seed-schema
-    image: postgres:16
-    command: psql
-    args: ["-f", "/seed/schema.sql"]
+  - name: seed
+    image: ghcr.io/example/app:1.0.0
+    command: /app/seed       # writes /var/lib/app/.seeded when done
     runIf:
       type: fileMissing
       volume: data
-      path: /var/lib/postgresql/data/.seeded
+      path: /var/lib/app/.seeded
 ```
 
 `runIf.path` is the path **as the container sees it**, not a path
@@ -110,7 +141,7 @@ a volume the step mounts. Rune translates it to the host side for you.
 A path outside every mounted volume is rejected at `rune cast`:
 
 ```
-initSteps[0] (seed-schema): runIf.path "/data/.seeded" is outside the mounted parent volume "data"
+initSteps[0] (seed): runIf.path "/data/.seeded" is outside the mounted parent volume "data"
 ```
 
 ## 3. Retries and timeouts
@@ -297,9 +328,9 @@ Anything not listed here is copied from the parent verbatim.
   intended behaviour.
 - **Side-effecting outside the volume.** If your step writes to an
   external system (an S3 bucket, a config server), `freshVolume`
-  cannot prove the work is done. Use `fileMissing` against a marker
-  file the step itself writes, or accept that `always` will run on
-  every restart.
+  cannot prove the work is done. Use `runIf.type: always` and have the
+  step check for itself whether the work is done, or see the
+  [warning about `fileMissing`](#filemissing-closed-folder) first.
 - **Process runtime + `image`**. The validator rejects this at cast
   time with a clear message. There is no image registry resolver in
   the process runner.
