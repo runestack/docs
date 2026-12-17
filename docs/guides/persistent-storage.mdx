@@ -1003,9 +1003,42 @@ rune delete service postgres -n prod             # per-replica volumes go too
 ```
 
 Deleting a service removes its `claimTemplate` volumes from Rune, and there is
-no flag to keep them. `claimTemplate.reclaimPolicy` decides what happens to the
-data: `retain`, the default, leaves the storage behind, and `delete` destroys it.
-Volumes a service names with `claim:` are left alone.
+no flag to keep them. Each volume's `reclaimPolicy` decides what happens to the
+data: `retain`, the default, leaves the storage behind, and `delete` destroys it
+(with `preserveOnDelete = true` in the runefile, the `local` driver keeps it
+anyway). Volumes a service names with `claim:` are left alone.
+
+To get kept data back, create the service again with the same name, namespace
+and volume name. On AWS you may get the old volume or a new empty one, so check
+before you write to it.
+
+<span id="keep-the-data-of-a-delete-volume"></span>
+
+### Keep the data of a `delete` volume
+
+A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
+service doesn't change it. Change the volume itself, before you delete the
+service or release. Write a file that matches `rune get volume <name> -o yaml`
+(class, size, access mode, and any labels or parameters), with
+`reclaimPolicy: retain`:
+
+```yaml
+# keep-pgdata.yaml: one document per replica
+volume:
+  name: pgdata-postgres-0
+  namespace: prod
+  storageClassName: local
+  size: 10Gi
+  accessMode: ReadWriteOnce
+  reclaimPolicy: retain
+```
+
+```sh
+rune cast keep-pgdata.yaml --adopt --yes
+rune get volume pgdata-postgres-0 -n prod -o yaml   # check: reclaimPolicy: retain
+```
+
+`--adopt` is needed because the cast takes the volume into a release of its own.
 
 ## When provisioning fails
 

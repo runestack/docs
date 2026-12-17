@@ -198,9 +198,17 @@ rune release uninstall my-app-prod --purge --yes
 | Flag              | Default   | Notes                                                       |
 | ----------------- | --------- | ---------------------------------------------------------- |
 | `--yes`           | false     | **Required** — confirms the destructive operation.         |
-| `--keep-volumes`  | false     | Retain volume data instead of reclaiming it.               |
+| `--keep-volumes`  | false     | Keep the release's `volume:` volumes, not `claimTemplate` ones. |
 | `--purge`         | false     | Remove the release record entirely (forget the tombstone). |
 | `-n, --namespace` | `default` | Namespace.                                                 |
+
+<Warning>
+
+`--keep-volumes` keeps only the volumes the release defines with `volume:`. A
+`claimTemplate` volume with `reclaimPolicy: delete` is destroyed, data and all. [Set it to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume)
+before you delete.
+
+</Warning>
 
 <Warning>
 
