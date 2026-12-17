@@ -225,7 +225,16 @@ jobs:
           source:           /tmp/cast.yaml
           namespace:        ${{ needs.detect.outputs.environment }}
           create-namespace: true
+          release:          ${{ matrix.component }}
 ```
+
+Keep `release:`. Without it every component is a release called `cast`, after the
+file, and casting one plans to remove another. Don't answer that refusal with
+`yes: true`: with a token that can delete, each component would remove the
+previous one.
+
+If you already ran the workflow without it, one service belongs to the `cast`
+release. Add `adopt: true` until that component has deployed once, then remove it.
 
 ## 5. What the workflow does
 
