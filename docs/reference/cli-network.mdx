@@ -105,7 +105,7 @@ ingress rules:
 
 ### Validating a policy file
 
-Use [`rune lint`](/cli/overview) to compile-check a service YAML/JSON document — CIDR parsing, port format, and peer validation — without talking to the server. Run it in CI on every PR to catch typos before they land in the store.
+Use [`rune lint`](/cli/lint) to check a service YAML/JSON document without talking to the server: it finds rules with no peers and peers that name nothing. It doesn't parse CIDRs or ports, and one Rune can't read matches nothing. After casting, confirm what was compiled with [`rune get netpolicy`](#rune-get-netpolicy-service).
 
 ```bash
 rune lint api.service.yaml

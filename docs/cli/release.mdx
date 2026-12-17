@@ -205,8 +205,9 @@ rune release uninstall my-app-prod --purge --yes
 <Warning>
 
 `--keep-volumes` keeps only the volumes the release defines with `volume:`. A
-`claimTemplate` volume with `reclaimPolicy: delete` is destroyed, data and all. [Set it to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume)
-before you delete.
+`claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete`
+its data is destroyed. Make a backup before you delete, or
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 </Warning>
 
