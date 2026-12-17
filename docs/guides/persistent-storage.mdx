@@ -131,6 +131,10 @@ volumes — they stay `Available` so a future scale-up reattaches the same
 data. Only an explicit `rune service delete --cascade` runs the
 `VolumeCleanupFinalizer` and removes the per-replica volumes.
 
+From v0.0.1-dev.153, scaling down removes the highest-numbered replicas first,
+healthy or not, so make sure replica 0 is healthy before you scale to 1. If it
+is failing, the healthy ones are removed and only it stays.
+
 ## 4. Snapshot a volume
 
 ```sh
