@@ -441,7 +441,7 @@ StorageClass alone it has no effect: the DO Volume stays and keeps being
 billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is
 the safer default for irreplaceable data — make sure it matches your
 intent before you delete the row. In a `claimTemplate` this only affects replicas that have no
-volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+volume yet.
 
 <Note title="Use retain for production do-volume today">
 
@@ -646,7 +646,7 @@ Rune Volume row goes away. On the StorageClass alone it has no effect: the
 volume stays and keeps being billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is the safer default for
 irreplaceable data — match it to your intent before you delete the
 row. In a `claimTemplate` this only affects replicas that have no
-volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+volume yet.
 
 <Note title="Use retain for production hcloud-volume today">
 
@@ -839,7 +839,7 @@ billed) until you delete it manually (`aws ec2 delete-volume
 `claimTemplate` to have Rune reap it; on the StorageClass alone it has no
 effect ([rune#528](https://github.com/runestack/rune/issues/528)).
 `retain` is the safer default for irreplaceable data. In a `claimTemplate` this only affects replicas that have no
-volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+volume yet.
 
 <Note title="Use retain for production aws-ebs today">
 
@@ -999,7 +999,7 @@ billed) until you delete it manually (`gcloud compute disks delete <name>
 --zone <zone>`). Set `reclaimPolicy: delete` on the volume or `claimTemplate`
 to have Rune reap it; on the StorageClass alone it has no effect
 ([rune#528](https://github.com/runestack/rune/issues/528)). In a `claimTemplate` this only affects replicas that have no
-volume yet; to change an existing one, [cast a volume file for it](/concepts/storage#reclaim-policy).
+volume yet.
 
 <Note title="Use retain for production gce-pd today">
 

@@ -128,9 +128,7 @@ Each `Volume` has a `reclaimPolicy`, set on the volume or its `claimTemplate`.
 The `StorageClass`'s policy isn't copied onto it ([rune#528](https://github.com/runestack/rune/issues/528)):
 
 Adding or changing it in a `claimTemplate` only affects replicas that have no
-volume yet; existing volumes keep theirs. To change an existing volume, cast a
-volume file for it with the new policy (`rune cast <file>`, with `--adopt` for
-a `claimTemplate` volume).
+volume yet; existing volumes keep theirs.
 
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
