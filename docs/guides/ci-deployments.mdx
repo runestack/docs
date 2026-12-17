@@ -112,27 +112,38 @@ gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
 
 ```yaml
       - name: Pin the server certificate
+        env:
+          RUNED_HOST: ${{ vars.RUNED_HOST }}
+          RUNE_FINGERPRINT: ${{ vars.RUNE_FINGERPRINT }}
         run: |
+          : "${RUNED_HOST:?is not set}" "${RUNE_FINGERPRINT:?is not set}"
+          umask 077   # the login saves the token in this file
           mkdir -p ~/.rune
           cat > ~/.rune/config.yaml <<EOF
           contexts:
             rune-cast-action:
-              server: ${{ vars.RUNED_HOST }}
-              caFingerprint: ${{ vars.RUNE_FINGERPRINT }}
+              server: $RUNED_HOST
+              tls: true
+              caFingerprint: $RUNE_FINGERPRINT
           EOF
+          chmod 600 ~/.rune/config.yaml
 
       - uses: runestack/rune-cast-action@v1
         with:
           server: ${{ vars.RUNED_HOST }}
           token:  ${{ secrets.RUNE_TOKEN }}
           source: infra/runeset/casts/external-service.yaml
+          namespace: stg
 ```
 
-- `server` has to be written the same way in both places, or the pin isn't used.
+- `server` has to be written the same way in both places, or the login is
+  refused.
+- A renewed certificate with the same key keeps its fingerprint. With a new key,
+  the login fails until you update the variable.
 - The step replaces `~/.rune/config.yaml`. On a self-hosted runner that already
   has one, add the context to it instead.
 - The CLI has to be v0.0.1-dev.150 or later.
-- A missing or wrong fingerprint fails after about 30 seconds with
+- A wrong fingerprint fails after about 30 seconds with
   `context deadline exceeded`.
 
 ## Common patterns
