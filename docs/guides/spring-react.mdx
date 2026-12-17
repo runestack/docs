@@ -18,7 +18,7 @@ browser ──────▶ │  web (nginx + React)  ──/api/*──▶  a
 
 ## What you need
 
-- A running `runed` and configured CLI ([quick start](/start/quick-start)) — `--dev-mode` on a laptop is fine.
+- A running `runed` and configured CLI ([quick start](/start/quick-start)) on a Linux server, without `--dev-mode`: in dev mode a container can't reach another service, so the API wouldn't find Postgres.
 - Docker, to build the two images locally:
 
 ```sh
