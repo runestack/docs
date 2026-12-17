@@ -82,7 +82,7 @@ With `enabled: true` and neither file set, `runed` generates a self-signed P-256
 
 If TLS is enabled but the certificate can't be loaded (a missing, unreadable or mismatched file), `runed` refuses to start; it never falls back to plaintext.
 
-The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls).
+The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls). On a new server, do that [before `rune admin bootstrap`](/start/bootstrap#tls-bootstrap).
 
 <Note title="Since v0.0.1-dev.149">
 
