@@ -146,15 +146,16 @@ data. Deleting the service is different: see [Cleaning up](#cleaning-up).
 
 ## 4. Snapshot a volume
 
-<Warning title="Not for Postgres on the local driver">
+<Warning title="A local snapshot of a running database isn't a backup">
 
-On a normal install `runed` can't read Postgres's data directory, so a `local`
-snapshot of it ends in `Failed` with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540)). Back it up with
-`pg_dumpall` instead, one dump per replica:
+The `local` driver copies the files while the database is writing, so a restored
+copy may not start. Use the database's own tool, such as `pg_dump`, or scale the
+service to 0 first.
 
-```sh
-rune exec postgres-0 -n prod -- pg_dumpall -U postgres > postgres-0.sql
-```
+On a normal install, Postgres has only `pg_dump` for now: `runed` can't read its
+data directory, so the snapshot ends in `Failed` with "permission denied" even
+at 0 ([rune#540](https://github.com/runestack/rune/issues/540)). See
+[Back up and restore Postgres](#back-up-and-restore-postgres).
 
 </Warning>
 
@@ -175,6 +176,24 @@ Snapshot drivers vary:
 - `gce-pd` — GCE disk snapshots (`disks.createSnapshot` / `snapshots.delete`).
 - `hcloud-volume` — **not supported**; Hetzner Cloud has no volume-snapshot API.
 - `local-host` — **not supported**; the API rejects the write.
+
+### Back up and restore Postgres
+
+Each replica is its own database, so dump each one:
+
+```sh
+rune exec postgres-0 -n prod --no-tty -- pg_dumpall -U postgres > postgres-0.sql
+tail -n 5 postgres-0.sql    # must say "PostgreSQL database cluster dump complete"
+```
+
+Restore into a new, empty Postgres. `rune exec` can't pass a file in yet, so copy
+the dump to the server that runs the container and use Docker there:
+
+```sh
+docker exec -i "$(docker ps -qf 'name=^prod-postgres-0-')" psql -U postgres -d postgres < postgres-0.sql
+```
+
+The error `role "postgres" already exists` is expected.
 
 ## 5. Restore into a new volume
 
@@ -1087,7 +1106,7 @@ has to be gone. Volumes a service names with `claim:` are left alone.
 A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
 template later doesn't change existing volumes.
 `rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
-If it says `delete`, make a backup before you delete the service or its release,
+If it says `delete`, make a [backup](#back-up-and-restore-postgres) before you delete the service or its release,
 or [change it to `retain`](#keep-the-data-of-a-delete-volume).
 
 To get kept data back, create the service again with the same namespace (`-n`),

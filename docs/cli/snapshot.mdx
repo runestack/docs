@@ -34,7 +34,8 @@ rune snapshot list -n prod
 # Across all namespaces
 rune snap list -A
 
-# On the local driver this fails for Postgres (rune#540): use pg_dumpall
+# A local snapshot of a running database is not a backup (rune#540):
+# use its own tool, such as pg_dump, or scale it to 0 first
 # Take an ad-hoc snapshot — name auto-generated
 rune snapshot create pgdata-postgres-0 -n prod
 
