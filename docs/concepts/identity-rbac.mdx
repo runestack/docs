@@ -55,6 +55,8 @@ grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
   -d '{"name":"editor-prod"}' localhost:7863 rune.api.AdminService/PolicyGet
 ```
 
+`$TOKEN` must be an admin token. With TLS on and the self-signed certificate, copy the certificate with `sudo cat /var/lib/rune/tls/server.crt > server.crt`, then replace `-plaintext` with `-cacert server.crt`.
+
 The `auth` rule is what lets the holder run `rune login` and `rune whoami`. Give it no `namespace`.
 
 | Field       | Notes |
