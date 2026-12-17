@@ -384,8 +384,8 @@ initSteps:
 | `image` | string | Container image. Required for container runtime; must be empty for process runtime. |
 | `command` | string | Required. Replaces the image's `ENTRYPOINT`. |
 | `args` | []string | Replaces the image's `CMD`. |
-| `env` | map | Merged on top of the parent env; step keys win. |
-| `envFrom` | []object | Merged with the parent's `envFrom`. |
+| `env` | map | Merged on top of the parent env; step keys win. Use plain values: a `{{ secret: … }}` or `{{ configmap: … }}` reference here isn't resolved, and the step gets placeholder text ([rune#524](https://github.com/runestack/rune/issues/524)). |
+| `envFrom` | []object | Not applied to the step ([rune#524](https://github.com/runestack/rune/issues/524)). Put secret and configmap references in the service's `env` or `envFrom`, which steps inherit. |
 | `volumes` | []string | Filter over parent volumes. nil = inherit all; `[]` = none; `[a,b]` = only those. |
 | `secretMounts` | []string | Same convention as `volumes`. |
 | `configmapMounts` | []string | Same convention as `volumes`. |

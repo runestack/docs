@@ -275,8 +275,11 @@ its own keys:
 - **Volumes / SecretMounts / ConfigmapMounts**: a `nil` slice (the
   default) inherits all parent mounts. An empty non-nil slice mounts
   none. Naming a parent mount restricts the step to that subset.
-- **Env / EnvFrom**: merged on top of the parent env; step-local keys
-  win on conflict.
+- **Env / EnvFrom**: a step inherits the parent's, and plain values in its
+  own `env` win on conflict. A `{{ secret: … }}` or `{{ configmap: … }}`
+  reference in a step's `env` isn't resolved, and its own `envFrom` is
+  ignored ([rune#524](https://github.com/runestack/rune/issues/524)). Put
+  references in the service's `env` or `envFrom`.
 - **Resources**: a step-level block fully replaces the parent's. Init
   for databases is often heavier than steady state; budget for it.
 - **SecurityContext**: inherited from the parent if the step omits
