@@ -27,37 +27,48 @@ Authentication is always on; there is no runefile switch to bypass this chain.
 
 ## Policy schema
 
-```yaml
-name: editor-prod
-description: Edit services in 'prod' namespace only
-rules:
-  - resource: service
-    verbs: [get, list, watch, create, update, delete, scale, exec]
-    namespace: prod
-  - resource: secret
-    verbs: [get, list]
-    namespace: prod
+A policy file is JSON; YAML is rejected. Resource names are plural.
+
+```json
+{
+  "name": "editor-prod",
+  "description": "Deploy and run services in 'prod' only",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" },
+    { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "health", "verbs": ["get"], "namespace": "prod" },
+    { "resource": "releases", "verbs": ["get", "list", "create"], "namespace": "prod" },
+    { "resource": "secrets", "verbs": ["get", "list"], "namespace": "prod" }
+  ]
+}
 ```
 
-| Field       | Notes                                                                               |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `resource`  | Resource type (`service`, `instance`, `secret`, `configmap`, `namespace`, …) or `*`. |
-| `verbs`     | List of verbs or `["*"]`.                                                           |
-| `namespace` | Specific namespace or `*` or empty (treated as `*`).                                 |
+```sh
+rune admin policy create --file editor-prod.json
+```
 
-Verbs map to RPCs:
+The `auth` rule is what lets the holder run `rune login` and `rune whoami`. Give it no `namespace`.
 
-| Verb     | Maps to                                  |
-| -------- | ---------------------------------------- |
-| `get`    | `Get*`                                   |
-| `list`   | `List*`                                  |
-| `watch`  | streaming `Watch*` / `StreamLogs`        |
-| `create` | `Create*`, `Cast*`                       |
-| `update` | `Update*`                                |
-| `delete` | `Delete*`                                |
-| `scale`  | `Scale*`, `Restart*`                     |
-| `exec`   | `Exec*`                                  |
-| `*`      | All of the above                         |
+| Field       | Notes |
+| ----------- | ----- |
+| `resource`  | `services`, `instances`, `releases`, `secrets`, `configmaps`, `volumes`, `snapshots`, `storageclasses`, `health`, `logs`, `exec`, `audit`, `auth`, or `*`. |
+| `verbs`     | List of verbs or `["*"]`. |
+| `namespace` | Specific namespace or `*` or empty (treated as `*`). |
+
+| Verb           | Allows |
+| -------------- | ------ |
+| `get`          | reading one object; on `logs`, reading logs |
+| `list`         | listing |
+| `watch`        | streaming changes to `instances` |
+| `create`       | creating; on `releases`, `rune cast` |
+| `update`       | updating |
+| `delete`       | deleting |
+| `scale`        | `rune scale`, `rune restart` |
+| `exec`         | `rune exec`, on resource `exec` |
+| `port-forward` | `rune port-forward`, on resource `services` |
+| `reveal`       | reading secret values |
+| `*`            | all of the above |
 
 ## Built-in policies
 
@@ -112,7 +123,7 @@ By default, all `admin/*` RPCs are gated to localhost on the server side. Toggle
 
 ### Streaming and namespaces
 
-Note: today, streaming RPCs (`logs`, `exec`, `watch`) bypass namespace-scoped policy rules — only `*` namespace rules apply to streams. Treat namespace-scoped policies as protection for write APIs, not stream APIs. This is tracked as a hardening item.
+Streaming calls are checked with no namespace: `rune logs`, `rune exec`, `rune port-forward`, and the wait in `rune scale` and `rune restart`. A rule that names a `namespace` never allows them. Grant them in a rule without one, which then applies in every namespace. With a namespaced policy, add `--detach` to `scale` and `restart`. This is tracked as a hardening item.
 
 ### Payload-shaped verbs
 
@@ -129,41 +140,46 @@ The built-in `readwrite` policy grants the standard CRUD verbs on every resource
 
 ### Read-only auditor
 
-```yaml
-name: auditor
-rules:
-  - resource: "*"
-    verbs: [get, list, watch]
-    namespace: "*"
+```json
+{
+  "name": "auditor",
+  "rules": [
+    { "resource": "*", "verbs": ["get", "list", "watch"] }
+  ]
+}
 ```
 
 ### Per-namespace deploy bot
 
-```yaml
-name: prod-deploy-bot
-rules:
-  - resource: service
-    verbs: [get, list, watch, create, update, scale]
-    namespace: prod
-  - resource: secret
-    verbs: [get, list]
-    namespace: prod
-  - resource: configmap
-    verbs: [get, list, create, update]
-    namespace: prod
+```json
+{
+  "name": "prod-deploy-bot",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "scale"], "namespace": "prod" },
+    { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "releases", "verbs": ["get", "list", "create"], "namespace": "prod" },
+    { "resource": "secrets", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "configmaps", "verbs": ["get", "list", "create", "update"], "namespace": "prod" }
+  ]
+}
 ```
 
 ### Exec-only on-call
 
-```yaml
-name: oncall-exec
-rules:
-  - resource: service
-    verbs: [get, list, watch, exec]
-    namespace: "*"
-  - resource: instance
-    verbs: [get, list, watch, exec]
-    namespace: "*"
+Covers every namespace, because `exec` and `logs` are [streams](#streaming-and-namespaces).
+
+```json
+{
+  "name": "oncall-exec",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list"] },
+    { "resource": "instances", "verbs": ["get", "list", "watch"] },
+    { "resource": "logs", "verbs": ["get"] },
+    { "resource": "exec", "verbs": ["exec"] }
+  ]
+}
 ```
 
 ## Inspecting
@@ -172,6 +188,5 @@ rules:
 rune whoami                   # who am I and what policies do I have
 rune admin user list
 rune admin policy list
-rune admin policy get readwrite
 rune admin token list
 ```

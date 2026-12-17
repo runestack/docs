@@ -107,11 +107,8 @@ Policy file (JSON; YAML is rejected):
   "name": "editor-prod",
   "description": "Edit services in 'prod' only",
   "rules": [
-    {
-      "resource": "service",
-      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"],
-      "namespace": "prod"
-    }
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" }
   ]
 }
 ```

@@ -127,8 +127,9 @@ Policy files are JSON; YAML isn't accepted. Save this as `policies/team-alpha.js
   "name": "team-alpha",
   "description": "Alpha team: full edit on alpha namespaces only",
   "rules": [
-    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"], "namespace": "alpha"},
-    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"], "namespace": "alpha-staging"}
+    {"resource": "auth", "verbs": ["get"]},
+    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale"], "namespace": "alpha"},
+    {"resource": "*", "verbs": ["get", "list", "watch", "create", "update", "delete", "scale"], "namespace": "alpha-staging"}
   ]
 }
 ```
@@ -138,6 +139,8 @@ rune admin policy create --file policies/team-alpha.json
 rune admin policy attach --policy team-alpha --subject alice
 rune admin policy detach --policy readwrite --subject alice
 ```
+
+With a namespaced policy `rune logs` and `rune exec` are refused, and `scale` and `restart` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces).
 
 ## Referencing another namespace
 
