@@ -139,7 +139,7 @@ rune cast ./my-app --render \
   --values=production.values.yaml
 ```
 
-`--render` prints the final YAML and exits without applying — your "diff before deploy" loop. (`rune lint` works on plain cast files, not runeset directories; for a runeset, `--render` and `--dry-run` are the validation path.)
+`--render` prints the final YAML and exits without applying — your "diff before deploy" loop. From v0.0.1-dev.153, [`rune lint ./my-app`](/cli/lint#runesets) checks what it renders to.
 
 ## Install
 
