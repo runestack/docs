@@ -107,7 +107,7 @@ Policy file (JSON; YAML is rejected):
   "name": "editor-prod",
   "description": "Deploy and run services in 'prod' only",
   "rules": [
-    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "auth", "verbs": ["get"], "namespace": "*" },
     { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" },
     { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
     { "resource": "health", "verbs": ["get"], "namespace": "prod" },
