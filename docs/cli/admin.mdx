@@ -105,15 +105,19 @@ Policy file (JSON; YAML is rejected):
 ```json
 {
   "name": "editor-prod",
-  "description": "Edit services in 'prod' only",
+  "description": "Deploy and run services in 'prod' only",
   "rules": [
     { "resource": "auth", "verbs": ["get"] },
-    { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" }
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" },
+    { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "health", "verbs": ["get"], "namespace": "prod" },
+    { "resource": "releases", "verbs": ["get", "list", "create"], "namespace": "prod" },
+    { "resource": "secrets", "verbs": ["get", "list"], "namespace": "prod" }
   ]
 }
 ```
 
-`rune admin policy get` prints nothing on v0.0.1-dev.151; use `policy list`.
+`rune admin policy get` prints nothing, and `policy list` shows names only. To see the rules, [check the result](/concepts/identity-rbac#policy-schema) with `grpcurl`.
 
 Built-in policies (`root`, `admin`, `readwrite`, `readonly`, `cast`) are seeded automatically and cannot be modified or deleted.
 

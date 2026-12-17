@@ -48,6 +48,13 @@ A policy file is JSON; YAML is rejected. Resource names are plural.
 rune admin policy create --file editor-prod.json
 ```
 
+Check the result, on the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
+
+```sh
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"editor-prod"}' localhost:7863 rune.api.AdminService/PolicyGet
+```
+
 The `auth` rule is what lets the holder run `rune login` and `rune whoami`. Give it no `namespace`.
 
 | Field       | Notes |
@@ -64,7 +71,7 @@ The `auth` rule is what lets the holder run `rune login` and `rune whoami`. Give
 | `create`       | creating; on `releases`, `rune cast` |
 | `update`       | updating |
 | `delete`       | deleting |
-| `scale`        | `rune scale`, `rune restart` |
+| `scale`        | `rune scale`, `rune stop`, `rune restart` |
 | `exec`         | `rune exec`, on resource `exec` |
 | `port-forward` | `rune port-forward`, on resource `services` |
 | `reveal`       | reading secret values |
@@ -123,7 +130,12 @@ By default, all `admin/*` RPCs are gated to localhost on the server side. Toggle
 
 ### Streaming and namespaces
 
-Streaming calls are checked with no namespace: `rune logs`, `rune exec`, `rune port-forward`, and the wait in `rune scale` and `rune restart`. A rule that names a `namespace` never allows them. Grant them in a rule without one, which then applies in every namespace. With a namespaced policy, add `--detach` to `scale` and `restart`. This is tracked as a hardening item.
+Streaming calls are checked with no namespace, so a rule that names a `namespace` never allows them.
+
+- `rune logs`, `rune exec` and `rune port-forward`: grant them in a rule without a `namespace`, which then applies in every namespace.
+- The wait in `rune scale`, `rune stop` and `rune delete`: only `*` on `*` allows it, which is full admin. Never grant it for this. Add `--detach`; without it `delete` still deletes, then exits 1.
+
+This is tracked as a hardening item.
 
 ### Payload-shaped verbs
 
@@ -167,7 +179,7 @@ The built-in `readwrite` policy grants the standard CRUD verbs on every resource
 
 ### Exec-only on-call
 
-Covers every namespace, because `exec` and `logs` are [streams](#streaming-and-namespaces).
+Covers every namespace, because `exec` and `logs` are [streams](#streaming-and-namespaces). Exec access to a service is access to its secrets: a command such as `printenv` shows the ones injected into it.
 
 ```json
 {

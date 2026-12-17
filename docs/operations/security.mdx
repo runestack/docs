@@ -140,7 +140,7 @@ rune admin policy attach --policy team-alpha --subject alice
 rune admin policy detach --policy readwrite --subject alice
 ```
 
-With a namespaced policy `rune logs` and `rune exec` are refused, and `scale` and `restart` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces).
+With a namespaced policy `rune logs` and `rune exec` are refused, and `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
 
 ## Referencing another namespace
 
@@ -171,7 +171,7 @@ These are real and tracked. Don't let them surprise you in an audit.
 | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------- | ---------- |
 | TLS is opt-in; default is plaintext                                  | Bearer tokens cross the wire unencrypted                             | Enable TLS in production. Always.                 | RUNE-028   |
 | Token lookup is O(N) and not constant-time                            | Mild perf and timing-side-channel risk                                | Keep token count low; use rate-limited proxies    | RUNE-028   |
-| Stream RPCs (logs/exec/watch) bypass namespace-scoped policy rules    | Namespace policies don't restrict streaming                           | Use cluster-wide policies for streaming if needed | RUNE-028   |
+| Stream calls (logs, exec, port-forward, the wait in `scale`, `stop`, `delete`) are checked with no namespace | A rule with a `namespace` never allows them | Grant logs, exec and port-forward without a namespace; use `--detach` for the waits | RUNE-028 |
 | Process runner accepts but doesn't enforce `readOnlyFS`, capabilities, syscall filters | Security claims in spec are not enforced            | Run as unprivileged `user:` only                  | RUNE-004↑  |
 | gRPC reflection is on by default                                       | Schema introspection on prod                                          | Front-door with a proxy that strips it             | RUNE-028   |
 | No rate limiting / brute-force protection on auth                      | Unbounded credential brute-force                                      | Run behind a proxy that rate-limits               | RUNE-028   |

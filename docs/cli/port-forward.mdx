@@ -141,7 +141,7 @@ It is deliberately **not** part of the built-in `readwrite` policy. Grant it exp
 }
 ```
 
-A port-forward is a [stream](/concepts/identity-rbac#streaming-and-namespaces), so a rule with a `namespace` never allows it: this one covers every namespace.
+A port-forward is a [stream](/concepts/identity-rbac#streaming-and-namespaces), so a rule with a `namespace` never allows it: this one covers every namespace. [Check the result](/concepts/identity-rbac#policy-schema).
 
 Then attach the policy to the operator's user via `rune admin policy attach`.
 
