@@ -125,7 +125,7 @@ initSteps:
     args:
       - -c
       - |
-        dir=/var/lib/postgresql/data          # the folder that holds the file
+        dir="${PGDATA:?}"                     # Postgres: its data folder
         ls "$dir" >/dev/null || exit 1        # can't look: stop, don't guess
         [ -e "$dir/PG_VERSION" ] && exit 0    # a file your data already has
         exec /app/seed                        # what the step ran before
@@ -133,7 +133,11 @@ initSteps:
       type: always
 ```
 
-- Check for a file your data already has: `PG_VERSION` for Postgres.
+For other databases, set `dir` to the real data folder. If it names another
+existing folder, the step runs on live data.
+
+- Check for a file that exists only once the data does: `PG_VERSION` for
+  Postgres.
 - `ls` the folder that holds that file. With `PGDATA` in a subfolder, that's the
   subfolder; a new volume doesn't have it yet, so the step stops there too.
 - Leave no file of your own in a database's data folder: `initdb` then fails on
@@ -144,7 +148,8 @@ initSteps:
 - If the check stops the step, the database stays down, because the old container
   is already gone. The service shows only `LaunchFailed` and
   `rune logs --init-step` shows nothing; the reason is in
-  `sudo journalctl -u runed`.
+  `sudo journalctl -u runed`. If it stays down after you cast the corrected
+  file, run `rune restart <service>`.
 - A step that fails halfway is repeated, so it must be safe to repeat.
 
 </Warning>
