@@ -90,7 +90,70 @@ That's it. The Action:
 3. Pipes the token over stdin: `printf '%s' "$token" | rune login ... --token-stdin`. The token never appears on argv.
 4. Runs `rune cast <source>` with every other input mapped 1:1 to the matching CLI flag.
 
+## A server with a self-signed certificate
+
+With [TLS](/operations/security#tls) on and a self-signed certificate, the CLI
+has to be told which certificate to trust, and the Action has no input for that.
+Write the context it logs in to before it runs.
+
+Get the certificate's fingerprint on the server itself (over SSH, say), not over
+the connection you're about to trust:
+
+```sh
+sudo openssl x509 -in /var/lib/rune/tls/server.crt -pubkey -noout \
+  | openssl pkey -pubin -outform der | sha256sum | awk '{print "sha256:" $1}'
+```
+
+It's a hash of the public key, not a secret, so a variable will do:
+
+```sh
+gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
+```
+
+```yaml
+      - name: Pin the server certificate
+        env:
+          RUNED_HOST: ${{ vars.RUNED_HOST }}
+          RUNE_FINGERPRINT: ${{ vars.RUNE_FINGERPRINT }}
+        run: |
+          : "${RUNED_HOST:?is not set}" "${RUNE_FINGERPRINT:?is not set}"
+          umask 077   # the login saves the token in this file
+          mkdir -p ~/.rune
+          cat > ~/.rune/config.yaml <<EOF
+          contexts:
+            rune-cast-action:
+              server: $RUNED_HOST
+              tls: true
+              caFingerprint: $RUNE_FINGERPRINT
+          EOF
+          chmod 600 ~/.rune/config.yaml
+
+      - uses: runestack/rune-cast-action@v1
+        with:
+          server: ${{ vars.RUNED_HOST }}
+          token:  ${{ secrets.RUNE_TOKEN }}
+          source: infra/runeset/casts/external-service.yaml
+          namespace: stg
+```
+
+- `server` has to be written the same way in both places, or the login is
+  refused.
+- A renewed certificate with the same key keeps its fingerprint. With a new key,
+  the login fails until you update the variable.
+- The step replaces `~/.rune/config.yaml`. On a self-hosted runner that already
+  has one, add the context to it instead.
+- The CLI has to be v0.0.1-dev.150 or later.
+- A wrong fingerprint fails after about 30 seconds with
+  `context deadline exceeded`.
+
 ## Common patterns
+
+### Removing a service
+
+Dropping a service from a release prunes it. In CI that needs `yes: true` and a
+token that can delete; the `cast` token above is refused. Or keep the token and
+run that one cast yourself with an admin token, with the same release, namespace
+and values.
 
 ### Multiple values files / `--set` overrides
 
