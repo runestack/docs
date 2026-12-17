@@ -187,8 +187,7 @@ curl -X POST http://notes.local/api/notes \
 open http://notes.local
 ```
 
-The ingress runs only on an [edge node](/guides/expose-service). In dev mode it
-binds `:8080`, so use `http://notes.local:8080`.
+The ingress runs only on an [edge node](/guides/expose-service).
 
 ## 5. Day two
 
@@ -201,7 +200,8 @@ rune release delete notes -n demo --yes    # tear down
 ```
 
 The database files stay in `/var/lib/rune/volumes/demo/`, although
-`rune volume list` is then empty.
+`rune volume list` is then empty. A later cast picks them up again, with the
+password they were created with.
 
 When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes -n demo`.
 

@@ -89,8 +89,8 @@ curl http://node-hello.local/api/hello
 # {"message":"hello from node on rune","instance":"87f68dc74039"}
 ```
 
-The ingress runs only on an [edge node](/guides/expose-service). In dev mode it
-binds `:8080`, so use `http://node-hello.local:8080`.
+The ingress runs only on an [edge node](/guides/expose-service). With `--dev-mode`
+it can't reach this service on port 3000.
 
 ## Change config without rebuilding
 
