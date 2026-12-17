@@ -88,9 +88,10 @@ Built-ins are wide. To restrict alice to a namespace:
   "name": "alice-dev",
   "description": "Read/write only in 'dev' namespace",
   "rules": [
+    { "resource": "auth", "verbs": ["get"] },
     {
       "resource": "*",
-      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale", "exec"],
+      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale"],
       "namespace": "dev"
     }
   ]
@@ -105,7 +106,7 @@ rune admin policy detach --policy readwrite --subject alice
 rune admin policy attach --policy alice-dev --subject alice
 ```
 
-Now alice can only act inside `dev`.
+Now alice can only act inside `dev`. `rune logs` and `rune exec` are refused, and `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
 
 ## 7. Revoke when needed
 

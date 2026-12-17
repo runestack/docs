@@ -130,16 +130,18 @@ Gated by the **`port-forward`** verb on the `services` resource — narrower tha
 
 It is deliberately **not** part of the built-in `readwrite` policy. Grant it explicitly:
 
-```yaml
-apiVersion: rune.io/v1
-kind: Policy
-metadata:
-  name: dev-debug
-rules:
-  - resource: services
-    verbs: [get, list, logs, port-forward]
-    namespace: shared
+```json
+{
+  "name": "dev-debug",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list", "port-forward"] },
+    { "resource": "instances", "verbs": ["get", "list"] }
+  ]
+}
 ```
+
+A port-forward is a [stream](/concepts/identity-rbac#streaming-and-namespaces), so a rule with a `namespace` never allows it: this one covers every namespace. [Check the result](/concepts/identity-rbac#policy-schema).
 
 Then attach the policy to the operator's user via `rune admin policy attach`.
 
