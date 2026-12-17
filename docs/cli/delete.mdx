@@ -39,6 +39,23 @@ rune delete list
 rune delete status <id>
 ```
 
+## Confirmation
+
+Deleting a service asks first. Answer `y`, `yes`, `n` or `no`; at a terminal,
+Enter means no. Deleting a secret, config or volume doesn't ask.
+
+When nothing answers, as in CI, cron or `nohup`, the command exits 1 and deletes
+nothing. In a script, pipe in `y` (`echo y | rune delete api`) or pass
+`--force`, which also skips the check for services that depend on this one. A
+script fed to `bash -s` needs one of the two, or the prompt reads its next line.
+
+<Note title="Since v0.0.1-dev.153">
+
+Before that, a delete with nothing to answer it printed `Deletion cancelled.`,
+deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
+
+</Note>
+
 ## Flags
 
 | Flag              | Default | Notes                                            |
@@ -114,7 +131,7 @@ If a finalizer keeps failing, the service stays in teardown: deleting it again c
 rune delete service api --abandon-finalizers
 ```
 
-This skips whatever cleanup is left and removes the record on the next reconcile. It asks `Abandon the remaining cleanup? (y/N)` first, unless you pass `--force`. `--dry-run` shows what would be abandoned.
+This skips whatever cleanup is left and removes the record on the next reconcile. It asks `Abandon the remaining cleanup? (y/N)` first, unless you pass `--force`, and takes the [same answers](#confirmation). From v0.0.1-dev.153 it looks the service up before asking, so you need permission to read it, and a missing service is an error unless you pass `--ignore-not-found`. `--dry-run` shows what would be abandoned.
 
 It refuses two cases:
 
