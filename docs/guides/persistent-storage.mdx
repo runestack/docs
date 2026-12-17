@@ -1003,9 +1003,19 @@ rune delete service postgres -n prod             # per-replica volumes go too
 ```
 
 Deleting a service removes its `claimTemplate` volumes from Rune, and there is
-no flag to keep them. `claimTemplate.reclaimPolicy` decides what happens to the
-data: `retain`, the default, leaves the storage behind, and `delete` destroys it.
-Volumes a service names with `claim:` are left alone.
+no flag to keep them. Each volume's own `reclaimPolicy` decides what happens to
+the data: `retain`, the default, leaves the storage behind, and `delete`
+destroys it (with `preserveOnDelete = true` in the runefile, the `local` driver
+keeps it anyway). Volumes a service names with `claim:` are left alone.
+
+A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
+template later doesn't change existing volumes.
+`rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
+If it says `delete`, make a backup before you delete the service or its release.
+
+To get kept data back, create the service again with the same namespace (`-n`),
+service and volume names. On AWS you may get the old volume or a new empty one,
+so check before you write to it.
 
 ## When provisioning fails
 

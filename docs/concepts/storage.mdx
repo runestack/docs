@@ -105,9 +105,10 @@ service:
 - Names are stable across reconciles — replica-N always re-binds to its
   own volume.
 - The volume row carries an `OwnerService` reference, so deleting the service
-  removes these volumes from Rune. `claimTemplate.reclaimPolicy` decides whether
-  their data is kept (`retain`, the default) or destroyed (`delete`). Instance
-  death never reclaims a volume.
+  removes these volumes from Rune. Each volume's `reclaimPolicy`, copied from
+  the `claimTemplate` when it was created, decides whether its data is kept
+  (`retain`, the default) or destroyed (`delete`). Instance death never reclaims
+  a volume.
 
 ## Access modes
 
