@@ -40,7 +40,7 @@ secret:
   type: static
   data:
     username: notes
-    password: change-me-please
+    password: change-me-please   # demo only
 ---
 service:
   name: postgres
@@ -201,7 +201,9 @@ rune release delete notes -n demo --yes    # tear down
 
 The database files stay in `/var/lib/rune/volumes/demo/`, although
 `rune volume list` is then empty. A later cast picks them up again, with the
-password they were created with.
+password they were created with. Use the same password
+again, or delete `/var/lib/rune/volumes/demo/pgdata-postgres-0` to start empty.
+That erases the notes.
 
 When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes -n demo`.
 
