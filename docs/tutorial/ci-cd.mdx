@@ -234,7 +234,11 @@ file, and casting one plans to remove another. Don't answer that refusal with
 previous one.
 
 If you already ran the workflow without it, one service belongs to the `cast`
-release. Add `adopt: true` until that component has deployed once, then remove it.
+release. Add `adopt: true` and `yes: true` for that one deploy, then remove both.
+The empty `cast` release can then go: `rune release delete cast -n dev --yes`.
+
+To remove a component, an admin runs `rune release delete api -n dev --yes` (and
+you drop it from `deploy-config.yml`). CI keeps working.
 
 ## 5. What the workflow does
 
