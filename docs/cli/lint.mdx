@@ -49,16 +49,13 @@ rune lint ./runesets --recursive     # every runeset under it
 
 - **Schema** — every required field present, types correct, enums valid.
 - **DNS-1123 names** — services, secrets, configmaps, namespaces.
+- **Resource references** — `secretMounts.secretName` points to something defined or already in the cluster.
 - **Cron expressions** (planned) on jobs.
 - **CORS policies** — at least one allowed origin if specified.
 - **Dependency cycles** — detected and rejected.
 - **Runefile fields** — see below.
 
-It tells the difference between a runefile and a service spec by content, not
-filename.
-
-`lint` needs no server, so it doesn't check that the secrets, configmaps and
-services a spec refers to exist.
+It tells the difference between a runefile and a service spec by content, not filename.
 
 ### Linting a runefile
 

@@ -488,7 +488,7 @@ Contents of a secret or configmap are not part of the spec. After rotating one, 
 
 ## Validation
 
-Run `rune lint` before applying — it catches schema errors and dependency cycles.
+Run `rune lint` before applying — it catches schema errors, undefined references, and dependency cycles.
 
 ```sh
 rune lint api.yaml
