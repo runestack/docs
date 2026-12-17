@@ -87,13 +87,33 @@ module "rune" {
 ### `variables.tf`
 
 ```hcl
-variable "do_token"      { type = string  sensitive = true }
-variable "ssh_key_name"  { type = string }
-variable "region"        { type = string  default = "lon1" }
-variable "droplet_size"  { type = string  default = "s-2vcpu-4gb" }
-variable "environment"   { type = string  default = "dev" }
-variable "acme_email"    { type = string }
-variable "rune_version"  { type = string  default = "v0.0.1-dev.22" }
+variable "do_token" {
+  type      = string
+  sensitive = true
+}
+
+variable "ssh_key_name" { type = string }
+variable "acme_email" { type = string }
+
+variable "region" {
+  type    = string
+  default = "lon1"
+}
+
+variable "droplet_size" {
+  type    = string
+  default = "s-2vcpu-4gb"
+}
+
+variable "environment" {
+  type    = string
+  default = "dev"
+}
+
+variable "rune_version" {
+  type    = string
+  default = "v0.0.1-dev.152"
+}
 
 variable "docker_registries" {
   type      = any
@@ -136,7 +156,7 @@ region       = "lon1"
 droplet_size = "s-2vcpu-4gb"
 environment  = "dev"
 acme_email   = "ops@example.com"
-rune_version = "v0.0.1-dev.22"
+rune_version = "v0.0.1-dev.152"
 ```
 
 ## 3. Pre-load GHCR credentials (skip if you'll only pull public images)
@@ -149,11 +169,14 @@ export TF_VAR_docker_registries='[{
   "registry":"ghcr.io",
   "from_secret":"ghcr-credentials",
   "bootstrap":true,
-  "data":{"username":"YOUR_GH_USERNAME","password":"${GHCR_PAT}"}
+  "data":{"username":"YOUR_GH_USERNAME","password":"$${GHCR_PAT}"}
 }]'
 
 export TF_VAR_runed_environment='{"GHCR_PAT":"ghp_..."}'
 ```
+
+Write `$$` there: Terraform reads this variable as an expression, and a single
+`$` stops the plan with "Variables not allowed".
 
 On first start `runed` materialises the `ghcr-credentials` Secret from the bootstrap `data`, then resolves `${GHCR_PAT}` from `/etc/rune/runed.env`. The PAT never lands in Terraform state as cleartext. The mechanics are spelled out in the [GHCR auth guide](/guides/ghcr-auth).
 
@@ -182,8 +205,21 @@ What happens, in order:
 ```sh
 eval "$(terraform output -raw rune_login_command)"
 rune whoami
-# Subject: root  Policies: [root]
+# ...
+# Name: root
+# Policies: [root]
+cd ../../..        # back to the repository root
 ```
+
+<Warning title="This connection isn't encrypted">
+
+The server this creates serves gRPC without TLS, so tokens and secrets cross the
+network in clear, and the firewall opens port 7863 to everyone by default. Use it
+to try things out. For anything that matters, turn on [TLS](/operations/security#tls);
+with a self-signed certificate, the CI action in part 4 then needs
+[one more step](/guides/ci-deployments#a-server-with-a-self-signed-certificate).
+
+</Warning>
 
 You're now an authenticated admin on a fresh server. Save the printed command — you'll need it again to mint the CI service token in [part 4](/tutorial/ci-cd).
 
