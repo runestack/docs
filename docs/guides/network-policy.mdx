@@ -77,6 +77,7 @@ service:
 service:
   name: web
   namespace: prod
+  image: ghcr.io/example/web:1.0.0
   networkPolicy:
     egress:
       - to:

@@ -34,6 +34,7 @@ rune snapshot list -n prod
 # Across all namespaces
 rune snap list -A
 
+# On the local driver this fails for Postgres (rune#540): use pg_dumpall
 # Take an ad-hoc snapshot — name auto-generated
 rune snapshot create pgdata-postgres-0 -n prod
 

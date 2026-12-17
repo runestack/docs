@@ -135,12 +135,28 @@ rune volume list -n prod
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
 
+If you cast this without `-n` before, the service runs in `default`. Keep using
+`-n default`, or move the data first: casting it with `-n prod` creates a
+second, empty database.
+
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
 volumes — they stay `Available` so a future scale-up reattaches the same
 data. Deleting the service is different: see [Cleaning up](#cleaning-up).
 
 ## 4. Snapshot a volume
+
+<Warning title="Not for Postgres on the local driver">
+
+On a normal install `runed` can't read Postgres's data directory, so a `local`
+snapshot of it ends in `Failed` with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540)). Back it up with
+`pg_dumpall` instead, one dump per replica:
+
+```sh
+rune exec postgres-0 -n prod -- pg_dumpall -U postgres > postgres-0.sql
+```
+
+</Warning>
 
 ```sh
 rune snapshot create pgdata-postgres-0 \
@@ -179,7 +195,8 @@ service:
   namespace: prod
   image: postgres:16
   scale: 1
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /var/lib/postgresql/data
@@ -407,7 +424,8 @@ cat <<'EOF' | rune cast -
 service:
   name: do-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -625,7 +643,8 @@ cat <<'EOF' | rune cast -
 service:
   name: hcloud-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -817,7 +836,8 @@ cat <<'EOF' | rune cast -
 service:
   name: ebs-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -981,7 +1001,8 @@ cat <<'EOF' | rune cast -
 service:
   name: pd-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
