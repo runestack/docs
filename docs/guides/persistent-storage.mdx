@@ -98,6 +98,14 @@ case — keep `initSteps` for anything more elaborate than chown.
 (databases, queues), use `claimTemplate` — Rune auto-provisions one volume per
 replica with stable per-ordinal names.
 
+<Warning>
+
+Up to and including v0.0.1-dev.152, a failed liveness check can leave two
+instances writing to one `claimTemplate` volume.
+[Raise the threshold](/guides/health#failed-liveness-checks-and-volumes) until you update.
+
+</Warning>
+
 ```yaml
 service:
   name: postgres
