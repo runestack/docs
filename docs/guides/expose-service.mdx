@@ -96,12 +96,12 @@ Since v0.0.1-dev.151. Before that, a store read error was taken as "no certifica
 
 **If saving a new certificate fails.** The `runed` log says `acme cert store failed`. Rune keeps the issued certificate and key in memory and retries the save, instead of ordering another one: each order counts against Let's Encrypt's duplicate-certificate limit. The held certificate is dropped once it is stored, or if it has less than an hour left, in which case a new one is ordered. It is lost if `runed` restarts, and a new one is ordered then. Each service on a shared host holds its own, so each can order one.
 
-Unreleased (after v0.0.1-dev.151): everything from here to the end of this step. Rune can now refuse to order over, or save, a certificate that doesn't load. A refusal holds every ACME service on the host, not just the one that asked; dev.151 never refuses.
+Since v0.0.1-dev.152, which covers everything from here to the end of this step, Rune can refuse to order over, or save, a certificate that doesn't load. A refusal holds every ACME service on the host, not just the one that asked; earlier versions never refuse.
 
 **Which refusal is it?** The `runed` warn log `acme issuance refused` carries the `host`, a `reason`, and a `recovery` field with the command to clear it. The `reason` tells the cases apart:
 
 - `issued cert for <host> cannot be used`: a **new** certificate from an order didn't parse or its key doesn't match. It is never saved over the stored one. A stored certificate keeps serving until it expires, and nothing renews it while the refusal stands, so clear it before then: renewal starts 30 days before expiry. No new order is placed until you clear it. The request goes to `Failed` and each backoff retry only checks again. The refusal is recorded with the stored certificate, so it survives a `runed` restart. If the store can be read but not written, it is held in memory only: a restart clears it and up to one more order per service on the host follows, so a crash loop can still reach the duplicate-certificate limit.
-- `stored cert for <host> cannot be used`: the **stored** pair doesn't parse or its key doesn't match, and Rune won't order over it either. That includes one a `runed` from before this change saved itself, so after upgrading such a host is refused. If `runed` has restarted since the pair was written, the host is down; otherwise the ingress serves its cached certificate until that expires. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
+- `stored cert for <host> cannot be used`: the **stored** pair doesn't parse or its key doesn't match, and Rune won't order over it either. That includes one a `runed` older than v0.0.1-dev.152 saved itself, so after upgrading such a host is refused. If `runed` has restarted since the pair was written, the host is down; otherwise the ingress serves its cached certificate until that expires. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
 
 **Clear it.**
 
@@ -124,11 +124,11 @@ A manual-TLS secret whose `tls.crt` and `tls.key` don't load as a pair is not st
 
 Two limits for now. No certificate status reaches `rune get ingress` yet (rune#398, above), so the `runed` log is the only place to look. And a certificate valid for less than 30 days still renews every hour, once per service; Let's Encrypt's default 90-day certificates aren't affected.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.152">
 
-On `dev`; ships after v0.0.1-dev.151. Until then, a renewal, and the retry of a failed order, ordered without reading the store: services sharing a host each renewed it, so six of them could use six orders and pass Let's Encrypt's limit of five duplicate certificates a week, and a mismatched pair written since the last order was ordered over.
+Since v0.0.1-dev.152. Before that, a renewal, and the retry of a failed order, ordered without reading the store: services sharing a host each renewed it, so six of them could use six orders and pass Let's Encrypt's limit of five duplicate certificates a week, and a mismatched pair written since the last order was ordered over.
 
-Also until then, a newly issued certificate that didn't parse was saved over the stored one, the ingress rejected it, and the request went to `Failed` and ordered another certificate on every backoff retry, with no restart needed. A failed save also ordered a new certificate on every retry, and a record missing its certificate or key was replaced without a warning. A stored certificate whose key didn't match was reused as `Issued` although the ingress couldn't load it, so the host had no working TLS; each failed handshake logged `http: TLS handshake error`, but no ACME line said why. If it was expired or due for renewal, one new order replaced it when the request was first tracked.
+Also before that, a newly issued certificate that didn't parse was saved over the stored one, the ingress rejected it, and the request went to `Failed` and ordered another certificate on every backoff retry, with no restart needed. A failed save also ordered a new certificate on every retry, and a record missing its certificate or key was replaced without a warning. A stored certificate whose key didn't match was reused as `Issued` although the ingress couldn't load it, so the host had no working TLS; each failed handshake logged `http: TLS handshake error`, but no ACME line said why. If it was expired or due for renewal, one new order replaced it when the request was first tracked.
 
 </Note>
 
@@ -200,9 +200,9 @@ Fix the secret and the next pass (about 2 s) picks it up. On a manual-only host 
 
 If two manual-TLS services share a host and both secrets are good, the last one rotated is served, until a `runed` restart, which picks the last by namespace and service name. Use the same secret for both. Deleting one service gives the host back to the other's certificate.
 
-<Note title="Unreleased">
+<Note title="Since v0.0.1-dev.152">
 
-On `dev`; ships after v0.0.1-dev.151. Until then, a mismatched pair overwrote the stored certificate: on v0.0.1-dev.151 the host lost TLS at the next handshake, and on earlier versions at the next `runed` restart. The bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
+Since v0.0.1-dev.152. Before that, a mismatched pair overwrote the stored certificate: in v0.0.1-dev.151 the host lost TLS at the next handshake, and in earlier versions at the next `runed` restart. The bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
 
 </Note>
 
@@ -243,7 +243,17 @@ Inbound connections are accepted only from the listed CIDRs, matched against the
 
 ### `clientCert` — inbound mTLS
 
-When set, the ingress **requires and verifies a client certificate** during the TLS handshake for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Connections without a cert the CA trusts fail the handshake. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
+When set, the ingress **requires and verifies a client certificate** for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Connections without a cert the CA trusts fail the handshake, and every request is checked again against the CA of its `Host`. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
+
+- **Send the same name in SNI as in `Host`.** A proxy that sends a different one normally gets `421`, even with a valid certificate. Set its upstream server name to the `Host`.
+- **Open connections notice changes.** After a CA rotation, or when a client certificate expires, an open connection gets one `403` and is closed; the client then reconnects.
+- **Shared hostnames.** For now, services that don't trust each other shouldn't share a hostname.
+
+<Note title="Since v0.0.1-dev.152">
+
+The check on every request, and the two behaviours that come with it, are new in v0.0.1-dev.152. Upgrade if you use `clientCert`.
+
+</Note>
 
 The control **fails closed** so a misconfiguration can't quietly leave the origin open:
 
