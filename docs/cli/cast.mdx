@@ -56,8 +56,8 @@ Release "runesight" → revision 3   (namespace: observability)
 ```
 
 A plan that prunes or adopts asks for confirmation before applying — type `yes`,
-or pass `--yes` (CI and `--detach` skip the prompt). Pure create/update proceeds
-automatically.
+or pass `--yes`. `--detach` skips the prompt; with no terminal, as in CI, the
+cast refuses without `--yes`. Pure create/update proceeds automatically.
 
 ## Flags
 
