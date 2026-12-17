@@ -126,7 +126,6 @@
             "group": "Deploy",
             "pages": [
               { "href": "/guides/digital-ocean-deploy", "label": "DigitalOcean droplet" },
-              { "href": "/guides/terraform-ec2", "label": "AWS EC2 with Terraform" },
               { "href": "/guides/terraform-aws", "label": "Provision AWS" },
               { "href": "/guides/terraform-digitalocean", "label": "Provision DigitalOcean" },
               { "href": "/guides/terraform-google", "label": "Provision Google Cloud" },
