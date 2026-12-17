@@ -1,0 +1,99 @@
+name: ci-pin drill
+on:
+  push:
+    branches: [test/ci-pin]
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start a server with a self-signed certificate
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.152/scripts/install-server.sh \
+            | sudo bash -s -- --version v0.0.1-dev.152 --skip-docker
+          sleep 8
+          sudo -H rune admin bootstrap --out-file /root/token >/dev/null
+          sudo -H rune login local --server localhost:7863 --token-file /root/token >/dev/null
+          sudo -H rune admin service create ci --namespace default --permissions cast --ttl 1h --out-file /root/ci.token >/dev/null
+          printf '\n[server.tls]\nenabled = true\n' | sudo tee -a /etc/rune/runefile.toml >/dev/null
+          sudo systemctl restart runed
+          sleep 10
+          systemctl is-active runed
+          TOKEN=$(sudo cat /root/ci.token)
+          echo "::add-mask::$TOKEN"
+          echo "CI_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "RUNED_HOST=$(hostname -I | awk '{print $1}'):7863" >> "$GITHUB_ENV"
+
+      - name: Read the fingerprint as the guide says
+        run: |
+          FP=$(sudo openssl x509 -in /var/lib/rune/tls/server.crt -pubkey -noout \
+            | openssl pkey -pubin -outform der | sha256sum | awk '{print "sha256:" $1}')
+          LOG=$(sudo journalctl -u runed | grep -o 'sha256:[0-9a-f]\{64\}' | tail -1)
+          echo "guide: $FP"
+          echo "log:   $LOG"
+          test "$FP" = "$LOG"
+          echo "RUNE_FINGERPRINT=$FP" >> "$GITHUB_ENV"
+
+      - name: Without the pin step
+        id: nopin
+        continue-on-error: true
+        uses: runestack/rune-cast-action@v1
+        with:
+          server: ${{ env.RUNED_HOST }}
+          token: ${{ env.CI_TOKEN }}
+          source: drill/svc.yaml
+          version: v0.0.1-dev.152
+
+      - name: Pin the server certificate
+        run: |
+          mkdir -p ~/.rune
+          cat > ~/.rune/config.yaml <<EOF
+          contexts:
+            rune-cast-action:
+              server: ${{ env.RUNED_HOST }}
+              caFingerprint: ${{ env.RUNE_FINGERPRINT }}
+          EOF
+
+      - name: With the pin
+        uses: runestack/rune-cast-action@v1
+        with:
+          server: ${{ env.RUNED_HOST }}
+          token: ${{ env.CI_TOKEN }}
+          source: drill/svc.yaml
+          version: v0.0.1-dev.152
+
+      - name: What got deployed
+        run: |
+          rune get services -n default
+          grep -E 'server|tls|caFingerprint' ~/.rune/config.yaml
+
+      - name: Pin a wrong fingerprint
+        run: |
+          cat > ~/.rune/config.yaml <<EOF
+          contexts:
+            rune-cast-action:
+              server: ${{ env.RUNED_HOST }}
+              caFingerprint: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          EOF
+
+      - name: With the wrong pin
+        id: wrong
+        continue-on-error: true
+        uses: runestack/rune-cast-action@v1
+        with:
+          server: ${{ env.RUNED_HOST }}
+          token: ${{ env.CI_TOKEN }}
+          source: drill/svc.yaml
+          version: v0.0.1-dev.152
+
+      - name: Both failures happened
+        run: |
+          echo "without pin: ${{ steps.nopin.outcome }}, wrong pin: ${{ steps.wrong.outcome }}"
+          test "${{ steps.nopin.outcome }}" = failure
+          test "${{ steps.wrong.outcome }}" = failure
