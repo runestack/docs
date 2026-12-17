@@ -78,7 +78,7 @@ rune login dev --server=localhost:7863 --token-file=./tok --default-namespace=de
 
 ## Auth
 
-Every command that talks to the server includes an `Authorization: Bearer <token>` header. Tokens come from the active context — either inline `token:` or a `token-file:`.
+Every command that talks to the server includes an `Authorization: Bearer <token>` header. Tokens come from the `token:` field of the active context; `rune login --token-file` reads one from a file into it.
 
 If you see `Unauthenticated`, run `rune whoami` to check the token. If you see `PermissionDenied`, the token is valid but the policy doesn't allow that verb.
 

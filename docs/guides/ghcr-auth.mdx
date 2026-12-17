@@ -237,6 +237,10 @@ sudo systemctl restart runed
 Until the restart, pulls use the old token. If the entry holds the token itself
 rather than a secret, edit it in the runefile and restart.
 
+With `bootstrap: true`, change the token in the entry's `data` (or the variable
+it reads) too. Otherwise the restart writes the old one back over your secret,
+unless `manage: ignore` or `immutable: true` is set.
+
 Revoke at [github.com/settings/tokens](https://github.com/settings/tokens).
 GitHub then refuses new pulls with that token.
 
