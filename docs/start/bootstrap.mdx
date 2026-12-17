@@ -193,16 +193,24 @@ The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `
 
 ### Before you cast
 
-**Back up your volumes, and deal with init steps that format or seed them.** By default an init step runs on a fresh volume, and the record that it already ran was in the old database, so it runs again on your existing data. On these volumes, either leave such a step out of the service for good, or give it a `fileMissing` condition that names a file your data already has:
+**Back up your volumes, and deal with init steps that format or seed them.** By default an init step runs on a fresh volume, and the record that it already ran was in the old database, so it runs again on your existing data. On these volumes, either leave such a step out of the service for good, or have it check inside the container, before it changes anything, for a file your data already has:
 
 ```yaml
   initSteps:
     - name: format
-      # image, command and args as before
+      # image as before
+      command: sh
+      args:
+        - -c
+        - |
+          ls /data >/dev/null || exit 1     # the folder with that file; can't look: stop
+          [ -e /data/formatted ] && exit 0  # your data already has it
+          exec /app/format                  # what the step ran before
       runIf:
-        type: fileMissing
-        path: /data/formatted   # as the container sees it
+        type: always
 ```
+
+Don't use `runIf.type: fileMissing` for this: up to and including v0.0.1-dev.152 it [can run the step on existing data](/guides/init-steps#filemissing-closed-folder).
 
 Keep it that way in the file itself. Removing or guarding the step for one cast isn't enough: cast the unguarded step later, from an old copy for instance, and it runs then.
 
