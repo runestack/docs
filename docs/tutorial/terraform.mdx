@@ -215,8 +215,9 @@ cd ../../..        # back to the repository root
 
 The server this creates serves gRPC without TLS, so tokens and secrets cross the
 network in clear, and the firewall opens port 7863 to everyone by default. Use it
-to try things out. For anything that matters, see [TLS](/operations/security#tls);
-the CI action in part 4 can't pin a self-signed certificate yet.
+to try things out. For anything that matters, turn on [TLS](/operations/security#tls);
+with a self-signed certificate, the CI action in part 4 then needs
+[one more step](/guides/ci-deployments#a-server-with-a-self-signed-certificate).
 
 </Warning>
 
