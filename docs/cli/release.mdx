@@ -154,7 +154,7 @@ These secrets are built from others outside the release, and use their current v
 | ----------------- | --------- | ----- |
 | `-n, --namespace` | from context | |
 | `--to`            | see below | Revision to roll back to. |
-| `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the rollback would be refused. |
+| `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the package, its secrets or an ownership conflict would stop the rollback, but doesn't check that you may apply it. |
 | `--yes`           | false     | Apply a plan that prunes without asking. Needed when there is no terminal. |
 
 Without `--to` it picks the last different revision that deployed before the
@@ -178,7 +178,7 @@ looked up from where you run the command. A local directory or loose cast files
 can't be rolled back to, and neither can a package that no longer gives what the
 revision deployed, for example one rebuilt at the same path. A
 [package URL](/cli/cast#remote-sources) with a username, password or query isn't
-recorded in full, so a revision cast from one can't be downloaded again.
+recorded in full, so a rollback can't download a package that needs them.
 
 **Secrets.** The release's own secrets go back to their contents at that
 revision. Secrets built from secrets outside the release use the current values.
@@ -187,7 +187,8 @@ The command lists both.
 **Permission.** A revision with values, including a package's own values file,
 needs `releases:reveal` to read them. Of the built-in policies, `admin` and
 `root` have it; `readwrite` and `cast` don't. With those,
-[cast the old version again](#cast-the-old-version-again).
+[cast the old version again](#cast-the-old-version-again). A rollback that
+deletes also needs `delete`, as a cast does.
 
 ### Cast the old version again
 

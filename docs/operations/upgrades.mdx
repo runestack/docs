@@ -208,6 +208,9 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
 
 - [ ] **Backup** the data dir (default `/var/lib/rune`) and the KEK separately.
 - [ ] **Read the release notes** — breaking changes are flagged.
+- [ ] **Upgrading to dev.153:** without `-n`, `rune release` commands, `delete`
+  included, now use the [context's default namespace](/cli/release) instead of
+  `default`. Add `-n` to scripts that mean another.
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.
