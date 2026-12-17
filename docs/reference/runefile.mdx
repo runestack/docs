@@ -327,9 +327,9 @@ For first-boot bootstrapping (e.g. from the [Terraform module](https://github.co
 
 | Field        | Notes                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------ |
-| `fromSecret` | Name of the Rune Secret to read credentials from at pull time.                                   |
-| `bootstrap`  | If `true`, runed creates/updates the secret from `data` on first start (`manage` controls re-apply). |
-| `manage`     | `create` (default) or `update`. `update` overwrites the secret on every start; `create` is one-shot. |
+| `fromSecret` | Name of the Rune Secret holding the credentials, read when `runed` starts.                                   |
+| `bootstrap`  | If `true`, `runed` writes the secret from `data` when it starts (see `manage`).                  |
+| `manage`     | `create` (default) and `update` both overwrite the secret with `data` on every start; `ignore` only creates a missing one. `immutable: true` also stops the overwrite. |
 | `immutable`  | If `true`, the seeded secret rejects subsequent writes via the API.                              |
 | `data`       | Bootstrap seed map (env-expanded against runed's process env). **Ignored at runtime resolution** — only consumed when `bootstrap = true`. |
 
@@ -343,7 +343,7 @@ The cluster networking layer. See [Concepts: Networking](/concepts/networking) f
 | Field           | Default          | Notes                                                                                  |
 | --------------- | ---------------- | -------------------------------------------------------------------------------------- |
 | `cluster_cidr`  | `10.96.0.0/16`   | Service VIP pool. **Set once at first start** — bootstrapped into the store.            |
-| `dev_mode`      | `false`          | Bind service listeners on `127.0.0.1` instead of real VIPs, and shift the ingress to `:8080`/`:8443`. Required on macOS / Docker Desktop. **Implies `node.role: edge`** unless you explicitly set a different role. |
+| `dev_mode`      | `false`          | Bind service listeners on `127.0.0.1` instead of real VIPs, and shift the ingress to `:8080`/`:8443`. Required on macOS / Docker Desktop. **Implies `node.role: edge`** unless you explicitly set a different role. A service can't reach another service in this mode ([dev mode](/concepts/networking#dev-mode)). |
 
 ### `telemetry`
 
@@ -431,7 +431,9 @@ Every key also has a corresponding `RUNE_*` environment variable (e.g. `RUNE_NET
 
 ## Reload behavior
 
-Most fields require a `runed` restart to take effect. Registry credentials managed via `rune admin registry` are hot.
+Most fields require a `runed` restart to take effect. Registries are no
+exception: adding, changing or removing an entry, or changing the secret one
+uses, applies after the restart.
 
 ## See also
 

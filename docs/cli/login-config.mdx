@@ -71,10 +71,12 @@ rune context set prod \
   --default-namespace prod
 ```
 
-Update one field on an existing context:
+To change an existing context, pass `--server` and a token again. Settings you
+don't pass, such as the namespace or a certificate pin, are kept while the server
+stays the same:
 
 ```sh
-rune context set dev --default-namespace=staging
+rune context set prod --server runed.example.com:7863 --token-file /etc/rune/prod.token
 ```
 
 ### Trust a server certificate

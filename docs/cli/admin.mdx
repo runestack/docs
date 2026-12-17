@@ -170,7 +170,7 @@ rune admin registry add --name ghcr-private \
 sudo systemctl restart runed
 ```
 
-`runed` reads registries when it starts, so a new or changed entry applies after the restart. Create the secret first: `registry add` accepts a name that doesn't exist, and `runed` then refuses to start until you remove the entry from the runefile.
+`runed` reads registries when it starts, so a new, changed or removed entry, or a changed secret, applies after the restart. Create the secret first: `registry add` accepts a name that doesn't exist, and `runed` then refuses to start until you remove the entry from the runefile.
 
 Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
 

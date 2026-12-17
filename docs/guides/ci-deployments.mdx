@@ -54,8 +54,13 @@ shred -u ci-stg.token ci-prod.token   # or `rm -P` on macOS
 Set the runed address as a (non-secret) repo or environment variable:
 
 ```sh
-gh variable set RUNED_HOST --body "runed.example.com:443" --env staging
+gh variable set RUNED_HOST --body "grpcs://runed.example.com:7863" --env staging
 ```
+
+`grpcs://` turns TLS on. For a self-signed certificate, also
+[pin it](#a-server-with-a-self-signed-certificate). With a bare `host:7863` and
+no pin, the CLI connects without TLS: if the server has none, the token crosses
+the network unencrypted, and only a warning in the job log says so.
 
 ## 3. Wire the Action into your workflow
 
@@ -109,6 +114,8 @@ It's a hash of the public key, not a secret, so a variable will do:
 ```sh
 gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
 ```
+
+Leave out `--env` if your workflow has no environment.
 
 ```yaml
       - name: Pin the server certificate
@@ -209,11 +216,20 @@ Sometimes you just want `rune get`, `rune logs`, etc. in CI without a full cast.
   with:
     version: latest
 
-- run: rune get services -n stg
+- run: |
+    : "${RUNED_HOST:?is not set}" "${RUNE_TOKEN:?is not set}"
+    printf '%s' "$RUNE_TOKEN" | rune login rune-cast-action --server "$RUNED_HOST" --token-stdin
+    rune get services -n stg
   env:
-    RUNE_SERVER: ${{ vars.RUNED_HOST }}
-    RUNE_TOKEN:  ${{ secrets.RUNE_TOKEN }}
+    RUNED_HOST: ${{ vars.RUNED_HOST }}
+    RUNE_TOKEN: ${{ secrets.RUNE_TOKEN }}
 ```
+
+The CLI reads the server only from its saved context, so log in first.
+`RUNED_HOST` is written as in [step 2](#2-stash-the-token-as-a-github-secret).
+For a self-signed certificate, run the
+[pinning step](#a-server-with-a-self-signed-certificate) before this one; the pin
+is stored under the context `rune-cast-action`, so keep that name.
 
 ## Rotation and revocation
 
