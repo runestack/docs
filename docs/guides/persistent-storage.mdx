@@ -98,6 +98,14 @@ case — keep `initSteps` for anything more elaborate than chown.
 (databases, queues), use `claimTemplate` — Rune auto-provisions one volume per
 replica with stable per-ordinal names.
 
+<Warning>
+
+Up to and including v0.0.1-dev.152, a failed liveness check can leave two
+instances writing to one `claimTemplate` volume.
+[Raise the threshold](/guides/health#failed-liveness-checks-and-volumes) until you update.
+
+</Warning>
+
 ```yaml
 service:
   name: postgres
@@ -1148,7 +1156,10 @@ Detach refuses while an instance still uses the volume; see [One writer per volu
 
 ## One writer per volume
 
-A new instance never takes a volume from an instance that may still be using it. On a `ReadWriteOnce` volume only one instance writes; read-only mounts, and volumes whose access mode is `ReadOnlyMany` or `ReadWriteMany`, are shared by instances on the node the volume is bound to. An instance that is refused fails to start with reason `VolumeClaimed` and retries. Its message names the holder; across nodes it also gives the way out:
+A new instance never takes a volume from an instance that may still be using it,
+with one exception up to and including v0.0.1-dev.152: the two replacements
+[a failed liveness check can start](/guides/health#failed-liveness-checks-and-volumes)
+may both write to it. On a `ReadWriteOnce` volume only one instance writes; read-only mounts, and volumes whose access mode is `ReadOnlyMany` or `ReadWriteMany`, are shared by instances on the node the volume is bound to. An instance that is refused fails to start with reason `VolumeClaimed` and retries. Its message names the holder; across nodes it also gives the way out:
 
 ```text
 volume prod/web-data is in use by instance prod/web-1 (Running) on node node-abc:

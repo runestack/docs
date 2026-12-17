@@ -181,6 +181,10 @@ health:
     successThreshold: 1     # readiness only; must be 1 on liveness
 ```
 
+Up to and including v0.0.1-dev.152, a failed liveness check can start two
+replacements. With a `claimTemplate` volume,
+[raise `failureThreshold`](/guides/health#failed-liveness-checks-and-volumes) until you update.
+
 See [Health checks](/guides/health).
 
 ### `dependencies[]`
