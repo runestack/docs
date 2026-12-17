@@ -98,7 +98,7 @@ The two failure modes:
 Up to and including v0.0.1-dev.152, a failed liveness check can start two
 replacements for one instance
 ([rune#506](https://github.com/runestack/rune/issues/506)). With a
-`claimTemplate` volume, both can write to the same data. This is fixed in the
+`claimTemplate` volume, both can write to the same data. A fix is planned for the
 next release.
 
 Until you have it, set a very high `failureThreshold` on the liveness probe and
@@ -115,10 +115,13 @@ health:
 This change alone replaces no instance, though Rune may warn that every replica
 will be recreated. Rune then no longer restarts a process that hangs: do it with
 `rune restart <service> -n <namespace>`. After you update, set your old value
-again.
+again, or remove the line if you had none (the default is `3`).
 
-`rune get service` doesn't show `failureThreshold`, even when it is set
-([rune#288](https://github.com/runestack/rune/issues/288)).
+Casting a file without the line undoes the setting, so keep it in the file you
+cast, also in CI. No CLI command or dashboard action drops it; only direct calls
+of the `UpdateService` API do. `rune get service` doesn't show the stored value
+([rune#288](https://github.com/runestack/rune/issues/288)). To be sure, cast it
+again.
 
 </Warning>
 
