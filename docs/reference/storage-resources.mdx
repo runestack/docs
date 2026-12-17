@@ -37,7 +37,7 @@ storageClass:
 | `name`              | string         | yes      | DNS-1123. Cluster-unique.                                             |
 | `driver`            | string         | yes      | Registered driver name (e.g. `local`, `local-host`, `do-volume`, `hcloud-volume`, `aws-ebs`, `gce-pd`). |
 | `parameters`        | map[string]string | no    | Driver-specific. See driver tables below.                             |
-| `reclaimPolicy`     | enum           | no       | `retain` (default) or `delete`. Per-volume override allowed.          |
+| `reclaimPolicy`     | enum           | no       | `retain` or `delete`. Volumes don't inherit it yet, so set it on the Volume or `claimTemplate` ([rune#528](https://github.com/runestack/rune/issues/528)). |
 | `default`           | bool           | no       | At most one class may be `true`. API server enforces uniqueness.      |
 | `allowedTopologies` | []TopologySelector | no   | Optional placement constraints; matched against node labels.          |
 | `labels`            | map[string]string | no    | Free-form labels.                                                     |
@@ -109,7 +109,7 @@ volume:
 | `storageClassName` | string    | conditional | Required unless a default class is set. Falls back to `runefile.[storage].defaultStorageClass`. |
 | `size`             | quantity  | yes         | E.g. `10Gi`, `500Mi`, `1G`. Kubernetes Quantity syntax: binary suffixes (`Ki`/`Mi`/`Gi`/...) are powers of two, SI suffixes (`K`/`M`/`G`/...) are decimal. **Unitless integers are bytes**, not gigabytes — write `10Gi`, not `10`. Driver may treat as informational (e.g. hostPath). |
 | `accessMode`       | enum      | yes         | `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany`. Driver-gated.          |
-| `reclaimPolicy`    | enum      | no          | `retain` or `delete`. Defaults to the class's policy.                    |
+| `reclaimPolicy`    | enum      | no          | `retain` or `delete`. Defaults to `retain`; the class's policy isn't applied. |
 | `parameters`       | map[string]string | no  | Per-volume overrides merged on top of class parameters.                  |
 | `labels`           | map[string]string | no  | Free-form.                                                               |
 
@@ -489,7 +489,7 @@ claimTemplate:
   size: 10Gi                        # required
   accessMode: ReadWriteOnce         # required
   parameters: {}                    # optional driver-specific overrides
-  reclaimPolicy: retain             # optional override
+  reclaimPolicy: retain             # optional; retain if unset
 ```
 
 Per-replica volumes are auto-provisioned with stable names of the form

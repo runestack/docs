@@ -435,8 +435,10 @@ doctl compute volume list   # find the volume ID
 doctl compute volume delete <id>
 ```
 
-Use `reclaimPolicy: delete` on the StorageClass if you want Rune to
-reap the DO Volume when the Rune Volume row goes away. `retain` is
+Set `reclaimPolicy: delete` on the volume or `claimTemplate` if you want Rune
+to reap the DO Volume when the Rune Volume row goes away. On the
+StorageClass alone it has no effect: the DO Volume stays and keeps being
+billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is
 the safer default for irreplaceable data — make sure it matches your
 intent before you delete the row.
 
@@ -637,9 +639,10 @@ Hetzner bills per-GB-month, so be deliberate on small mounts.
 volume.** When the Rune Volume row is deleted, the Hetzner volume
 keeps existing (and being billed) until you delete it manually
 from the Hetzner Cloud Console or via
-`hcloud volume delete <id>`. Use `reclaimPolicy: delete` on the
-StorageClass if you want Rune to reap the Hetzner volume when the
-Rune Volume row goes away. `retain` is the safer default for
+`hcloud volume delete <id>`. Set `reclaimPolicy: delete` on the volume or
+`claimTemplate` if you want Rune to reap the Hetzner volume when the
+Rune Volume row goes away. On the StorageClass alone it has no effect: the
+volume stays and keeps being billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is the safer default for
 irreplaceable data — match it to your intent before you delete the
 row.
 
@@ -821,7 +824,9 @@ consuming service restarts.
 **`reclaimPolicy: retain` does not reclaim the EBS volume.** When the
 Rune Volume row is deleted, the EBS volume keeps existing (and being
 billed) until you delete it manually (`aws ec2 delete-volume
---volume-id vol-…`). Use `reclaimPolicy: delete` to have Rune reap it.
+--volume-id vol-…`). Set `reclaimPolicy: delete` on the volume or
+`claimTemplate` to have Rune reap it; on the StorageClass alone it has no
+effect ([rune#528](https://github.com/runestack/rune/issues/528)).
 `retain` is the safer default for irreplaceable data.
 
 ### Surviving an instance rebuild
@@ -970,7 +975,9 @@ the new capacity shows up after the consuming service restarts.
 **`reclaimPolicy: retain` does not reclaim the disk.** When the Rune
 Volume row is deleted, the Persistent Disk keeps existing (and being
 billed) until you delete it manually (`gcloud compute disks delete <name>
---zone <zone>`). Use `reclaimPolicy: delete` to have Rune reap it.
+--zone <zone>`). Set `reclaimPolicy: delete` on the volume or `claimTemplate`
+to have Rune reap it; on the StorageClass alone it has no effect
+([rune#528](https://github.com/runestack/rune/issues/528)).
 
 ### Surviving an instance rebuild
 
