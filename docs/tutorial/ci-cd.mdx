@@ -213,6 +213,10 @@ Each component is its own release. Don't add `yes: true`: a deploy should only
 ever touch its own service, and a plan that asks to remove something is worth
 reading.
 
+To remove a component, an admin runs `rune release delete api -n dev --yes` (and
+you drop it from `deploy-config.yml`). CI keeps working.
+
+
 ## 5. What the workflow does
 
 1. `detect` looks at what the push changed, matches those paths against `components.*.paths` in `deploy-config.yml`, and emits a JSON list.
