@@ -113,3 +113,58 @@ curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrad
 ```
 
 Read [Upgrades](/operations/upgrades) first. If a server has been crash-looping since you installed it, or was installed with `--edge` by an older script, run the [server installer](#server-install) on it instead: it keeps your configuration and data.
+
+## Uninstall
+
+Stop `runed`, then remove the containers it started. They keep running without it:
+
+```sh
+sudo systemctl disable --now runed
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
+```
+
+Remove the service and binaries:
+
+```sh
+sudo rm /etc/systemd/system/runed.service
+sudo rm /usr/local/bin/rune /usr/local/bin/runed
+```
+
+To delete Rune's state too, first unmount the volumes. They stay mounted when `runed` stops:
+
+```sh
+findmnt -rn -o TARGET | grep '^/var/lib/rune/' | sort -r | xargs -r -n1 sudo umount
+```
+
+Then check:
+
+```sh
+findmnt -rn -o TARGET | grep '^/var/lib/rune/'
+```
+
+**Stop here if this prints anything.** Something is still mounted, and deleting would empty it.
+
+This deletes the database, the key that encrypts secrets, and every `local` volume on the host, `reclaimPolicy: retain` ones included. Back up anything you want to keep first.
+
+These are the default paths. Check your runefile before the command below deletes it: if it sets `data_dir` or `localVolumeRoot`, delete those directories too.
+
+```sh
+sudo rm -rf --one-file-system /var/lib/rune /etc/rune
+```
+
+## Verify
+
+```sh
+rune version
+runed --version
+sudo systemctl status runed --no-pager
+```
+
+If `runed` won't start, check:
+
+```sh
+sudo journalctl -u runed -n 100 --no-pager
+```
+
+Common issues are covered in [Operations → Configuration](/operations/configuration).
