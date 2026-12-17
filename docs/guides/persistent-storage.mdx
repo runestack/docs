@@ -125,13 +125,19 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
+`rune cast` ignores `namespace:` in the file for now ([rune#457](https://github.com/runestack/rune/issues/457)), so pass `-n`:
+
 ```sh
-rune cast postgres.yaml
+rune cast postgres.yaml -n prod
 rune volume list -n prod
 # pgdata-postgres-0   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-1   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
+
+If you cast this without `-n` before, the service runs in `default`. Keep using
+`-n default`, or move the data first: casting it with `-n prod` creates a
+second, empty database.
 
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
@@ -139,6 +145,19 @@ volumes — they stay `Available` so a future scale-up reattaches the same
 data. Deleting the service is different: see [Cleaning up](#cleaning-up).
 
 ## 4. Snapshot a volume
+
+<Warning title="A local snapshot of a running database isn't a backup">
+
+The `local` driver copies the files while the database is writing, so a restored
+copy may not start. Use the database's own tool, such as `pg_dump`, or scale the
+service to 0 first.
+
+On a normal install, Postgres has only `pg_dump` for now: `runed` can't read its
+data directory, so the snapshot ends in `Failed` with "permission denied" even
+at 0 ([rune#540](https://github.com/runestack/rune/issues/540)). See
+[Back up and restore Postgres](#back-up-and-restore-postgres).
+
+</Warning>
 
 ```sh
 rune snapshot create pgdata-postgres-0 \
@@ -157,6 +176,46 @@ Snapshot drivers vary:
 - `gce-pd` — GCE disk snapshots (`disks.createSnapshot` / `snapshots.delete`).
 - `hcloud-volume` — **not supported**; Hetzner Cloud has no volume-snapshot API.
 - `local-host` — **not supported**; the API rejects the write.
+
+### Back up and restore Postgres
+
+Each replica is its own database, so dump each one:
+
+```sh
+(umask 077; rune exec postgres-0 -n prod --no-tty --timeout 2h -- pg_dumpall -U postgres > postgres-0.sql)
+tail -n 5 postgres-0.sql    # must say "PostgreSQL database cluster dump complete"
+```
+
+Without `--timeout`, `rune exec` stops after 5 minutes, and it writes that error
+into the file, not on the screen. The `umask` is because the dump holds password
+hashes.
+
+Restore into a new, empty Postgres, for example the same file cast with
+`-n restore`. `rune exec` can't pass a file in yet
+([rune#546](https://github.com/runestack/rune/issues/546)), so copy the dump to
+the server that runs the container and use Docker there. Check first that the
+database is empty:
+
+```sh
+C=$(docker ps -qf 'name=^restore-postgres-0-[^-]*$')
+docker exec -i "$C" psql -U postgres -l          # only postgres, template0, template1
+docker exec -i "$C" psql -U postgres -c '\dt'    # Did not find any relations.
+```
+
+<Warning>
+
+Don't run this on a database that has data: it adds the rows again.
+
+</Warning>
+
+```sh
+docker exec -i "$C" psql -U postgres -d postgres < postgres-0.sql > /dev/null
+```
+
+`psql` exits 0 even after errors, so read them. `ERROR:  role "postgres" already
+exists` is expected; any other error means the restore failed. The restore also
+sets the `postgres` password to the one in the dump: the old `POSTGRES_PASSWORD`
+works, a new one doesn't.
 
 ## 5. Restore into a new volume
 
@@ -177,7 +236,8 @@ service:
   namespace: prod
   image: postgres:16
   scale: 1
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /var/lib/postgresql/data
@@ -186,7 +246,8 @@ service:
 ```
 
 ```sh
-rune exec pg-verify ls /var/lib/postgresql/data
+rune cast pg-verify.yaml -n prod
+rune exec pg-verify -n prod ls /var/lib/postgresql/data
 ```
 
 ## Where volumes mount on the host
@@ -404,7 +465,8 @@ cat <<'EOF' | rune cast -
 service:
   name: do-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -622,7 +684,8 @@ cat <<'EOF' | rune cast -
 service:
   name: hcloud-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -814,7 +877,8 @@ cat <<'EOF' | rune cast -
 service:
   name: ebs-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -978,7 +1042,8 @@ cat <<'EOF' | rune cast -
 service:
   name: pd-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -1063,7 +1128,7 @@ has to be gone. Volumes a service names with `claim:` are left alone.
 A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
 template later doesn't change existing volumes.
 `rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
-If it says `delete`, make a backup before you delete the service or its release,
+If it says `delete`, make a [backup](#back-up-and-restore-postgres) before you delete the service or its release,
 or [change it to `retain`](#keep-the-data-of-a-delete-volume).
 
 To get kept data back, create the service again with the same namespace (`-n`),

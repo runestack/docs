@@ -25,25 +25,26 @@ If you want the operational view first, see
 ## 1. The minimal shape
 
 ```yaml
-apiVersion: v1
-kind: Service
-metadata:
+# tb.yaml
+service:
   name: tb
-spec:
   image: ghcr.io/tigerbeetle/tigerbeetle:0.16.11
-  command: ["tigerbeetle"]
+  command: /tigerbeetle
   args: ["start", "--addresses=0.0.0.0:3000", "/data/0_0.tigerbeetle"]
+  scale: 1
+  securityContext:
+    seccompProfile: { type: Unconfined }   # see section 7
   volumes:
     - name: data
       mountPath: /data
       claimTemplate:
-        spec:
-          storageClassName: local
-          capacity: "1Gi"
+        storageClassName: local
+        size: 1Gi
+        accessMode: ReadWriteOnce
   initSteps:
     - name: format
       image: ghcr.io/tigerbeetle/tigerbeetle:0.16.11
-      command: tigerbeetle
+      command: /tigerbeetle
       args:
         - "format"
         - "--cluster=0"
@@ -55,14 +56,11 @@ spec:
 Cast it:
 
 ```sh
-$ rune cast examples/init/tigerbeetle.yaml
+$ rune cast tb.yaml
     ▶ init step "format" on tb-0
     ✓ init step "format" on tb-0 succeeded
 ✓ tb is Running
 ```
-
-The full example lives at
-[examples/init/tigerbeetle.yaml](https://github.com/runestack/rune/blob/main/examples/init/tigerbeetle.yaml).
 
 <span id="2-when-does-a-step-run-runif"></span>
 
@@ -92,9 +90,9 @@ volumes:
   - name: data
     mountPath: /var/lib/postgresql/data
     claimTemplate:
-      spec:
-        storageClassName: local
-        capacity: "10Gi"
+      storageClassName: local
+      size: 10Gi
+      accessMode: ReadWriteOnce
 initSteps:
   - name: seed-schema
     image: postgres:16
@@ -128,7 +126,7 @@ cast-level `--timeout` still wraps the whole sequence.
 ```yaml
 initSteps:
   - name: format
-    command: tigerbeetle
+    command: /tigerbeetle
     args: [...]
     timeout: 2m
     restartPolicy: Never
@@ -213,7 +211,7 @@ or add Linux capabilities. TigerBeetle's `format` uses
 recent async runtimes have similar requirements.
 
 ```yaml
-spec:
+service:
   securityContext:
     seccompProfile: { type: Unconfined }
   initSteps:

@@ -88,7 +88,7 @@ service:
 | Field          | Type    | Required | Notes                                      |
 | -------------- | ------- | -------- | ------------------------------------------ |
 | `name`         | string  | yes      | DNS-1123. Unique within the namespace.     |
-| `namespace`    | string  | no       | Default `default`.                         |
+| `namespace`    | string  | no       | `rune cast` ignores it for now; pass `-n` ([rune#457](https://github.com/runestack/rune/issues/457)). |
 | `image`        | string  | conditional | Required for container services.        |
 | `process`      | object  | conditional | Intended for process services, but a castfile rejects it today ([rune#362](https://github.com/runestack/rune/issues/362)). See below.|
 | `scale`        | int     | yes      | Desired replicas. `0` to stop.             |

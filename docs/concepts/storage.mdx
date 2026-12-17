@@ -169,6 +169,9 @@ A `Snapshot` is a point-in-time copy of one volume:
 
 Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
 
+A `local` snapshot of a running database isn't a backup, and on a normal install
+one of Postgres fails ([rune#540](https://github.com/runestack/rune/issues/540)). [Use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume).
+
 ```sh
 rune snapshot create pgdata-postgres-0 --name pgdata-2025-11-15 -n prod
 rune snapshot get pgdata-2025-11-15 -n prod -o yaml
