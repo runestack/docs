@@ -63,6 +63,9 @@ Since v0.0.1-dev.154. For each resource, `rune cast` uses:
 2. Otherwise `-n`, then `namespace` in `runeset.yaml`, then the context's default,
    then `default`.
 
+A cast that lists the same resource twice, with the same name and namespace, is
+refused. Earlier versions deployed only the last one.
+
 The release itself follows rule 2. To deploy the same files to several
 namespaces, leave `namespace` out, or write it as a placeholder:
 
@@ -91,7 +94,7 @@ Then choose one:
 
 - **Keep everything where it is:** cast with `-n <current namespace> --override-namespace`.
   This ignores the namespaces in the files, as before. It is refused if two
-  resources would end up with the same kind and name, and it doesn't change
+  resources would end up with the same kind and name. It also doesn't change
   references between resources, so a staging copy can still use a secret in
   `prod`.
 - **Deploy the same files to several namespaces:** remove `namespace` from them,
