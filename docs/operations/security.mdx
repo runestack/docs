@@ -44,7 +44,7 @@ rune context trust prod
 
 `trust` connects to the context's server, shows the fingerprint, and, after you confirm, turns TLS on for the context and stores the pin (`tls: true`, `caFingerprint: sha256:…`). Pinning on first use trusts whatever the first connection presents, so compare the fingerprint with the one in the server log.
 
-**In CI**, don't use `rune context trust --yes`. Write `caFingerprint: sha256:…` into the context, with the fingerprint taken from the server log (see the [context file layout](/cli/login-config#config-file-layout)). A pin on the context's own server turns TLS on by itself; it is never applied to an `--api-server` override to another host. That override is dialed without TLS unless its address starts with `grpcs://`, so the token goes out in plaintext with only the [plaintext warning](#the-plaintext-warning).
+**In CI**, don't use `rune context trust --yes`. Write `caFingerprint: sha256:…` into the context, with the fingerprint taken from the server log (see the [context file layout](/cli/login-config#config-file-layout), or [the GitHub Actions step](/guides/ci-deployments#a-server-with-a-self-signed-certificate)). A pin on the context's own server turns TLS on by itself; it is never applied to an `--api-server` override to another host. That override is dialed without TLS unless its address starts with `grpcs://`, so the token goes out in plaintext with only the [plaintext warning](#the-plaintext-warning).
 
 **Private CA:** set `caFile` (a PEM bundle) instead of a pin; it turns TLS on too. If both a pin and `caFile` are set, the pin wins.
 
