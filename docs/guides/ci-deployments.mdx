@@ -148,6 +148,13 @@ gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
 
 ## Common patterns
 
+### Removing a service
+
+Dropping a service from a release prunes it. In CI that needs `yes: true` and a
+token that can delete; the `cast` token above is refused. Or keep the token and
+run that one cast yourself with an admin token, with the same release, namespace
+and values.
+
 ### Multiple values files / `--set` overrides
 
 Multi-line inputs split on newline and become repeated flags:
