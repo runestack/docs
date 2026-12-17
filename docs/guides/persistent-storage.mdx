@@ -1115,6 +1115,8 @@ volume:
 
 4. Set `reclaimPolicy: retain` in the `claimTemplate` too, and cast the service
    the way you did before. Otherwise the next volume it creates is on `delete`.
+   Rune may warn that every replica will be recreated; this change alone doesn't
+   replace them.
 
 The same first three steps change existing volumes to `delete`.
 
