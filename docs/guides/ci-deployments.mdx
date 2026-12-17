@@ -132,6 +132,8 @@ gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
 - The step replaces `~/.rune/config.yaml`. On a self-hosted runner that already
   has one, add the context to it instead.
 - The CLI has to be v0.0.1-dev.150 or later.
+- A missing or wrong fingerprint fails after about 30 seconds with
+  `context deadline exceeded`.
 
 ## Common patterns
 
