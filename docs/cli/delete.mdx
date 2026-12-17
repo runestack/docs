@@ -101,6 +101,9 @@ Since v0.0.1-dev.151. Before that, `rune delete configmap <missing>` printed an 
 
 Since v0.0.1-dev.152. Before that `--ignore-not-found` worked only for services and configmaps, a missing secret was an internal error (code 13), the shorthand stopped at a missing service under the flag, and `--dry-run` on the shorthand really deleted a secret, configmap, volume or storage class of that name. Upgrade the server before the CLI: against an older server, a new CLI's shorthand stops at the secret step with code 13 for a configmap, volume or storage class name, or one that doesn't exist, even with `--ignore-not-found`. Nothing is deleted; `rune delete configmap|volume|storageclass <name>` still work.
 
+Before v0.0.1-dev.153, `rune delete service` also needed `--force` to ignore a
+missing service.
+
 </Note>
 
 ## Stuck deletions
