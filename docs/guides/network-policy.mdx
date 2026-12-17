@@ -87,6 +87,9 @@ service:
         ports: [postgres]                # a port name from the destination's spec
 ```
 
+Cast it with `rune cast web.yaml -n prod`: `rune cast` ignores `namespace:` in
+the file for now ([rune#457](https://github.com/runestack/rune/issues/457)).
+
 The same default-deny rule applies per direction: the moment `web` has any `egress:` rule, it may only reach what those rules allow. Egress and ingress are evaluated together and both must pass — `web` being allowed to call `api` does not exempt it from `api`'s own ingress rules.
 
 Ports may be written as numbers (`5432`, `443/tcp`) or as **port names** taken from the destination service's spec — `postgres` above resolves to whichever port that service named `postgres`.

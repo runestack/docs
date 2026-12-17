@@ -117,8 +117,10 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
+`rune cast` ignores `namespace:` in the file for now ([rune#457](https://github.com/runestack/rune/issues/457)), so pass `-n`:
+
 ```sh
-rune cast postgres.yaml
+rune cast postgres.yaml -n prod
 rune volume list -n prod
 # pgdata-postgres-0   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-1   local   Bound   10Gi   ReadWriteOnce
@@ -178,7 +180,8 @@ service:
 ```
 
 ```sh
-rune exec pg-verify ls /var/lib/postgresql/data
+rune cast pg-verify.yaml -n prod
+rune exec pg-verify -n prod ls /var/lib/postgresql/data
 ```
 
 ## Where volumes mount on the host
