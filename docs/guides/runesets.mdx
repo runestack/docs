@@ -193,7 +193,7 @@ Use the `--release`, `-n`, `--set` and values files you used the first time, and
 read the plan before you run it without `--dry-run`. This needs the old package,
 so pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
 
-Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to keep the volumes the release defines with `volume:`. A `claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete` its data is destroyed even then, so make a backup first. By default a soft `uninstalled` tombstone is kept so the release can be reinstalled; `--purge` forgets it.
+Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to keep the volumes the release defines with `volume:`. A `claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete` its data is destroyed even then, so make a backup first or [change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume). By default a soft `uninstalled` tombstone is kept so the release can be reinstalled; `--purge` forgets it.
 
 ## Package and distribute
 

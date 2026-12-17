@@ -139,11 +139,13 @@ The `StorageClass`'s policy isn't copied onto it ([rune#528](https://github.com/
 
 Adding or changing it in a `claimTemplate` only affects replicas that have no
 volume yet; existing volumes keep theirs.
+[Change those with a volume file](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
 - **`delete`** — the driver's `Delete` runs. For `local`, that's
-  `rm -rf` of the managed directory. It runs only once no instance (in any
+  `rm -rf` of the managed directory. On a normal install it may not be able to
+  remove files that belong to another user, so check the disk if the data has to be gone. It runs only once no instance (in any
   namespace) still mounts the volume: a reclaim requested earlier is held and
   retried every 30 seconds. Held reclaims live in memory, so if `runed`
   restarts first the storage is left in place (a leak, never a deletion). If

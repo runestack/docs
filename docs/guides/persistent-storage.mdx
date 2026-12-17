@@ -449,6 +449,7 @@ billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is
 the safer default for irreplaceable data — make sure it matches your
 intent before you delete the row. In a `claimTemplate` this only affects replicas that have no
 volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
 
 <Note title="Use retain for production do-volume today">
 
@@ -654,6 +655,7 @@ volume stays and keeps being billed ([rune#528](https://github.com/runestack/run
 irreplaceable data — match it to your intent before you delete the
 row. In a `claimTemplate` this only affects replicas that have no
 volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
 
 <Note title="Use retain for production hcloud-volume today">
 
@@ -847,6 +849,7 @@ billed) until you delete it manually (`aws ec2 delete-volume
 effect ([rune#528](https://github.com/runestack/rune/issues/528)).
 `retain` is the safer default for irreplaceable data. In a `claimTemplate` this only affects replicas that have no
 volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
 
 <Note title="Use retain for production aws-ebs today">
 
@@ -1007,6 +1010,7 @@ billed) until you delete it manually (`gcloud compute disks delete <name>
 to have Rune reap it; on the StorageClass alone it has no effect
 ([rune#528](https://github.com/runestack/rune/issues/528)). In a `claimTemplate` this only affects replicas that have no
 volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
 
 <Note title="Use retain for production gce-pd today">
 
@@ -1052,16 +1056,81 @@ Deleting a service removes its `claimTemplate` volumes from Rune, and there is
 no flag to keep them. Each volume's own `reclaimPolicy` decides what happens to
 the data: `retain`, the default, leaves the storage behind, and `delete`
 destroys it (with `preserveOnDelete = true` in the runefile, the `local` driver
-keeps it anyway). Volumes a service names with `claim:` are left alone.
+keeps it anyway). On a normal install the `local` driver also may not be able to
+remove files that belong to another user, such as Postgres's, so check the disk if the data
+has to be gone. Volumes a service names with `claim:` are left alone.
 
 A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
 template later doesn't change existing volumes.
 `rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
-If it says `delete`, make a backup before you delete the service or its release.
+If it says `delete`, make a backup before you delete the service or its release,
+or [change it to `retain`](#keep-the-data-of-a-delete-volume).
 
 To get kept data back, create the service again with the same namespace (`-n`),
 service and volume names. On AWS you may get the old volume or a new empty one,
 so check before you write to it.
+
+<span id="keep-the-data-of-a-delete-volume"></span>
+
+### Keep the data of a `delete` volume
+
+Change the volumes themselves, before you delete the service or release. Write
+**every replica's volume into one file**, each matching its
+`rune get volume <name> -n <namespace> -o yaml` (class, size, access mode, and
+any labels or parameters), with `reclaimPolicy: retain`:
+
+```yaml
+# keep-pgdata.yaml
+volume:
+  name: pgdata-postgres-0
+  namespace: prod
+  storageClassName: local
+  size: 10Gi
+  accessMode: ReadWriteOnce
+  reclaimPolicy: retain
+---
+volume:
+  name: pgdata-postgres-1
+  namespace: prod
+  storageClassName: local
+  size: 10Gi
+  accessMode: ReadWriteOnce
+  reclaimPolicy: retain
+```
+
+1. Cast it with `-n`. `rune cast` ignores `namespace:` in the file, and without
+   `-n` it creates new, empty volumes in `default` and reports success. Give
+   `--release` a name no release has yet (`rune release list -n prod` shows the
+   ones in use): a cast under an existing release's name removes what that
+   release already runs, and `--yes` skips the question.
+
+   ```sh
+   rune cast keep-pgdata.yaml -n prod --release keep-pgdata --adopt --yes
+   ```
+
+2. Check every volume. **If one doesn't say `retain`, stop**, and don't delete
+   anything.
+
+   ```sh
+   rune get volume pgdata-postgres-0 -n prod -o yaml
+   rune get volume pgdata-postgres-1 -n prod -o yaml
+   ```
+
+3. Dissolve the release the cast created. It owns these volumes, so casting the file again with different volumes in it would
+   delete the ones left out. The volumes stay on `retain`.
+
+   ```sh
+   rune release delete keep-pgdata -n prod --keep-volumes --purge --yes
+   ```
+
+4. Set `reclaimPolicy: retain` in the `claimTemplate` too, and cast the service
+   the way you did before. Otherwise the next volume it creates is on `delete`.
+   Rune may warn that every replica will be recreated; this change alone doesn't
+   replace them.
+
+To go the other way, write `reclaimPolicy: delete` in the file and check for
+`delete` in step 2. The next delete of the service or release then destroys the
+data.
 
 ## When provisioning fails
 
