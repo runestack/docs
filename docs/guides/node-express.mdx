@@ -75,7 +75,10 @@ cd rune-examples/node-express
 
 docker build -t node-hello:dev ./app
 rune lint deploy/app.yaml
-rune cast deploy/app.yaml
+rune create namespace demo        # once per server
+# -n, because cast ignores the namespace in the file (rune#457); --release, or the
+# release is named `app`, after the file, like the other guides'
+rune cast deploy/app.yaml -n demo --release node-hello
 ```
 
 ```sh
@@ -103,7 +106,7 @@ curl http://node-hello.local/api/hello
 Rune does not hot-reload env vars or mounted files — the restart is what picks up the new version. See [Secrets & ConfigMaps](/concepts/secrets-configmaps).
 
 ```sh
-rune delete -f deploy/app.yaml    # tear down
+rune release delete node-hello -n demo --yes    # tear down
 ```
 
 ## Adapting

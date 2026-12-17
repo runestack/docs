@@ -54,7 +54,9 @@ rune login prod \
 
 Now `rune` defaults to `prod` for that context.
 
-The `service.namespace:` field in your YAML wins over `-n` if both are set, so prefer one approach per environment.
+`rune cast` currently ignores `namespace` written on a resource, and in
+`runeset.yaml` ([rune#457](https://github.com/runestack/rune/issues/457)). Everything goes to `-n`, else the context's
+default, else `default`, so pass `-n`.
 
 ## Cross-namespace references
 

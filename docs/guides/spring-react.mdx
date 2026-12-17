@@ -160,7 +160,10 @@ All four resources live in one file, so:
 
 ```sh
 rune lint deploy/app.yaml
-rune cast deploy/app.yaml
+rune create namespace demo        # once per server
+# -n, because cast ignores the namespace in the file (rune#457); --release, or the
+# release is named `app`, after the file, like the other guides'
+rune cast deploy/app.yaml -n demo --release notes
 rune get services -n demo
 ```
 
@@ -191,7 +194,7 @@ rune scale api 4 -n demo
 rune restart postgres -n demo     # data survives — the volume rebinds
 ```
 
-When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes`.
+When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes -n demo`.
 
 ## Adapting this to your stack
 

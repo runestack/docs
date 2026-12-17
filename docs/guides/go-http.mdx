@@ -75,7 +75,10 @@ cd rune-examples/go-http
 
 docker build -t go-hello:dev ./app
 rune lint deploy/app.yaml
-rune cast deploy/app.yaml
+rune create namespace demo        # once per server
+# -n, because cast ignores the namespace in the file (rune#457); --release, or the
+# release is named `app`, after the file, like the other guides'
+rune cast deploy/app.yaml -n demo --release go-hello
 ```
 
 ## Watch the VIP balance traffic
@@ -95,7 +98,7 @@ In dev mode the ingress binds `:8080`, so use `http://go-hello.local:8080`.
 
 ```sh
 rune scale go-hello 4 -n demo     # more replicas, same VIP
-rune delete -f deploy/app.yaml    # tear down
+rune release delete go-hello -n demo --yes    # tear down
 ```
 
 ## Adapting
