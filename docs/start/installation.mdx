@@ -3,42 +3,37 @@ title: Installation
 lede: Install the rune CLI or the runed server with one command each. Name the version you want.
 ---
 
-Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt release. Always name the version: the live installer scripts don't resolve the latest release yet, and without `--version` the CLI script builds from source and installs the `master` branch instead. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.151`.
+Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt release, with an installer script fetched from that release's tag. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.152`.
 
-The scripts are bash scripts, so pipe them into `bash`. On Ubuntu `sh` is dash, which stops at `set -o pipefail`.
+`get.runestack.io` and `install.runestack.io` still serve older scripts, so use the full URLs below.
 
 ## CLI — your machine
 
-Installs just the `rune` CLI. As root it goes in `/usr/local/bin`:
+Installs just the `rune` CLI. With `sudo` it goes in `/usr/local/bin`:
 
 ```sh
-curl -fsSL https://get.runestack.io | sudo bash -s -- --version v0.0.1-dev.151
+VER=v0.0.1-dev.152
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
 
-Without root, choose a directory you own. It must exist already:
-
-```sh
-mkdir -p ~/.local/bin
-curl -fsSL https://get.runestack.io | bash -s -- --version v0.0.1-dev.151 --install-dir ~/.local/bin
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-The installer exits 1 when that directory isn't on your `PATH` yet, even though `rune` is installed; open a new login shell or run the `export` line. Verify:
+Without `sudo` it goes in `~/.local/bin`, and the installer tells you if that isn't on your `PATH`. Verify:
 
 ```sh
 rune version
 ```
+
+<span id="server-install"></span>
 
 ## Server — a host
 
 Installs both binaries plus Docker (if missing) and a systemd unit, then enables `runed`. Requires root:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.151/scripts/install-server.sh \
-  | sudo bash -s -- --version v0.0.1-dev.151 --acme-email you@example.com
+VER=v0.0.1-dev.152
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-server.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
-
-Through v0.0.1-dev.151, `--acme-email` is there because it makes the installer write `/etc/rune/runefile.toml`, which `runed` needs to start. The address is only used if you later expose services over HTTPS. Don't use the shorter `install.runestack.io | sudo bash` for now: its unit has no runefile, no docker group and no capabilities, so `runed` crash-loops and reports success ([rune#407](https://github.com/runestack/rune/issues/407)).
 
 What it does:
 
@@ -47,21 +42,11 @@ What it does:
 3. Creates the `rune` system user and `/var/lib/rune` for state (BadgerDB + KEK).
 4. Writes `/etc/rune/runefile.toml` and installs and enables `runed.service`.
 
-For an edge node, through v0.0.1-dev.151, also pass `--edge` (keep `--acme-email`: ACME needs it), then clear the file capabilities and restart ([rune#419](https://github.com/runestack/rune/issues/419)):
-
-```sh
-sudo setcap -r /usr/local/bin/runed; sudo systemctl restart runed
-```
+For an edge node also pass `--edge`, and `--acme-email you@example.com` for your Let's Encrypt contact.
 
 On an edge node a service on port 80 or 443 needs a different `port`; see [Common gotchas](/guides/expose-service#common-gotchas).
 
 After it finishes, [bootstrap your first user](/start/bootstrap). Other options go after `-s --`, for example `--http-port 7861`.
-
-<Note>
-
-`get.runestack.io` and `install.runestack.io` front the `install-cli.sh` and `install.sh` scripts on the `master` branch, which differ from the scripts on `dev`. Pinning a version and using `bash` works with both.
-
-</Note>
 
 ## From source
 
@@ -80,7 +65,7 @@ go install github.com/runestack/rune/cmd/runed@latest
 rune version
 ```
 
-The CLI installer can build from source too — `curl -fsSL https://get.runestack.io | sudo bash -s -- --from-source`.
+The CLI installer can build `dev` from source too: `curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.152/scripts/install-cli.sh | sudo bash -s -- --from-source`.
 
 The `Makefile` targets:
 
@@ -97,7 +82,7 @@ The `Makefile` targets:
 Grab a release tarball directly (replace `VER` with a [release tag](https://github.com/runestack/rune/releases)):
 
 ```sh
-VER=v0.0.1-dev.151
+VER=v0.0.1-dev.152
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -106,84 +91,25 @@ esac
 
 curl -L -o /tmp/rune.tgz \
   "https://github.com/runestack/rune/releases/download/$VER/rune_linux_${ARCH}.tar.gz"
-sudo tar -C /usr/local/bin -xzf /tmp/rune.tgz rune runed
+sudo tar --no-same-owner -C /usr/local/bin -xzf /tmp/rune.tgz rune runed  # root owns the files
 ```
 
 ## Upgrading
 
-Re-run the installer with the new version:
-
-Set `VER` to the release tag you are upgrading to. On a machine with only the CLI, `--force` replaces the `rune` already installed; without it the script falls back to building from source and replaces your Go toolchain:
+Set `VER` to the release you are upgrading to. On a machine with only the CLI, run the CLI installer again:
 
 ```sh
-VER=v0.0.1-dev.151
-curl -fsSL https://get.runestack.io | sudo bash -s -- --version "$VER" --force
+VER=v0.0.1-dev.152
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
 
-On a server, the server installer replaces `rune` too. Through v0.0.1-dev.151:
+On a server, use the upgrade script. It replaces `rune` and `runed`, restarts `runed`, and puts the old binaries back if it doesn't stay up:
 
 ```sh
-VER=v0.0.1-dev.151
-curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-server.sh" \
-  | sudo bash -s -- --version "$VER" --acme-email you@example.com
-sudo systemctl restart runed
-runed --version
-sudo systemctl status runed --no-pager | cat
+VER=v0.0.1-dev.152
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
 
-The installer enables the unit but doesn't restart a running `runed`, so the old binary keeps running until you restart it.
-
-## Uninstall
-
-Stop `runed`, then remove the containers it started. They keep running without it:
-
-```sh
-sudo systemctl disable --now runed
-sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
-sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
-```
-
-Remove the service and binaries:
-
-```sh
-sudo rm /etc/systemd/system/runed.service
-sudo rm /usr/local/bin/rune /usr/local/bin/runed
-```
-
-To delete Rune's state too, first unmount the volumes. They stay mounted when `runed` stops:
-
-```sh
-findmnt -rn -o TARGET | grep '^/var/lib/rune/' | sort -r | xargs -r -n1 sudo umount
-```
-
-Then check:
-
-```sh
-findmnt -rn -o TARGET | grep '^/var/lib/rune/'
-```
-
-**Stop here if this prints anything.** Something is still mounted, and deleting would empty it.
-
-This deletes the database, the key that encrypts secrets, and every `local` volume on the host, `reclaimPolicy: retain` ones included. Back up anything you want to keep first.
-
-These are the default paths. Check your runefile before the command below deletes it: if it sets `data_dir` or `localVolumeRoot`, delete those directories too.
-
-```sh
-sudo rm -rf --one-file-system /var/lib/rune /etc/rune
-```
-
-## Verify
-
-```sh
-rune version
-runed --version
-sudo systemctl status runed --no-pager
-```
-
-If `runed` won't start, check:
-
-```sh
-sudo journalctl -u runed -n 100 --no-pager
-```
-
-Common issues are covered in [Operations → Configuration](/operations/configuration).
+Read [Upgrades](/operations/upgrades) first. If a server has been crash-looping since you installed it, or was installed with `--edge` by an older script, run the [server installer](#server-install) on it instead: it keeps your configuration and data.

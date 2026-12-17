@@ -10,9 +10,15 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 | Scenario | Path | Notes |
 | --- | --- | --- |
 | Routine `runed` version bump on an existing host | [`scripts/upgrade-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/upgrade-server.sh) | Swaps binaries, keeps file capabilities in step with the unit (see [file capabilities](#the-file-capability-trap)), restarts, rolls back on failure. **Doesn't** touch the systemd unit, runefile, or data dir. |
-| First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit as it is ("Systemd unit exists") and doesn't restart `runed`; to refresh a stale unit see [Refreshing the systemd unit](#refreshing-the-systemd-unit). Through v0.0.1-dev.151, `--edge` runs `setcap` on `runed`, which breaks service addresses and the ingress: clear it with `sudo setcap -r /usr/local/bin/runed; sudo systemctl restart runed` ([rune#419](https://github.com/runestack/rune/issues/419)). |
+| First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit and runefile as they are and restarts `runed`; to refresh a stale unit see [Refreshing the systemd unit](#refreshing-the-systemd-unit). It also repairs an older install that crash-loops, or an older `--edge` install without service addresses. |
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
 | Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-cli.sh) | Doesn't touch `runed`. |
+
+<Note title="Upgrading to v0.0.1-dev.152">
+
+Read [Behaviour changes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.152) first: `clientCert` needs matching SNI and `Host`, the `service` metric label changed, and `rune delete <name>` needs the server upgraded before the CLI. If you ran an older installer a second time on a server with volumes, see "After upgrading" there too.
+
+</Note>
 
 ## Version skew
 
@@ -37,10 +43,10 @@ Pin to the same version on both sides for production.
 
 ## Upgrade `runed` — the script
 
-The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host:
+The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host. It refuses to run if a configuration file is in `/var/lib/rune`, and prints the commands that move it.
 
 ```sh
-VER=v0.0.1-dev.151
+VER=v0.0.1-dev.152
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -51,7 +57,7 @@ What it does:
 2. Notes whether the current `runed` has `cap_net_bind_service` set (via `getcap`).
 3. Backs up the current binaries to `/usr/local/bin/.{rune,runed}.bak`.
 4. Stops `runed`, atomically replaces the binaries, fixes the file capability (below), starts `runed`.
-5. Polls `systemctl is-active` for up to 15s.
+5. Waits up to 60s for `runed` to stay up with its gRPC port listening.
 6. **On verification failure**: restores the backup binaries and restarts. The EXIT trap covers any failure point.
 
 Flags worth knowing:
@@ -67,12 +73,10 @@ The on-disk `/etc/systemd/system/runed.service` is written by `install-server.sh
 
 The `runed` binary itself emits its canonical unit via `runed print-systemd`, and `upgrade-server.sh --refresh-unit` uses that to swap in a current unit during the upgrade.
 
-With a script older than v0.0.1-dev.152, like the one below, add `--skip-caps`. Without it, on a unit that has no `AmbientCapabilities=`, the script sets a file capability on `runed` before it swaps the unit, reports success, and leaves `runed` with no ambient capabilities. From v0.0.1-dev.152, `--refresh-unit` is enough.
-
 ```sh
-VER=v0.0.1-dev.151
+VER=v0.0.1-dev.152
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
-  | sudo bash -s -- --version "$VER" --refresh-unit --skip-caps
+  | sudo bash -s -- --version "$VER" --refresh-unit
 ```
 
 The flow during a `--refresh-unit` run:
@@ -112,7 +116,7 @@ The unit `install-server.sh` writes gives `runed` its capabilities through `Ambi
 If you want to know every step or you're building a custom upgrade flow:
 
 ```sh
-VER=v0.0.1-dev.151
+VER=v0.0.1-dev.152
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -127,10 +131,11 @@ sudo cp /usr/local/bin/runed /usr/local/bin/.runed.bak
 sudo systemctl stop runed
 curl -L -o /tmp/rune.tgz \
   "https://github.com/runestack/rune/releases/download/$VER/rune_linux_${ARCH}.tar.gz"
-sudo tar -C /usr/local/bin -xzf /tmp/rune.tgz rune runed
+sudo tar --no-same-owner -C /usr/local/bin -xzf /tmp/rune.tgz rune runed  # root owns the files
 
-# No setcap: tar drops file capabilities, and the unit's AmbientCapabilities
-# already grants runed what it needs (see the file-capability trap above).
+# tar drops file capabilities. A current unit grants them itself; only an older
+# unit without AmbientCapabilities needs one set, or runed won't start.
+systemctl cat runed | grep '^AmbientCapabilities=' || sudo setcap cap_net_bind_service=+ep /usr/local/bin/runed
 
 sudo systemctl start runed
 runed --version
@@ -142,8 +147,9 @@ sudo systemctl status runed --no-pager | cat
 ## Upgrade the CLI only
 
 ```sh
-VER=v0.0.1-dev.151
-curl -fsSL https://get.runestack.io | sudo bash -s -- --version "$VER" --force
+VER=v0.0.1-dev.152
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
+  | sudo bash -s -- --version "$VER"
 rune version
 ```
 
@@ -180,7 +186,7 @@ The correct flow with the TF module:
 
 ```sh
 # 1. SSH to the droplet and upgrade in place:
-VER=v0.0.1-dev.151
+VER=v0.0.1-dev.152
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 
