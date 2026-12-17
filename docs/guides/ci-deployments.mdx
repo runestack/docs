@@ -110,6 +110,8 @@ It's a hash of the public key, not a secret, so a variable will do:
 gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
 ```
 
+Leave out `--env` if your workflow has no environment.
+
 ```yaml
       - name: Pin the server certificate
         env:
@@ -209,11 +211,19 @@ Sometimes you just want `rune get`, `rune logs`, etc. in CI without a full cast.
   with:
     version: latest
 
-- run: rune get services -n stg
+- run: |
+    : "${RUNED_HOST:?is not set}"
+    printf '%s' "$RUNE_TOKEN" | rune login ci --server "$RUNED_HOST" --token-stdin
+    rune get services -n stg
   env:
-    RUNE_SERVER: ${{ vars.RUNED_HOST }}
-    RUNE_TOKEN:  ${{ secrets.RUNE_TOKEN }}
+    RUNED_HOST: ${{ vars.RUNED_HOST }}
+    RUNE_TOKEN: ${{ secrets.RUNE_TOKEN }}
 ```
+
+The CLI reads the server only from its saved context, so log in first. For a
+server with TLS and a publicly trusted certificate, set `RUNED_HOST` to
+`grpcs://host:7863`; for a self-signed one, see
+[pinning it](#a-server-with-a-self-signed-certificate).
 
 ## Rotation and revocation
 

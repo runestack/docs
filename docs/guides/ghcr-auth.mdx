@@ -223,25 +223,28 @@ and no window in which an expired token can break it. Init steps and the
 
 ## 4. Rotate or revoke
 
-Rotate by issuing a new PAT, then:
+Rotate by issuing a new PAT, replacing the secret and restarting `runed`:
 
 ```bash
-rune admin registry update \
-  --name ghcr \
-  --registry ghcr.io \
-  --type basic \
-  --username "$GITHUB_USER" \
-  --password "$NEW_PAT"
+(umask 077; printf %s "$NEW_PAT" > ghcr.token)
+rune create secret ghcr-credentials -n system \
+  --from-literal=username="$GITHUB_USER" \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+sudo systemctl restart runed
 ```
 
-Revoke at [github.com/settings/tokens](https://github.com/settings/tokens). Existing pulls in flight
-keep their credentials for the lifetime of that pull; new pulls fail
-immediately.
+Until the restart, pulls use the old token. If the entry holds the token itself
+rather than a secret, edit it in the runefile and restart.
+
+Revoke at [github.com/settings/tokens](https://github.com/settings/tokens).
+GitHub then refuses new pulls with that token.
 
 To remove a registry entirely:
 
 ```bash
 rune admin registry remove ghcr
+sudo systemctl restart runed
 ```
 
 ## Per-service registry selection
@@ -269,7 +272,7 @@ fine and pulls exactly as if they were absent.
 | `the credential configured for registry pattern "X" was rejected` | A credential was sent and refused. If `rune admin registry list` has no entry for `X`, it came from an ambient source and `X` is just the image host. | Renew it. If the image is **public**, scope `X` to your private repos or set `imagePullAnonymous: true`. |
 | A **public** image on GHCR fails with `denied` | A host-wide credential is being attached to it and has expired. | [Scope the pattern](#3b-scope-a-credential-to-a-repository-path) or mark the repository anonymous. |
 | `manifest unknown` | Image exists but tag doesn't, or org/name is wrong. | `docker pull` from the same host to confirm. |
-| Works locally, fails on the server | Runed wasn't restarted after a static config change, or the env var (`$GHCR_PAT`) isn't visible to runed. | Use `rune admin registry add` instead of editing the runefile, or restart runed with the env exported. |
+| Works locally, fails on the server | `runed` wasn't restarted after a registry or secret change, or the env var (`$GHCR_PAT`) isn't visible to it. | Restart `runed`, with the variable set for its service if the entry reads one. |
 
 ## See also
 

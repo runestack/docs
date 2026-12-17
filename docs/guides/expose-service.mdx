@@ -45,7 +45,7 @@ Ingress + ACME enabled (edge node) http=:80 https=:443
 acme orchestrator started
 ```
 
-If the ports fail to bind (`permission denied`), either run `runed` as root, give the binary the `cap_net_bind_service` capability, or run in `--dev-mode` for laptop testing.
+If the ports fail to bind (`permission denied`), either run `runed` as root, give the binary the `cap_net_bind_service` capability, or run in `--dev-mode` for laptop testing: it serves `:8080`, and reaches only services on port `8080` or `8443`.
 
 ## Step 2 — add `expose:` to your service
 
