@@ -162,7 +162,7 @@ Release "my-app-prod" → revision 2   (namespace: prod)
   - prune     1  (configmap/old-flags)        ⚠ destructive
 ```
 
-A plan that prunes or adopts prompts for confirmation; pass `--yes` (or run in CI) to skip it. Preview without applying using `--dry-run`.
+A plan that prunes or adopts prompts for confirmation; pass `--yes` to skip it. With no terminal, as in CI, the cast refuses without it. Preview without applying using `--dry-run`.
 
 ## Operate the release
 

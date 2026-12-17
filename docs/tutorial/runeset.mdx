@@ -30,48 +30,49 @@ namespace: myapp
 
 `namespace` is only the default — `runeset.yaml` itself is not templated. Pass `-n dev` / `-n prod` at cast time so each environment lands in its own namespace from the same files.
 
-## 2. A reusable service cast — `casts/web.yaml`
+## 2. A service cast — `casts/web.yaml`
 
-One cast that any HTTP service in your project can reuse. Every knob comes from values:
+One cast per service. Every knob comes from that service's block in the values file:
 
 ```yaml
 service:
-  name: "{{ values:component.name }}"
-  image: "{{ values:registry }}/{{ values:component.name }}:{{ values:app.tag }}"
+  name: "{{ values:web.name }}"
+  image: "{{ values:registry }}/{{ values:web.name }}:{{ values:app.tag }}"
   imagePull: always
-  scale: {{ values:component.scale }}
+  scale: {{ values:web.scale }}
 
   ports:
     - name: http
-      port: {{ values:component.port }}
+      port: {{ values:web.port }}
 
   expose:
-    host: "{{ values:component.host }}"
+    host: "{{ values:web.host }}"
     port: http
-    tls: {{ values:component.tls }}
+    tls: {{ values:web.tls }}
 
-  env: {{ values:component.env }}
-  envFrom: {{ values:component.envFrom }}
-  dependencies: {{ values:component.dependencies }}
+  env: {{ values:web.env }}
+  envFrom: {{ values:web.envFrom }}
+  dependencies: {{ values:web.dependencies }}
 
   health:
     liveness:
       type: http
-      path: "{{ values:component.healthPath }}"
-      port: {{ values:component.port }}
+      path: "{{ values:web.healthPath }}"
+      port: {{ values:web.port }}
       intervalSeconds: 10
       timeoutSeconds: 3
 
   resources:
     cpu:
-      request: "{{ values:component.cpuRequest }}"
-      limit:   "{{ values:component.cpuLimit }}"
+      request: "{{ values:web.cpuRequest }}"
+      limit:   "{{ values:web.cpuLimit }}"
     memory:
-      request: "{{ values:component.memRequest }}"
-      limit:   "{{ values:component.memLimit }}"
+      request: "{{ values:web.memRequest }}"
+      limit:   "{{ values:web.memLimit }}"
 ```
 
-The pattern — one generic cast plus per-component blocks in values — scales to ten components without ten copies of YAML. CI lifts `values.<component>.component` into the top-level `component:` namespace before rendering (we'll see this in [part 4](/tutorial/ci-cd)).
+For another HTTP service, copy the file, change `web.` to its name and give it
+its own block in the values files.
 
 ## 3. Per-environment values
 
@@ -85,20 +86,19 @@ app:
 registry: ghcr.io/your-org/myapp
 
 web:
-  component:
-    name: web
-    host: dev.example.com
-    scale: 1
-    port: 3000
-    healthPath: /healthz
-    tls: { mode: auto }
-    env: { NODE_ENV: production }
-    envFrom: []
-    dependencies: []
-    cpuRequest: "50m"
-    cpuLimit:   "500m"
-    memRequest: "64Mi"
-    memLimit:   "256Mi"
+  name: web
+  host: dev.example.com
+  scale: 1
+  port: 3000
+  healthPath: /healthz
+  tls: { mode: auto }
+  env: { NODE_ENV: production }
+  envFrom: []
+  dependencies: []
+  cpuRequest: "50m"
+  cpuLimit:   "500m"
+  memRequest: "64Mi"
+  memLimit:   "256Mi"
 ```
 
 ### `values/prod.yaml`
@@ -108,27 +108,26 @@ Same shape, real domain and bigger limits:
 ```yaml
 app:
   env: prod
-  tag: ""        # set per release by CI (sha-<short> or v0.1.0)
+  tag: ""        # CI passes the commit's tag with --set
 
 registry: ghcr.io/your-org/myapp
 
 web:
-  component:
-    name: web
-    host: example.com
-    scale: 2
-    port: 3000
-    healthPath: /healthz
-    tls: { mode: auto }
-    env: { NODE_ENV: production }
-    envFrom:
-      - secret:    web-env
-      - configmap: web-config
-    dependencies: []
-    cpuRequest: "100m"
-    cpuLimit:   "1000m"
-    memRequest: "128Mi"
-    memLimit:   "512Mi"
+  name: web
+  host: example.com
+  scale: 2
+  port: 3000
+  healthPath: /healthz
+  tls: { mode: auto }
+  env: { NODE_ENV: production }
+  envFrom:
+    - secret:    web-env
+    - configmap: web-config
+  dependencies: []
+  cpuRequest: "100m"
+  cpuLimit:   "1000m"
+  memRequest: "128Mi"
+  memLimit:   "512Mi"
 ```
 
 `envFrom` references the configmap + secret we create next.
@@ -140,18 +139,20 @@ Non-secret configuration that lives in git as documentation. Apply your real ver
 ```yaml
 configmaps:
   - name: web-config
-    namespace: myapp
     data:
       - { key: NODE_ENV,   value: production }
       - { key: LOG_LEVEL,  value: info }
       - { key: API_URL,    value: "https://api.example.com" }
 ```
 
-Apply:
+Apply, once per environment (`-n prod` for prod):
 
 ```sh
-rune cast infra/runeset/configs.example.yaml
+rune cast infra/runeset/configs.example.yaml --release web-config -n dev --create-namespace
 ```
+
+`--release` is needed: the default name comes from the file name, and a release
+name can't have dots.
 
 ## 5. Secrets — `secrets.example.yaml`
 
@@ -160,7 +161,6 @@ This file documents the **schema only**. Real values land in your secret store a
 ```yaml
 secrets:
   - name: web-env
-    namespace: myapp
     data:
       - { key: DATABASE_URL,   value: "<postgres-uri>" }
       - { key: SESSION_SECRET, value: "<random-32-byte-base64>" }
@@ -170,34 +170,39 @@ secrets:
 Materialise real values via the CLI (preferred — never touches disk):
 
 ```sh
-rune create secret web-env \
+rune create secret web-env -n dev --create-namespace \
   --from-literal=DATABASE_URL="postgres://..." \
   --from-literal=SESSION_SECRET="$(openssl rand -base64 32)" \
   --from-literal=SENTRY_DSN="https://..."
 ```
 
-Once created, secrets are encrypted at rest in `runed`'s BadgerDB. There is no read-API — the only way to consume them is via `envFrom: [{ secret: web-env }]` in your cast. Updating a secret requires a service restart:
+Once created, secrets are encrypted at rest in `runed`'s BadgerDB, and services
+read them via `envFrom: [{ secret: web-env }]`. Reading one back takes
+`rune secret reveal`, which needs its own permission and is audited. After
+changing a value, restart the service:
 
 ```sh
-rune create secret web-env --from-literal=DATABASE_URL='...' --replace
-rune restart web
+rune secret set web-env -n dev DATABASE_URL='...'
+rune restart web -n dev
 ```
 
 See [Secrets & ConfigMaps](/guides/secrets-configmaps) for the full model.
 
 ## 6. First cast, from your laptop
 
-You can deploy now — even before CI is wired up — to prove the runeset works end-to-end.
+You can deploy now, before CI is wired up, to prove the runeset works end-to-end.
+The image has to exist first, so push it once by hand. CI does this from part 4
+on.
 
 ```sh
-# One-time per env: configs + secrets
-rune cast infra/runeset/configs.example.yaml -n dev --create-namespace
-rune create secret web-env --from-literal=DATABASE_URL=... -n dev
+# A GitHub token with write:packages
+echo "$GHCR_PUSH_TOKEN" | docker login ghcr.io -u YOUR_GH_USERNAME --password-stdin
+docker build --platform linux/amd64 -t ghcr.io/your-org/myapp/web:dev apps/web
+docker push ghcr.io/your-org/myapp/web:dev
 
-# Service rollout
 rune cast infra/runeset/casts/web.yaml \
   --values infra/runeset/values/dev.yaml \
-  -n dev
+  --release web -n dev
 ```
 
 Verify:
@@ -215,7 +220,7 @@ If `tls.mode: auto` and DNS points at the Reserved IP from [part 2](/tutorial/te
 | File | Lives in git? | Purpose |
 |------|---------------|---------|
 | `runeset.yaml` | Yes | Bundle metadata. |
-| `casts/web.yaml` | Yes | Service template. One file per component shape. |
+| `casts/web.yaml` | Yes | Service template. One file per service. |
 | `values/dev.yaml`, `values/prod.yaml` | Yes | Per-env knobs. No secrets. |
 | `configs.example.yaml` | Yes | Documents non-secret config keys. |
 | `secrets.example.yaml` | Yes | Documents secret keys (no values). |
