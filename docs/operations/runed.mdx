@@ -69,28 +69,46 @@ Treat the archive like a password. It doesn't have everything, so keep these too
   or from a path outside `/var/lib/rune`. Without it the secrets are lost.
 - Certificate files and other files your runefile names outside the two folders.
 - Cloud disks: back them up with your provider.
+- A token you can log in with: after a restore, only this server's tokens work.
 
 ### Restore
+
+Stop the old server for good first: the two would accept the same tokens and
+could claim the same cloud disks.
 
 On a new server with the same Rune version installed. If the key isn't in the
 archive, put it in place before you start `runed`: without its file `runed`
 [makes a new key](#new-key), and with a key from the environment or from systemd
-credentials no secret works until the variable is set.
+credentials no secret works until the variable is set and `runed` restarted.
 
 ```sh
 sudo systemctl stop runed
 sudo mv /var/lib/rune /var/lib/rune.fresh
 sudo tar --numeric-owner -xzf rune-backup-2026-12-17.tgz -C /
 old_uid=$(stat -c %u /var/lib/rune) old_gid=$(stat -c %g /var/lib/rune)
-sudo chown -R --from="$old_uid" rune /var/lib/rune /etc/rune
-sudo chown -R --from=":$old_gid" :rune /var/lib/rune /etc/rune
+sudo find /var/lib/rune /etc/rune -path '/var/lib/rune/volumes/*/*/*' -prune -o -uid "$old_uid" -exec chown -h rune {} +
+sudo find /var/lib/rune /etc/rune -path '/var/lib/rune/volumes/*/*/*' -prune -o -gid "$old_gid" -exec chgrp -h rune {} +
 sudo systemctl start runed
-rune scale postgres 3 -n prod    # the archive was made at 0
 ```
 
-The two `chown` lines are there because the `rune` user may have another number
-on this server. Your tokens from the old server work again; ones made on the new server
-don't.
+The `find` lines give Rune's files to the `rune` user, which may have another
+number on this server, and leave what's inside the volumes alone. If a service's
+own user has the old number, give its volume's top folder back:
+`sudo chown "$old_uid:$old_gid" /var/lib/rune/volumes/<namespace>/<volume>`.
+
+Log in with a token from the old server. Ones made on the new server don't work
+now.
+
+```sh
+rune context set admin --server localhost:7863 --token-file old.token
+```
+
+If the old server used TLS, also run `rune context trust admin`. Then start the
+services again, as the archive was made at 0:
+
+```sh
+rune scale postgres 3 -n prod
+```
 
 <span id="new-key"></span>
 
@@ -106,11 +124,17 @@ sudo systemctl stop runed
 sudo mv /var/lib/rune/kek.b64 /var/lib/rune/kek.b64.new
 sudo install -o rune -g rune -m 0600 kek.b64 /var/lib/rune/kek.b64    # your old key
 sudo systemctl start runed
-rune delete secret api-token -n prod    # each one created in the meantime
-rune create secret api-token --from-literal=token=VALUE -n prod
+rune secret reveal NAME -n prod    # a secret from before
 ```
 
-`rune get secret <name>` says "secret not found" for one made with the new key.
+That must print the secret. If it doesn't, stop: this is the wrong key. Under a
+wrong key every secret says "secret not found", and `rune delete secret` still
+deletes it. If it does, delete and create again each secret made in the meantime:
+
+```sh
+rune delete secret api-token -n prod
+rune create secret api-token --from-literal=token=VALUE -n prod
+```
 
 ## Logs
 
@@ -189,7 +213,7 @@ Returns 200 when the orchestrator is reconciling. Returns 503 if the store is un
 | Disk fills                        | Reconciler logs errors; new writes fail. Free disk.     |
 | Docker daemon down                | Container ops fail. Process-runtime instances would keep running (no path creates one yet, [rune#362](https://github.com/runestack/rune/issues/362)). |
 | KEK file deleted                  | `runed` starts and [makes a new key](#new-key).         |
-| KEK file corrupt, or `RUNE_MASTER_KEY` empty with `source: env` | `runed` starts, but secrets can't be used until the key is back. |
+| KEK file corrupt or empty, or `RUNE_MASTER_KEY` empty with `source: env` | `runed` starts, but secrets can't be used. Put the key back and restart `runed`. |
 | Runefile value of the wrong type  | Server exits 1 naming the file. Fix the value. See [Runefile errors](/operations/configuration#runefile-errors-and-typos). |
 | Bootstrap token lost              | Recover via local-only `rune admin bootstrap` (only works while root holds no unrevoked token; otherwise see [Recover a lost token](/start/bootstrap#recover-a-lost-token)). |
 
