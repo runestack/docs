@@ -55,7 +55,9 @@ Three rules that keep this tidy:
 ```sh
 mkdir -p myapp/{apps/web,infra/terraform/do,infra/runeset/casts,infra/runeset/values,.github/workflows}
 cd myapp
-git init
+git init -b main
+# an empty repository you have created on GitHub
+git remote add origin https://github.com/your-org/myapp.git
 ```
 
 Add a `.gitignore` that protects the obvious leaks:

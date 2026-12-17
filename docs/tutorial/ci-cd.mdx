@@ -119,7 +119,8 @@ jobs:
               if not before.strip('0'):
                   raise ValueError('no previous commit')
               changed = subprocess.check_output(
-                  ['git','diff','--name-only',before,'HEAD'], text=True).splitlines()
+                  ['git','diff','-z','--name-only','--no-renames',before,'HEAD'],
+                  text=True).split('\0')
               detected = [name for name, comp in sorted(components.items())
                           if any(fnmatch.fnmatch(f, p) for f in changed for p in comp.get('paths', []))]
           except (ValueError, subprocess.CalledProcessError):
@@ -213,9 +214,13 @@ Each component is its own release. Don't add `yes: true`: a deploy should only
 ever touch its own service, and a plan that asks to remove something is worth
 reading.
 
+A push deploys only what that push changed, so a run that fails or is cancelled
+isn't made up by the next one. GitHub cancels a waiting run when a third push
+arrives. In both cases, run the workflow by hand (`gh workflow run deploy.yml`):
+it deploys every component.
+
 To remove a component, an admin runs `rune release delete api -n dev --yes` (and
 you drop it from `deploy-config.yml`). CI keeps working.
-
 
 ## 5. What the workflow does
 
