@@ -33,7 +33,7 @@ observability:
 
 ```sh
 git clone https://github.com/runestack/rune-examples
-rune cast rune-examples/loki/runeset --release loki --create-namespace
+rune cast rune-examples/loki/runeset --release loki -n observability --create-namespace
 ```
 
 Then the `url` is the in-cluster DNS name: `http://loki.observability.rune:3100`. The [runeset's README](https://github.com/runestack/rune-examples/tree/main/loki) covers values (retention, volume size, S3 storage).
