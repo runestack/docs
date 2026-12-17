@@ -34,7 +34,7 @@ A policy file is JSON; YAML is rejected. Resource names are plural.
   "name": "editor-prod",
   "description": "Deploy and run services in 'prod' only",
   "rules": [
-    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "auth", "verbs": ["get"], "namespace": "*" },
     { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" },
     { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
     { "resource": "health", "verbs": ["get"], "namespace": "prod" },
@@ -57,13 +57,15 @@ grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
 
 `$TOKEN` must be an admin token. With TLS on and the self-signed certificate, copy the certificate with `sudo cat /var/lib/rune/tls/server.crt > server.crt`, then replace `-plaintext` with `-cacert server.crt`.
 
-The `auth` rule is what lets the holder run `rune login` and `rune whoami`. Give it no `namespace`.
+A rule without a `namespace`, or with `*`, applies to every namespace. The `auth`
+rule needs that: it is what lets the holder run `rune login` and `rune whoami`,
+and with `"namespace": "prod"` on it both are refused.
 
 | Field       | Notes |
 | ----------- | ----- |
 | `resource`  | `services`, `instances`, `releases`, `secrets`, `configmaps`, `volumes`, `snapshots`, `storageclasses`, `health`, `logs`, `exec`, `audit`, `auth`, or `*`. |
 | `verbs`     | List of verbs or `["*"]`. |
-| `namespace` | Specific namespace or `*` or empty (treated as `*`). |
+| `namespace` | One namespace. Left out, or `*`, means every namespace. |
 
 | Verb           | Allows |
 | -------------- | ------ |
