@@ -213,7 +213,7 @@ One cast or uninstall runs per release at a time. A second `rune cast` or `rune 
 another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); retry when it finishes
 ```
 
-(`an uninstall of …` when the holder is an uninstall.) With `--detach` the lock is held until the background apply finishes. A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
+(`an uninstall of …` when the holder is an uninstall.) With `--detach` the lock is held until the background apply finishes. To end a cast that is in progress, for example one whose service never gets ready, use [`rune release cancel`](/cli/release#release-cancel) (since v0.0.1-dev.154). A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
 
 ## Server-side validation
 

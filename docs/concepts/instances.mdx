@@ -30,6 +30,12 @@ Pending → Starting → Running ──┬──▶ Unhealthy → Stopping → S
                                                    └─▶ (replaced if scale unchanged)
 ```
 
+<Note title="Since v0.0.1-dev.154: after a reboot">
+
+After a reboot every container has stopped. Before the API, the ingress and the dataplane open, `runed` asks Docker once. An instance of this node whose container has ended or is gone becomes `Pending` (reason `ContainerStopped`), its endpoints are withdrawn, and its service shows `Deploying`; the reconciler replaces it as for any failed instance. Up to v0.0.1-dev.153, `rune get` kept showing these instances as `Running`, and the ingress sent visitors to stopped containers, until the service's next reconcile. An ordinary `runed` restart doesn't change running containers. If Docker doesn't answer within 5 seconds, or the disk is full, `runed` starts as before and runs the check once it can. If a reboot hits a stateless service in the middle of a rollout, its dead instances are all replaced at once instead of one by one. Rune sets no Docker restart policy, so nothing starts at boot before `runed`.
+
+</Note>
+
 The reconciler will replace failing instances automatically. Permanent failures (e.g., image pull errors that don't resolve) bubble up to the service status.
 
 ### `Stalled` — stuck in create
