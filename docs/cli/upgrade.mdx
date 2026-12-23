@@ -30,8 +30,17 @@ With no version, the target is the newest release whose assets are fully uploade
 
 1. The CLI resolves the target and its checksums, then asks the server to upgrade itself.
 2. `runed` downloads the tarball, verifies its digest, and hands it to a root-owned systemd unit, which re-verifies it against the release's `checksums.txt`, swaps the binaries and restarts.
-3. The server is checked for the new version, readiness and stability before the upgrade counts as done. If any check fails, the previous binaries are restored.
+3. The server is checked for the new version and readiness. Once it answers ready, the host watches it for a minute (the CLI prints `server: <version> is running; the host watches it for a minute before it keeps it`) and restores the previous binaries at once if `runed` restarts or answers wrongly. If any check fails, the previous binaries are restored.
 4. The CLI watches through the restart, then replaces itself.
+
+A crash later than that minute isn't rolled back by itself. To go back by hand, allow the downgrade on the host within the hour, then upgrade to the previous version:
+
+```sh
+echo <previous> | sudo tee /etc/rune/allow-downgrade
+rune upgrade <previous>
+```
+
+If the API doesn't answer, run `upgrade-server.sh --version <previous>` on the host instead ([Upgrades](/operations/upgrades)).
 
 The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishes or rolls back on the host either way.
 
