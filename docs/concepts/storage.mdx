@@ -227,6 +227,27 @@ conformance suite live in
 [`pkg/storage/driver`](https://github.com/runestack/rune/tree/dev/pkg/storage/driver)
 in the Rune repo.
 
+<span id="cloud-disk-permission-denied"></span>
+
+## Cloud disks fail with "Permission denied"
+
+On a server set up with `install-server.sh`, writable volumes of the cloud drivers (`do-volume`, `aws-ebs`, `gce-pd`, `hcloud-volume`) don't mount from v0.0.1-dev.148 to v0.0.1-dev.153. `runed` runs as the user `rune`, which may not open the disk, so the check before the mount fails and the instance doesn't start:
+
+```text
+blkid: error: /dev/sdb: Permission denied
+```
+
+Nothing is written, so no data is at risk. Local volumes aren't affected, nor are servers whose unit runs `runed` as root, such as those from the published Terraform modules. Give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
+
+```sh
+sudo mkdir -p /etc/systemd/system/runed.service.d
+printf '[Service]\nSupplementaryGroups=disk\n' | sudo tee /etc/systemd/system/runed.service.d/disk.conf
+sudo systemctl daemon-reload
+sudo systemctl restart runed
+```
+
+The installer's unit already sets `SupplementaryGroups=docker`; systemd adds the groups of the drop-in to that list. Restarting `runed` pauses new connections to your services for a few seconds ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)).
+
 ## Topology
 
 Driver `Provision` requests carry topology labels for placement-aware backends:
