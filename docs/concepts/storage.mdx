@@ -272,6 +272,8 @@ Nothing is written, so no data is at risk. Local volumes aren't affected, nor ar
 
 **From v0.0.1-dev.154 this no longer happens:** `runed` takes over the one device it opens, for the check and the format, and gives it back afterwards, so the `disk` group isn't needed. After you have updated the server, run `rune restart <service> -n <namespace>` once for each service whose volume failed to mount: an instance that has been failing for about 12 minutes (six attempts) has stopped trying and doesn't start again by itself. If you added the `disk` group as below, you can take it out again after the update: delete `/etc/systemd/system/runed.service.d/disk.conf`, then `sudo systemctl daemon-reload` and `sudo systemctl restart runed`.
 
+If the error says `runed` needs `CAP_CHOWN`, the server's unit is older than the current one: run `upgrade-server.sh --refresh-unit` ([Upgrades](/operations/upgrades)) to write the current unit, which has it. A drop-in that sets `AmbientCapabilities` still overrides it.
+
 Up to v0.0.1-dev.153, give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
 
 ```sh
