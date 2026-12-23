@@ -155,7 +155,7 @@ These secrets are built from others outside the release, and use their current v
 | `-n, --namespace` | from context | |
 | `--to`            | see below | Revision to roll back to. |
 | `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the package, its secrets or an ownership conflict would stop the rollback, but doesn't check that you may apply it. |
-| `--yes`           | false     | Apply a plan that prunes without asking. Needed without a terminal only if the plan deletes something. |
+| `--yes`           | false     | Apply a plan that prunes or adopts without asking. Without a terminal, such a plan needs it. |
 
 Without `--to` it picks the last different revision that deployed before the
 current one. After a rollback, it steps back from the revision that was restored.
@@ -172,7 +172,8 @@ It asks for `--to`:
 - when the current contents were deployed before. That is so after casts that went
   back to an earlier version (v1, v2, v1, v2), after a rollback that isn't
   recorded as one (from an older CLI or server, or a second rollback on an older
-  server), and after a rollback. Rune can't tell which, so it refuses, names two
+  server), and after a rollback to contents that were also deployed earlier. Rune
+  can't tell which, so it refuses, names two
   revisions and says which `--to` to pass in each case. Casting the old version
   again leads to this too: `--to` is the way through.
 
