@@ -96,7 +96,12 @@ and `rune get events` shows `InitStepSkipped` with the reason:
 - **Several `freshVolume` steps on one volume:** up to dev.152 only the first
   ran. On a new volume they all run now.
 - **Going back to dev.152** brings the old behaviour back. Don't delete and cast a
-  service that has `freshVolume` steps there if you need its data.
+  service that has `freshVolume` steps there if you need its data. dev.152 also
+  skips a `freshVolume` step that dev.153 skipped, or refused to start the
+  service for, even after you empty the volume. And it runs a `fileMissing` step
+  again if its file is in a closed folder: don't go back while a service says
+  "can't tell whether …". If such a step could erase data, change it first: use
+  `always`, and let the step check for itself and end early if the data is there.
 
 </Warning>
 
@@ -150,8 +155,9 @@ says why:
 init step "seed" failed: can't tell whether /var/lib/postgresql/data/pgdata/PG_VERSION exists in volume nq/data-pgx-0, and the step could erase data there if it does: runed isn't allowed to read /var/lib/rune/volumes/nq/data-pgx-0/pgdata. Let its group read it for the next attempt: chgrp rune /var/lib/rune/volumes/nq/data-pgx-0/pgdata && chmod g+rx /var/lib/rune/volumes/nq/data-pgx-0/pgdata. If it is Stalled by then, run: rune restart pgx -n nq. Don't go back to an older version of runed before that: it would run the step
 ```
 
-The message is in the service's reason, `rune get events` and the `runed` log. Do
-what it says: let the group `rune` read the folder, and Rune tries again by
+The message is in `rune get events` (`InitStepFailed`) and in the `runed` log; the
+service itself only shows `Restarting`. `runed` opens a closed volume root by
+itself, so the message only comes for a folder inside the volume. Do what it says: let the group `rune` read the folder, and Rune tries again by
 itself. Run `rune restart <service> -n <namespace>` if the instance is already
 `Stalled`. Don't use `chmod o+rx`: Postgres can refuse to start if everybody may
 read its data folder.
