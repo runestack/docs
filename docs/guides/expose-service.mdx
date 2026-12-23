@@ -82,6 +82,8 @@ NAMESPACE  SERVICE  HOST             TLS   CERT  EXPIRES
 default    api      api.example.com  acme  -     -
 ```
 
+The `SERVICE` column shows the service's name from v0.0.1-dev.154; up to v0.0.1-dev.153 it shows the service's ID.
+
 Watch the `runed` log instead. A successful order logs `acme cert issued` for the host, usually within 10–30 seconds; a failed one logs `acme issuance failed` with the error. Step 4 confirms it from the outside.
 
 A failed issuance is retried with exponential backoff, starting at 30 seconds and capped at one hour. A certificate that is already stored keeps serving while a renewal is retried, until it expires, so a temporary issuance error doesn't cause an outage.
