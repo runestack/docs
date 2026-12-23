@@ -69,11 +69,14 @@ networkPolicy:
         - cidr: 10.8.0.0/24        # your VPN or office range: the callers' own addresses
         - service: web             # every service that uses this one
         - cidr: 10.96.0.0/16       # public visitors and programs on the node; your cluster_cidr
+        - cidr: 172.30.0.0/24      # containers Rune didn't start: the range of their own Docker network
 ```
+
+**Containers that Rune didn't start can be refused too:** on a `macvlan` network, on a bridge that also has a network card or a dummy interface, or when the node's default route goes through a container, such as a VPN. Put those containers on a Docker network of their own and add its range as a `cidr`, as in the last line above. Don't use the range of Docker's default network: Rune's services are on it, and every service would get in.
 
 **List everyone else who uses the service as well:** once it has an ingress rule, only what its rules list gets in. For most public services that includes their visitors, who come through Rune's ingress from a service address. Without the `cluster_cidr` line, all of them get a `502`, unless the exposed port's `port` or `targetPort` is 80 or 443. Programs on the node need it too. To let in only some visitors, use [`expose.allowCidrs`](/guides/expose-service).
 
-After the update, `runed` logs a warning for a refused caller with the rule to add. It logs up to 20 callers a minute for each port of a service; `rune_policy_drops_total` counts them all. Before you update, `sudo tcpdump -ni eth0 dst net 10.96.0.0/16` on the node shows machines that use service addresses (your interface and `cluster_cidr`); the first address on a line is the caller.
+After the update, `runed` logs a warning for a refused caller with the rule to add. It logs up to 20 callers a minute for each port of a service; `rune_policy_drops_total` counts them all. Before you update, `sudo tcpdump -ni eth0 dst net 10.96.0.0/16` on the node shows machines that use service addresses (your interface and `cluster_cidr`); the first address on a line is the caller. It doesn't show ports you forward yourself: `sudo iptables -t nat -S | grep -F 10.96.` lists those.
 
 </Note>
 
@@ -136,7 +139,7 @@ rune lint api.yaml
 
 From v0.0.1-dev.153, `rune lint` and `rune cast` refuse mistakes in the `networkPolicy` and `expose` blocks that used to be dropped quietly and leave the service more open than intended. A refused file is refused whole: the other services in it aren't cast either.
 
-- **An unknown key**, at any level of either block: `ingres:` for `ingress:`, a rule-level `port:` for `ports:`, a bad key under `expose.clientCert` or `expose.allowCidrs`.
+- **An unknown key**, at any level of either block: `ingres:` for `ingress:`, a rule-level `port:` for `ports:`, a bad key under `expose.clientCert`, or a misspelled `allowCidrs` itself (it is a list of ranges, without keys).
 - **An empty `ingress: []` or `egress: []`.** It restricts nothing, as if the block were left out. To leave a service open, omit the block; to restrict it, list who may connect. There is no way to say "allow no one" yet.
 - **A peer that mixes `cidr` with `service`, `namespace` or `serviceSelector`.** Only the `cidr` took effect. Write them as two peers.
 
@@ -145,7 +148,7 @@ Service "typo" (ns="default") at line 2: validation errors:
 unknown field 'ingres' in networkPolicy at line 8
 ```
 
-The check runs in the CLI, so update the CLI everywhere you cast, CI included: an older one still lets these through. Stored services keep running; the check applies the next time you cast the source. A rollback or a cast of an old version that has one of these mistakes is refused the same way.
+The check runs in the CLI, so update the CLI everywhere you cast, CI included. An older CLI still lets an unknown key and an empty list through; a dev.153 server refuses a peer that mixes `cidr` with `service`, whatever CLI sent it. Stored services keep running; the check applies the next time you cast the source. A rollback or a cast of an old version that has one of these mistakes is refused the same way.
 
 It does **not** compile or display your network policy — there is no offline policy compile check today. To see how the agent actually reads a policy you have to cast it and then ask the server, which is the next section.
 
@@ -164,7 +167,7 @@ ingress rules:
 
 <Note title="v0.0.1-dev.153 prints the service's ID, not its name">
 
-In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. The peer lines are right. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
+In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. The peer lines are only right if the CLI and the server are both updated: an older CLI shows `ns=*` for the peers of a dev.153 server, and a newer CLI shows the new meaning for an older server. The list also shows services whose policy has no rules in one direction. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. The peer lines are right. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
 
 </Note>
 
