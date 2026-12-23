@@ -65,7 +65,7 @@ rune admin service create dashboard \
 
 | Flag             | Notes                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------- |
-| `--namespace`    | Pin granted permissions to this namespace. Omit for cluster-wide.                           |
+| `--namespace`    | Pin granted permissions to this namespace. Omit for cluster-wide; from v0.0.1-dev.153 an empty value is refused. |
 | `--permissions`  | One or more of `cast`, `read`, `admin` (comma-separated, default `cast`).                   |
 | `--ttl`          | Token lifetime (e.g. `720h`). Days aren't supported. Omit for no expiry.                    |
 | `--description`  | Free-text description (shown in `admin token list`).                                        |
@@ -117,7 +117,24 @@ Policy file (JSON; YAML is rejected):
 }
 ```
 
-`rune admin policy get` prints nothing through v0.0.1-dev.152, and `policy list` shows names only. To see the rules, [check the result](/concepts/identity-rbac#policy-schema) with `grpcurl`.
+`rune admin policy get <name>` prints the rules from v0.0.1-dev.153, with their scope: a rule that applies everywhere reads **all namespaces**. Through v0.0.1-dev.152 it prints nothing; to see the rules there, [check the result](/concepts/identity-rbac#policy-schema) with `grpcurl`. `policy list` shows names only. If a rule reads "all namespaces" where you meant one, correct the file and run `create` again: it overwrites the stored policy.
+
+<span id="policy-files-are-strict"></span>
+
+From v0.0.1-dev.153 the file is read strictly. `rune admin policy create` refuses, naming the problem:
+
+- an unknown or misspelled field, such as `namepsace`: a policy file accepts only `name`, `description` and `rules` (each rule: `resource`, `verbs`, `namespace`). That includes `comment`, `$schema`, `apiVersion` and `kind`, and capitalised keys such as `Name` or `Rules`;
+- anything after the first JSON object;
+- a rule with `"namespace": ""` or `null`. Leave `namespace` out, or write `"*"`, to mean every namespace;
+- text that isn't UTF-8 (a byte-order mark at the start is stripped).
+
+```text
+parse policy file pol.json: proto: (line 1:65): unknown field "namepsace" (a policy file accepts only name, description, and rules (each rule: resource, verbs, namespace))
+```
+
+Up to and including v0.0.1-dev.152 a misspelled field was dropped without a word. If you wrote policies on those versions, run `rune admin policy get` on them from dev.153 on and look for "all namespaces" where you meant one namespace.
+
+A policy that you read back with the dashboard's JSON API has `"namespace": ""` on a cluster-wide rule; drop it or write `"*"` before you submit it again. The `id` and `builtin` fields it carries are accepted.
 
 Built-in policies (`root`, `admin`, `readwrite`, `readonly`, `cast`) are seeded automatically and cannot be modified or deleted.
 
