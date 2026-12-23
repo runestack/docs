@@ -157,8 +157,16 @@ Leave out `--env` if your workflow has no environment.
 
 ### Namespaces
 
-The `namespace` input is `-n`. With the CLI at v0.0.1-dev.154 the cast is refused if a file
-[names a different one](/concepts/namespaces#upgrading-to-dev-154). The Action installs the latest CLI and has no inputs for `--override-namespace` and `--move` yet. Until it has them, make `namespace:` in the files match the input, remove it from the files, or use `{{ context:namespace }}`; and pin `version:` until you have checked a cast with the new CLI. While CI is pinned to an older CLI, no cast may follow the files' namespaces: use `--override-namespace` with the namespace the release is in, or keep the files matching.
+The `namespace` input is `-n`: the namespace of the release, and of resources that don't name one. With the CLI at v0.0.1-dev.154 the cast fails if a file [names a different one](/concepts/namespaces#upgrading-to-dev-154), and nothing is applied. The Action installs the latest CLI unless you pin `version:`, so a workflow can start failing without a change on your side. Either:
+
+- leave `namespace` out of the files, or write `namespace: "{{ context:namespace }}"`, to deploy the same files to several namespaces; or
+- set `override-namespace: true` to put every resource in `namespace`, as before. Existing releases then stay where they are.
+
+`move: true` lets resources move to another namespace: the old ones are deleted, volumes included, and their data isn't moved. Both inputs need the Action release that has them (rune-cast-action v1, with [PR 3](https://github.com/runestack/rune-cast-action/pull/3)) and the CLI at v0.0.1-dev.154.
+
+If you don't set `namespace`, the one in `runeset.yaml` counts too. A release that is already in `default` makes the cast fail and say how to keep it there.
+
+If you pin an older `version:`, raise it when the server gets v0.0.1-dev.154: the older CLI still ignores the namespaces in your files, and the server refuses a cast that would move resources because of that. While you are pinned, the CLI puts everything in `namespace`, so that must be the namespace the release is in, whatever the files say.
 
 ### Removing a service
 
