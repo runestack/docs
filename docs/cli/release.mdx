@@ -155,7 +155,7 @@ These secrets are built from others outside the release, and use their current v
 | `-n, --namespace` | from context | |
 | `--to`            | see below | Revision to roll back to. |
 | `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the package, its secrets or an ownership conflict would stop the rollback, but doesn't check that you may apply it. |
-| `--yes`           | false     | Apply a plan that prunes without asking. Needed when there is no terminal. |
+| `--yes`           | false     | Apply a plan that prunes without asking. Needed without a terminal only if the plan deletes something. |
 
 Without `--to` it picks the last different revision that deployed before the
 current one. After a rollback, it steps back from the revision that was restored.
@@ -169,8 +169,12 @@ It asks for `--to`:
 
 - after a rollback that hasn't finished;
 - on an uninstalled release, to install it again;
-- when an older CLI or server may have made a rollback it didn't record. With an
-  older server, this can happen on a second rollback.
+- when the current contents were deployed before. That is so after casts that went
+  back to an earlier version (v1, v2, v1, v2), after a rollback that isn't
+  recorded as one (from an older CLI or server, or a second rollback on an older
+  server), and after a rollback. Rune can't tell which, so it refuses, names two
+  revisions and says which `--to` to pass in each case. Casting the old version
+  again leads to this too: `--to` is the way through.
 
 **What you can roll back to.** A revision cast from a package: a `.runeset.tgz`
 file that is still at its path, an `https` URL or GitHub. A relative path is
@@ -182,7 +186,8 @@ recorded in full, so a rollback can't download a package that needs them.
 
 **Secrets.** The release's own secrets go back to their contents at that
 revision. Secrets built from secrets outside the release use the current values.
-The command lists both.
+The command lists both. Reading the secrets built from outside the release needs
+`secrets:reveal`.
 
 **Permission.** A revision with values, including a package's own values file,
 needs `releases:reveal` to read them. Of the built-in policies, `admin` and
@@ -280,8 +285,8 @@ this command deleted nothing: --keep-volumes can't keep volumes that services ma
   rune volume detach data-kv-0 -n nq
 ```
 
-It also refuses if the release is deleted already, because nothing can be kept
-then (with `--purge` it only removes the record). Either the CLI or the server on
+Without the flag, the data of those volumes is deleted, as before. It also refuses
+if the release is deleted already, because nothing can be kept then (with `--purge` it only removes the record). Either the CLI or the server on
 v0.0.1-dev.153 is enough to get the refusal; only with v0.0.1-dev.152 or older on
 both sides are the volumes still destroyed.
 

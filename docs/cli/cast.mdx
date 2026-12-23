@@ -80,7 +80,8 @@ with `EOF` ([rune#477](https://github.com/runestack/rune/issues/477)).
   `@ref` it uses the branch `main`; if the default branch has another name, give
   the ref.
 - **Limits:** a download can be up to 100 MiB, and stops after 30 seconds without
-  receiving anything or an hour in all. Any package, a local one too, can
+  receiving anything or an hour in all. From GitHub, the 100 MiB and the 1 GB
+  below cover the whole repository, not only the runeset. Any package, a local one too, can
   unpack to at most 1 GB and 10,000 files and directories, and can't have links
   in `casts/` or `values/`. Rendering stops after 64 MiB of text, read and
   written together; includes and YAML aliases multiply it.
