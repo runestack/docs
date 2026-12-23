@@ -221,6 +221,7 @@ service:
       - from:
           - cidr: 10.96.0.0/16         # the ingress and programs on the node; your cluster_cidr
           - service: bastion
+            namespace: default
         ports: [http]
 ```
 
