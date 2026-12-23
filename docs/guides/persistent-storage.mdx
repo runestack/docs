@@ -102,7 +102,7 @@ replica with stable per-ordinal names.
 
 Up to and including v0.0.1-dev.152, a failed liveness check can leave two
 instances writing to one `claimTemplate` volume.
-[Raise the threshold](/guides/health#failed-liveness-checks-and-volumes) until you update.
+Fixed in v0.0.1-dev.153. Until you update, [raise the threshold](/guides/health#failed-liveness-checks-and-volumes).
 
 </Warning>
 
@@ -143,6 +143,10 @@ The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
 volumes — they stay `Available` so a future scale-up reattaches the same
 data. Deleting the service is different: see [Cleaning up](#cleaning-up).
+
+From v0.0.1-dev.153, scaling down removes the highest-numbered replicas first,
+healthy or not, so make sure replica 0 is healthy before you scale to 1. If it
+is failing, the healthy ones are removed and only it stays.
 
 ## 4. Snapshot a volume
 
