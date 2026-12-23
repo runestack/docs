@@ -248,6 +248,8 @@ sudo systemctl restart runed
 
 The installer's unit already sets `SupplementaryGroups=docker`; systemd adds the groups of the drop-in to that list. Restarting `runed` pauses new connections to your services for a few seconds ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)).
 
+Then run `rune restart <service> -n <namespace>` for each service that uses a cloud volume. An instance that has been failing for more than about 12 minutes has stopped trying, and restarting `runed` doesn't change that. Restarting one that still tries does no harm.
+
 ## Topology
 
 Driver `Provision` requests carry topology labels for placement-aware backends:
