@@ -169,7 +169,7 @@ A `Snapshot` is a point-in-time copy of one volume:
 
 Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
 
-**A `local` snapshot of a database isn't a backup.** On a server installed with `install-server.sh`, a snapshot of a volume whose files belong to another user, such as Postgres's, fails with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540), since v0.0.1-dev.152); and if `runed` may read the files, they belong to `runed`'s user after a restore, so the container may not be able to write them. Use the database's own dump, such as `pg_dump` ([how](/guides/persistent-storage#back-up-and-restore-postgres)). Cloud disks don't have the permission problem.
+**A `local` snapshot of a database isn't a backup.** On a server installed with `install-server.sh`, a snapshot of a volume whose files belong to another user, such as Postgres's, fails with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540)); and if `runed` may read the files, they belong to `runed`'s user after a restore, so the container may not be able to write them. Use the database's own dump, such as `pg_dump` ([how](/guides/persistent-storage#back-up-and-restore-postgres)). Cloud disks don't have the permission problem.
 
 ```sh
 rune snapshot create web-data --name web-data-2025-11-15 -n prod
@@ -202,7 +202,7 @@ rune volume restore web-data-restored \
   --storage-class local
 ```
 
-The `local` driver implements snapshots as filesystem copies (`cp -a`).
+The `local` driver implements snapshots as filesystem copies, without the files' owners.
 `local-host` does not support snapshots; the API rejects the write up-front.
 `do-volume` uses DigitalOcean's snapshot API, `aws-ebs` uses the EBS
 snapshot API, and `gce-pd` uses GCE disk snapshots. `hcloud-volume` does

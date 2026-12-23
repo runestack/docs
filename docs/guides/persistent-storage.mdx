@@ -155,8 +155,7 @@ is failing, the healthy ones are removed and only it stays.
 On a server installed with `install-server.sh`, `runed` runs as the user `rune`
 and can't read files that belong to another user, such as a Postgres data
 directory. A `local` snapshot of such a volume ends in `Failed` with "permission
-denied" ([rune#540](https://github.com/runestack/rune/issues/540), since
-v0.0.1-dev.152), also at scale 0. If `runed` may read the files, the snapshot
+denied" ([rune#540](https://github.com/runestack/rune/issues/540)), also at scale 0. If `runed` may read the files, the snapshot
 works, but after a restore the files belong to `runed`'s user, and the container
 may not be able to write them. The `local` driver also copies the files while
 the database is writing, so a restored copy may not start.
@@ -178,7 +177,7 @@ rune snapshot get web-data-2025-11-15 -n prod
 
 Snapshot drivers vary:
 
-- `local` — filesystem copy (`cp -a`). Synchronous.
+- `local` — copies the files, without their owners. Synchronous.
 - `do-volume` — DigitalOcean snapshot API.
 - `aws-ebs` — EBS snapshot API (`CreateSnapshot` / `DeleteSnapshot`).
 - `gce-pd` — GCE disk snapshots (`disks.createSnapshot` / `snapshots.delete`).
