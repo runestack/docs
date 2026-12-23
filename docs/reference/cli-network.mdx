@@ -94,12 +94,26 @@ rune get netpolicy <service> [-n <namespace>] [-o table|json|yaml]
 
 ```text
 $ rune get netpolicy api -n default
-service:   default/api
-policy:    default/api
+service: default/a7e8468c-d380-4c1d-8ef3-b688e20136b9
+policy:  a7e8468c-d380-4c1d-8ef3-b688e20136b9
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.8.0.0/24] ports=[http]
+  [0] peers=[service=web ns=default scope=same-node service=worker ns=jobs scope=same-node cidr=10.8.0.0/24 scope=any] ports=[http]
 ```
+
+Without a service name, `rune get netpolicy [-n <namespace> | -A]` lists the services that have a policy, with the number of rules in each direction:
+
+```text
+$ rune get netpolicy -n default
+NAMESPACE       SERVICE                                INGRESS         EGRESS
+default         a7e8468c-d380-4c1d-8ef3-b688e20136b9   1 rule(s)       0 rule(s)
+```
+
+<Note title="v0.0.1-dev.153 prints the service's ID, not its name">
+
+In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. The peer lines are right. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
+
+</Note>
 
 `service ... no policy (open)` means the service has no `networkPolicy` block yet. As soon as one is present, the relevant direction flips to default-deny. See [default-deny semantics](/guides/network-policy/#default-deny-opt-in-per-service).
 
