@@ -25,25 +25,26 @@ If you want the operational view first, see
 ## 1. The minimal shape
 
 ```yaml
-apiVersion: v1
-kind: Service
-metadata:
+# tb.yaml
+service:
   name: tb
-spec:
   image: ghcr.io/tigerbeetle/tigerbeetle:0.16.11
-  command: ["tigerbeetle"]
+  command: /tigerbeetle
   args: ["start", "--addresses=0.0.0.0:3000", "/data/0_0.tigerbeetle"]
+  scale: 1
+  securityContext:
+    seccompProfile: { type: Unconfined }   # see section 7
   volumes:
     - name: data
       mountPath: /data
       claimTemplate:
-        spec:
-          storageClassName: local
-          capacity: "1Gi"
+        storageClassName: local
+        size: 2Gi
+        accessMode: ReadWriteOnce
   initSteps:
     - name: format
       image: ghcr.io/tigerbeetle/tigerbeetle:0.16.11
-      command: tigerbeetle
+      command: /tigerbeetle
       args:
         - "format"
         - "--cluster=0"
@@ -55,14 +56,11 @@ spec:
 Cast it:
 
 ```sh
-$ rune cast examples/init/tigerbeetle.yaml
+$ rune cast tb.yaml
     ▶ init step "format" on tb-0
     ✓ init step "format" on tb-0 succeeded
 ✓ tb is Running
 ```
-
-The full example lives at
-[examples/init/tigerbeetle.yaml](https://github.com/runestack/rune/blob/main/examples/init/tigerbeetle.yaml).
 
 <span id="2-when-does-a-step-run-runif"></span>
 
@@ -90,21 +88,71 @@ mount with `runIf.volume`:
 ```yaml
 volumes:
   - name: data
-    mountPath: /var/lib/postgresql/data
+    mountPath: /var/lib/app
     claimTemplate:
-      spec:
-        storageClassName: local
-        capacity: "10Gi"
+      storageClassName: local
+      size: 10Gi
+      accessMode: ReadWriteOnce
 initSteps:
-  - name: seed-schema
-    image: postgres:16
-    command: psql
-    args: ["-f", "/seed/schema.sql"]
+  - name: seed
+    image: ghcr.io/example/app:1.0.0
+    command: /app/seed       # writes /var/lib/app/.seeded when done
     runIf:
       type: fileMissing
       volume: data
-      path: /var/lib/postgresql/data/.seeded
+      path: /var/lib/app/.seeded
 ```
+
+<span id="filemissing-closed-folder"></span>
+
+<Warning title="fileMissing can run again on existing data">
+
+Up to and including v0.0.1-dev.152, a `fileMissing` step runs although the file
+is there, at any start, if `runed` isn't allowed to read the folder
+([rune#557](https://github.com/runestack/rune/issues/557)). On a normal install
+`runed` runs as the user `rune`, and databases such as Postgres close their data
+folder to everyone else. A step that formats or loads data then does it again, on
+live data.
+
+Don't point `fileMissing` at such a folder. Let the step check inside the
+container before it changes anything (the image needs a shell):
+
+```yaml
+initSteps:
+  - name: seed
+    image: postgres:16        # required; here, the service's own
+    command: sh
+    args:
+      - -c
+      - |
+        dir="${PGDATA:?}"                     # Postgres: its data folder
+        ls "$dir" >/dev/null || exit 1        # can't look: stop, don't guess
+        [ -e "$dir/PG_VERSION" ] && exit 0    # a file your data already has
+        exec /app/seed                        # what the step ran before
+    runIf:
+      type: always
+```
+
+For other databases, set `dir` to the real data folder. If it names another
+existing folder, the step runs on live data.
+
+- Check for a file that exists only once the data does: `PG_VERSION` for
+  Postgres.
+- `ls` the folder that holds that file. With `PGDATA` in a subfolder, that's the
+  subfolder; a new volume doesn't have it yet, so the step stops there too.
+- Leave no file of your own in a database's data folder: `initdb` then fails on
+  the first start, and Postgres restarts over and over.
+- To switch a service that's already running, cast without `--atomic`, and don't
+  roll back to the old version: a rollback brings the old step back, and it runs
+  again.
+- If the check stops the step, the database stays down, because the old container
+  is already gone. The service shows only `LaunchFailed` and
+  `rune logs --init-step` shows nothing; the reason is in
+  `sudo journalctl -u runed`. If it stays down after you cast the corrected
+  file, run `rune restart <service>`.
+- A step that fails halfway is repeated, so it must be safe to repeat.
+
+</Warning>
 
 `runIf.path` is the path **as the container sees it**, not a path
 relative to the volume root — so it has to sit under the `mountPath` of
@@ -112,7 +160,7 @@ a volume the step mounts. Rune translates it to the host side for you.
 A path outside every mounted volume is rejected at `rune cast`:
 
 ```
-initSteps[0] (seed-schema): runIf.path "/data/.seeded" is outside the mounted parent volume "data"
+initSteps[0] (seed): runIf.path "/data/.seeded" is outside the mounted parent volume "data"
 ```
 
 ## 3. Retries and timeouts
@@ -128,7 +176,7 @@ cast-level `--timeout` still wraps the whole sequence.
 ```yaml
 initSteps:
   - name: format
-    command: tigerbeetle
+    command: /tigerbeetle
     args: [...]
     timeout: 2m
     restartPolicy: Never
@@ -213,7 +261,7 @@ or add Linux capabilities. TigerBeetle's `format` uses
 recent async runtimes have similar requirements.
 
 ```yaml
-spec:
+service:
   securityContext:
     seccompProfile: { type: Unconfined }
   initSteps:
@@ -275,8 +323,11 @@ its own keys:
 - **Volumes / SecretMounts / ConfigmapMounts**: a `nil` slice (the
   default) inherits all parent mounts. An empty non-nil slice mounts
   none. Naming a parent mount restricts the step to that subset.
-- **Env / EnvFrom**: merged on top of the parent env; step-local keys
-  win on conflict.
+- **Env / EnvFrom**: a step inherits the parent's, and plain values in its
+  own `env` win on conflict. A `{{ secret: … }}` or `{{ configmap: … }}`
+  reference in a step's `env` isn't resolved, and its own `envFrom` is
+  ignored ([rune#524](https://github.com/runestack/rune/issues/524)). Put
+  references in the service's `env` or `envFrom`.
 - **Resources**: a step-level block fully replaces the parent's. Init
   for databases is often heavier than steady state; budget for it.
 - **SecurityContext**: inherited from the parent if the step omits
@@ -296,9 +347,9 @@ Anything not listed here is copied from the parent verbatim.
   intended behaviour.
 - **Side-effecting outside the volume.** If your step writes to an
   external system (an S3 bucket, a config server), `freshVolume`
-  cannot prove the work is done. Use `fileMissing` against a marker
-  file the step itself writes, or accept that `always` will run on
-  every restart.
+  cannot prove the work is done. Use `runIf.type: always` and have the
+  step check for itself whether the work is done, or see the
+  [warning about `fileMissing`](#filemissing-closed-folder) first.
 - **Process runtime + `image`**. The validator rejects this at cast
   time with a clear message. There is no image registry resolver in
   the process runner.

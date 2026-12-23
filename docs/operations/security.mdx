@@ -29,6 +29,9 @@ Since v0.0.1-dev.149. Before that, `server.tls` and the CLI's pinning don't exis
 
 ### Connecting the CLI over TLS
 
+On a new server with TLS already on, the CLI has to trust the certificate
+[before `rune admin bootstrap`](/start/bootstrap#tls-bootstrap) works.
+
 A self-signed certificate has no CA to verify against, so the CLI pins the certificate's **SPKI fingerprint** (`sha256:<hex>`) instead of checking the host name or chain. The fingerprint survives certificate renewal as long as the key does. `runed` logs it at startup:
 
 ```text

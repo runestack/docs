@@ -215,7 +215,7 @@ That's it. You have a single-droplet Rune cluster with:
 For real production traffic:
 
 1. **Firewall.** Open `:80` and `:443` to the world, restrict `:7863`/`:7861` (gRPC API and dashboard) to your management IPs.
-2. **Backups.** `data_dir` (`/var/lib/rune`) is the source of truth — snapshot it nightly.
+2. **Backups.** [Back up](/operations/runed#data-directory) `data_dir` (`/var/lib/rune`) and `/etc/rune` nightly, and dump databases with their own tool: a file copy of a running database isn't a backup. Treat the archive like a password.
 3. **Metrics.** Expose `:9100` to your scraper only (bind it to a private interface, or front it with a tunnel).
 4. **Tokens.** Create a token for each person ([Bootstrap & first user](/start/bootstrap)), including an admin one for yourself. Log in with it, then revoke the bootstrap token: `rune admin token list --json` shows its `id` (description `bootstrap-admin`), and `rune admin token revoke --id <token-id>` revokes it.
 5. **Image registries.** Configure private-registry auth via `rune admin registry add`, then restart `runed`, if you're pulling from a private repo.

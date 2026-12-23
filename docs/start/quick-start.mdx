@@ -46,6 +46,8 @@ mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
+Create `~/.rune` first. If the write fails, the one-time mint is already spent and the token is lost ([rune#436](https://github.com/runestack/rune/issues/436)).
+
 Output:
 
 ```

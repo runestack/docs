@@ -35,7 +35,7 @@ defaults:
     tag: "1.2.0"
 ```
 
-`name` doubles as the default release name, `namespace` as the default target namespace (`-n` overrides it), and `defaults` seeds the values map at the lowest precedence.
+`name` doubles as the default release name, `namespace` is meant as the default target namespace but is currently ignored ([rune#457](https://github.com/runestack/rune/issues/457)), so pass `-n`, and `defaults` seeds the values map at the lowest precedence.
 
 A cast (`casts/api.yaml`):
 
@@ -136,6 +136,6 @@ Highest wins:
 
 ## Worked example
 
-[`examples/runesets`](https://github.com/runestack/rune/tree/master/examples/runesets) in the source tree has a working multi-service runeset you can study.
+[`examples/runesets`](https://github.com/runestack/rune/tree/dev/examples/runesets) in the source tree has a working multi-service runeset you can study.
 
 For a step-by-step walkthrough see [Package a runeset](/guides/runesets).

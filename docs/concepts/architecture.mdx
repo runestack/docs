@@ -74,7 +74,7 @@ Everything above the runner layer is namespace-scoped. The runner layer is names
 
 ## State
 
-`runed` keeps state in BadgerDB at `--data-dir`. Every resource is namespaced and addressable as `(type, namespace, id)`. The `store.Store` interface ([pkg/store/interface.go](https://github.com/runestack/rune/blob/master/pkg/store/interface.go)) is small enough that swapping the backend (in-memory for tests, Raft FSM for HA) is a known seam.
+`runed` keeps state in BadgerDB at `--data-dir`. Every resource is namespaced and addressable as `(type, namespace, id)`. The `store.Store` interface ([pkg/store/interface.go](https://github.com/runestack/rune/blob/dev/pkg/store/interface.go)) is small enough that swapping the backend (in-memory for tests, Raft FSM for HA) is a known seam.
 
 Secrets are encrypted at rest with envelope encryption:
 
@@ -84,7 +84,7 @@ Secrets are encrypted at rest with envelope encryption:
 
 ## Reconcilers
 
-Controllers run in a continuous loop ([pkg/orchestrator/controllers/reconciler.go](https://github.com/runestack/rune/blob/master/pkg/orchestrator/controllers/reconciler.go)). Each pass:
+Controllers run in a continuous loop ([pkg/orchestrator/reconciler/reconciler.go](https://github.com/runestack/rune/blob/dev/pkg/orchestrator/reconciler/reconciler.go)). Each pass:
 
 1. Lists desired state from the store.
 2. Lists actual state from the runner manager.

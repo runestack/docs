@@ -98,14 +98,14 @@ service:   default/api
 policy:    default/api
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.0.0.0/8] ports=[http]
+  [0] peers=[service=default/web service=jobs/worker cidr=10.8.0.0/24] ports=[http]
 ```
 
 `service ... no policy (open)` means the service has no `networkPolicy` block yet. As soon as one is present, the relevant direction flips to default-deny. See [default-deny semantics](/guides/network-policy/#default-deny-opt-in-per-service).
 
 ### Validating a policy file
 
-Use [`rune lint`](/cli/overview) to compile-check a service YAML/JSON document — CIDR parsing, port format, and peer validation — without talking to the server. Run it in CI on every PR to catch typos before they land in the store.
+Use [`rune lint`](/cli/lint) to check a service YAML/JSON document without talking to the server: it finds rules with no peers and peers that name nothing. It doesn't parse CIDRs or ports, and one Rune can't read matches nothing. After casting, confirm what was compiled with [`rune get netpolicy`](#rune-get-netpolicy-service).
 
 ```bash
 rune lint api.service.yaml
