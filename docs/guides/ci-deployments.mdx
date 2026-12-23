@@ -196,6 +196,12 @@ Multi-line inputs split on newline and become repeated flags:
     dry-run:   ${{ github.event_name == 'pull_request' }}
 ```
 
+<Note title="Since v0.0.1-dev.154">
+
+The dry run fails the job when its plan shows that the cast would be refused, for example a resource that belongs to another release, so the problem shows on the pull request and not after the merge. A plan that only needs a confirmation still passes; the real deploy then needs `yes: true`. A passing dry run is no guarantee: it only checks the right to read, so a missing write right or a full disk shows up only at the deploy. See [`rune cast`](/cli/cast#dry-run-exit-code).
+
+</Note>
+
 ### Pin the Rune CLI version
 
 By default the Action installs the latest release. Pin per workflow if you want lockstep with a known-good cluster version:

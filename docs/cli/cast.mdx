@@ -129,6 +129,23 @@ already-installed release; use `--dry-run` when you're casting from changed sour
 or values. For purely static, offline validation (schema, cycles) use
 [`rune lint`](/cli/lint).
 
+<span id="dry-run-exit-code"></span>
+
+<Note title="Since v0.0.1-dev.154: a dry run fails if the cast would be refused">
+
+A dry run exits non-zero, with the error the cast itself would print, when its plan shows that the cast would be refused:
+
+- a resource belongs to another release and `--adopt` is missing,
+- the cast would drop a volume that a service still needs,
+- `--detach` is used with a plan that prunes,
+- the cast would move resources to another namespace.
+
+With `-o json`, the JSON comes first and stays valid: `applyable` is `false` and `refused` has the reason, for example `"refused": "plan has unresolved ownership conflicts; pass --adopt to take ownership"`. A plan that only needs a confirmation, for example because it prunes, still exits 0; the cast then needs `--yes` in CI. Up to v0.0.1-dev.153 a dry run exited 0 in the first three cases, and its text ended with "Re-run without --dry-run to apply". Scripts and CI jobs that ignored this now fail, also those that use `dry-run: true` in the GitHub Action.
+
+**A passing dry run is no guarantee.** The plan only checks the right to read. A token without write rights, a resource the server doesn't accept, or a full disk still shows up only at the cast.
+
+</Note>
+
 ## Permissions
 
 A cast needs the same verb on each resource that the direct API call would, checked in **that resource's namespace** (which can differ from the release's): `create` for a new resource, `update` for a changed or adopted one, `delete` for a pruned one. A cast that fails the check is denied before anything is written, with no pending revision. Every cast, not only `--dry-run`, also needs `get` on each resource it creates, updates, adopts or prunes, because the CLI plans before it applies (resources the release only references are skipped).
