@@ -28,10 +28,20 @@ With no version, the target is the newest release whose assets are fully uploade
 
 ## What happens
 
-1. The CLI resolves the target and its checksums, then asks the server to upgrade itself. It refuses a release whose binaries don't run on this machine before anything is replaced ("the new rune / runed doesn't run here, so nothing was replaced", followed by the program's own error), and if an installer such as `upgrade-server.sh` is running on the host the upgrade fails at once and says so: retry after it finishes.
+1. The CLI resolves the target and its checksums, then asks the server to upgrade itself. It refuses a release whose binaries don't run on this machine before anything is replaced ("the new rune / runed doesn't run here, so nothing was replaced", followed by the program's own error), and if an installer such as `upgrade-server.sh` is running on the host the upgrade stops within seconds and says so: retry after it finishes.
 2. `runed` downloads the tarball, verifies its digest, and hands it to a root-owned systemd unit, which re-verifies it against the release's `checksums.txt`, swaps the binaries and restarts.
 3. The server is checked for the new version and readiness. Once it answers ready, the host watches it for a minute (the CLI prints `server: <version> is running; the host watches it for a minute before it keeps it`) and restores the previous binaries at once if `runed` restarts or answers wrongly. If any check fails, the previous binaries are restored, and the CLI says that the old version is back and that what services wrote meanwhile is kept.
-4. The CLI watches through the restart, for 13 minutes at most, then replaces itself. A new version that stays up isn't enough: the CLI waits until the host records that it keeps it. If that hasn't happened by then, the CLI stops with "the host hasn't recorded whether it keeps it" and points to `journalctl -u runed-upgrade -n 30` on the host; if it can't read the server's events, it says that whether the host keeps the version isn't known, with the same pointer. Only a downgrade counts as kept after the server has stayed up for 3 minutes.
+4. The CLI watches through the restart, for 13 minutes at most, then replaces itself. A new version that stays up isn't enough: the CLI waits until the host records that it keeps it. If that hasn't happened by then, the CLI stops with "the host hasn't recorded whether it keeps it" and points to `journalctl -u runed-upgrade -n 30` on the host; if it can't read the server's events, it says that whether the host keeps the version isn't known, with the same pointer. Only a server that can't report the outcome counts as kept once it has stayed up for 3 minutes: a release up to v0.0.1-dev.153 doesn't record it. So going back to such a release is counted as done after 3 minutes. For v0.0.1-dev.146 and older, a second `rune upgrade` in that time reports success too early, because those releases can't name their node.
+
+**Running it twice.** A second `rune upgrade` to the same version, while one is running, joins it: it waits for the outcome and reports it, a rollback with its reason or that the host keeps the version. To another version it stops and says `another upgrade is in progress on the server; wait for it, then retry`.
+
+**When the CLI can't find out** whether the server stays on the version, it still upgrades the CLI if that is needed, names the reason, and ends with a non-zero exit code, so a CI job doesn't count the server as done:
+
+```text
+the CLI is on <version> now. The server answers as <version> too, but whether it stays on it can't be told (it may have just been upgraded): <reason>
+```
+
+The reason is one of: this token can't read the server's events (an admin token can); your session has expired, so run `rune login`; this server can't list its node's events; or its events can't be read now, so try again in a few minutes. If you only want the CLI, use `--client`.
 
 If `runed` restarts while the upgrade is being staged, nothing changes: the CLI ends with "the server didn't stage <version>, so nothing changed" and `rune upgrade <version>` to retry, and the server's events say "Server upgrade requested by <who> to <version> wasn't staged: …".
 

@@ -173,6 +173,8 @@ rune version
 
 New connections to your services fail while `runed` is stopped and starting. **Updating from v0.0.1-dev.152** takes about 10 to 15 seconds, because the old `runed` waits up to 10 seconds for open connections as it stops. **From v0.0.1-dev.153 on** it takes about 1 to 3 seconds, and up to about 14 if an app keeps an idle connection to a service open ([rune#631](https://github.com/runestack/rune/issues/631)).
 
+**With `rune upgrade`, in our tests** websites behind Rune's ingress were unreachable for about 30 seconds when a long request was open during the upgrade, and for up to 58 seconds when the upgrade was rolled back. A `rune cast` that is running at that moment fails and can simply be repeated. These are measurements on our test servers, not a promise.
+
 `runed` is the API server, the orchestrator, the ingress proxy, the embedded DNS resolver, and (when configured) the ACME runner — all in one process. While it's stopped, four things are unavailable:
 
 | Surface | Behaviour while `runed` is down and starting |
