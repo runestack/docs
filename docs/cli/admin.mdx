@@ -28,6 +28,7 @@ rune admin bootstrap --out-file ~/.rune/token
 | Flag         | Notes                                              |
 | ------------ | -------------------------------------------------- |
 | `--out-file` | Write token to file (`0600`). Else stdout.         |
+| `--api-server` | Address of the server, instead of the current context's. Since v0.0.1-dev.154. `grpc://localhost:7863` keeps the connection plaintext to that server, also if your CLI context asks for TLS somewhere else. |
 
 ## `rune admin user`
 
