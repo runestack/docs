@@ -1207,11 +1207,11 @@ data.
 
 <Note title="Since v0.0.1-dev.154: volumes that were unfinished when runed stopped">
 
-When `runed` starts, it goes on with volumes that were being created (`Pending`, `Provisioning`) and with `Failed` ones whose retry was due, one at a time. Up to v0.0.1-dev.153 they stayed as they were until something changed them, and their service never started. The count of attempts starts again.
+When `runed` starts, it goes on with volumes that were being created (`Pending`, `Provisioning`) and with `Failed` ones that were waiting for their next try, one at a time. Up to v0.0.1-dev.153 they stayed as they were until something changed them, and their service never started. The count of attempts starts again.
 
-An interrupted restore from a snapshot goes on with the `local` driver. With `aws-ebs`, `do-volume` and `gce-pd`, repeating it could leave a second disk behind or fail on the taken name, so the volume becomes `Failed` with `RestoreInterrupted`: see [the error](/reference/errors#restoreinterrupted). This covers only a restore that was cut off because `runed` stopped; one that fails while `runed` runs is still retried by itself.
+An interrupted restore from a snapshot goes on with the `local` driver. With `aws-ebs`, `do-volume` and `gce-pd`, repeating it could leave a second disk behind or fail on the taken name, so the volume becomes `Failed` with `RestoreInterrupted`: see [the error](/reference/errors#restoreinterrupted). A cloud restore that had failed and was waiting for its next try when `runed` stopped becomes `RestoreInterrupted` too. Otherwise this covers only a restore that was cut off because `runed` stopped; one that fails while `runed` runs is still retried by itself.
 
-If the interrupted attempt had already made its cloud disk, Rune finds it again and can't tell it from one that was there before. With `reclaimPolicy: delete` the volume is then marked as kept, as after any retry, and the disk costs money until you delete the volume by name. Snapshots that `runed` was creating or deleting when it stopped aren't covered.
+If the interrupted attempt had already made its cloud disk, Rune finds it again and can't tell it from one that was there before. With `reclaimPolicy: delete` the volume is then kept, as after any retry (see “Cloud disks can stay behind” under `rune release delete`), and the disk costs money. For a volume from a `claimTemplate`, which gets `retain`, deleting the volume by name leaves the disk at your provider: delete the disk there too, with the handle that `rune volume get` prints. Snapshots that `runed` was creating or deleting when it stopped aren't covered.
 
 </Note>
 

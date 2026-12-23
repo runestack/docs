@@ -140,7 +140,7 @@ A dry run exits non-zero, with the error the cast itself would print, when its p
 - `--detach` is used with a plan that prunes,
 - the cast would move resources to another namespace.
 
-With `-o json`, the JSON comes first and stays valid: `applyable` is `false` and `refused` has the reason, for example `"refused": "plan has unresolved ownership conflicts; pass --adopt to take ownership"`. A plan that only needs a confirmation, for example because it prunes, still exits 0; the cast then needs `--yes` in CI. Up to v0.0.1-dev.153 a dry run exited 0 in the first three cases, and its text ended with "Re-run without --dry-run to apply". Scripts and CI jobs that ignored this now fail, also those that use `dry-run: true` in the GitHub Action.
+With `-o json`, the JSON comes first and stays valid: `applyable` is `false` and `refused` has the reason, for example `"refused": "plan has unresolved ownership conflicts; pass --adopt to take ownership"`. A plan that only needs a confirmation, for example because it prunes, still exits 0; the cast then needs `--yes` in CI. Only the namespace refusal is older: up to v0.0.1-dev.153 a dry run exited 0 in the other three cases, and its text ended with "Re-run without --dry-run to apply". Scripts and CI jobs that ignored this now fail, also those that use `dry-run: true` in the GitHub Action.
 
 **A passing dry run is no guarantee.** The plan only checks the right to read. A token without write rights, a resource the server doesn't accept, or a full disk still shows up only at the cast.
 
@@ -227,10 +227,10 @@ Since v0.0.1-dev.149. Before that, a cast onto a service still being torn down i
 One cast or uninstall runs per release at a time. A second `rune cast` or `rune release delete` of the same release fails at once instead of queuing:
 
 ```text
-another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); retry when it finishes
+another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); retry when it finishes, or stop it with `rune release cancel my-app-prod -n prod --revision 4`
 ```
 
-(`an uninstall of …` when the holder is an uninstall.) With `--detach` the lock is held until the background apply finishes. To end a cast that is in progress, for example one whose service never gets ready, use [`rune release cancel`](/cli/release#release-cancel) (since v0.0.1-dev.154). A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
+(`an uninstall of …`, without the `rune release cancel` part, when the holder is an uninstall, which can't be cancelled.) With `--detach` the lock is held until the background apply finishes. To end a cast that is in progress, for example one whose service never gets ready, use [`rune release cancel`](/cli/release#release-cancel) (since v0.0.1-dev.154). A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
 
 ## Server-side validation
 

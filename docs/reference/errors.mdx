@@ -163,7 +163,7 @@ A volume that is restored from a snapshot is `Failed` with this reason, since v0
 the restore of snapshot <snapshot> was interrupted. The cloud provider may already have a disk from that attempt: <the disk>. The restore can't use it, so delete it there first, but only if it was created after <the volume's creation time>: an older one isn't from this restore and may have data that you need. Then run `rune volume retry-provision <name> -n <namespace>`
 ```
 
-Find the disk with the name or ID in the message, delete it at your provider only if it is newer than the time given, then run `rune volume retry-provision`. See [Volumes that were unfinished](/guides/persistent-storage#when-provisioning-fails).
+Find the disk with the name or tags in the message, delete it at your provider only if it is newer than the time given, then run `rune volume retry-provision`. See [Volumes that were unfinished](/guides/persistent-storage#when-provisioning-fails).
 
 ### `restart cannot proceed: <instance> (Stalled) never got a container`
 
