@@ -62,7 +62,7 @@ With no reachable server context, `rune upgrade` upgrades the CLI only.
 3. Once the new server is ready, the host watches it for a minute and goes back to the old binaries at once if `runed` restarts or answers wrongly; the CLI prints `server: <version> is running; the host watches it for a minute before it keeps it`. After a rollback it says that the old version is back and that what services wrote meanwhile is kept.
 4. The CLI watches for up to 13 minutes, and up to 28 while the new server answers but is still starting. It then replaces itself. If the host hasn't recorded its decision by then, it stops with "the host hasn't recorded whether it keeps it" and the pointer `journalctl -u runed-upgrade -n 30`.
 
-If `runed` restarts while the upgrade is being staged, nothing changes: the CLI says "the server didn't stage <version>, so nothing changed" and gives `rune upgrade <version>` to retry. An upgrade cut short by a crash or a reboot is finished or undone at the next boot.
+If `runed` restarts while the upgrade is being staged, nothing changes: the CLI says "the server didn't stage `<version>`, so nothing changed" and gives `rune upgrade <version>` to retry. An upgrade cut short by a crash or a reboot is finished or undone at the next boot.
 
 A crash later than that minute isn't rolled back by itself. To go back, allow the downgrade on the host and upgrade to the previous version, as under [Downgrades](#downgrades).
 
