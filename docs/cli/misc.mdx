@@ -120,7 +120,7 @@ Kubernetes convention), so transitions are obvious:
 
 <Note title="Since v0.0.1-dev.154: Deleting">
 
-A service that is being deleted shows as `Deleting`, in `rune get services`, `rune status` and `rune describe`. `rune status` counts it in its own `DELETING` column (`DEL` without colors) and as `summary.deleting` in the JSON. Up to v0.0.1-dev.153 it showed as `Pending`, the same as a service that is being created, and a service with more instances than its scale asks for showed as `Pending` instead of `Stopping`; an older CLI still does. A field selector takes `status=Deleting` or `status=Deleted`. The dashboard still shows it as `Idle`.
+A service that is being deleted shows as `Deleting`, in `rune get services`, `rune status` and `rune describe`. `rune status` counts it in its own `DELETING` column (`DEL` without colors) and as `summary.deleting` in the JSON. Up to v0.0.1-dev.153, `rune get services` and `rune status` showed it as `Pending`, the same as a service that is being created, and `rune describe` said `Deleted`. A service with more instances than its scale asks for showed as `Pending` instead of `Stopping`. An older CLI still shows `Pending`. A field selector takes `status=Deleting` or `status=Deleted`. The dashboard still shows it as `Idle`.
 
 </Note>
 
