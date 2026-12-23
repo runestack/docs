@@ -42,7 +42,7 @@ After a reboot every container has stopped. Before the API, the ingress and the 
 
 <Note title="Since v0.0.1-dev.154">
 
-`rune get instances`, `rune describe service`, `rune status` and `-o json` show these as themselves. Before, all three showed as `Pending`:
+`rune get instances`, `rune describe service`, `rune status` and `-o json` show these as themselves. Before, they showed as `Pending`; a stalled instance or one in its init steps could also show `Failed`, `Stopped` or `Running`, taken from a leftover container or the init step's:
 
 | State | Meaning | What to do |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ After a reboot every container has stopped. Before the API, the ingress and the 
 
 `rune status` counts stalled and terminating instances, and counts initializing ones as starting, as before. `rune health instance` reports a stalled instance as unhealthy; it said unknown. `rune stop` and `rune scale <service> 0` wait for an instance whose init step is still running; with long init steps they can reach `--timeout` (5 minutes by default).
 
-**Scripts:** one that polls `rune get instances -o json` until an instance is no longer `Pending` now stops at `Stalled`, `Terminating` or `Initializing`; a stalled instance used to keep it waiting forever. A script that waits for `Running` is unaffected, except that an instance running its init steps no longer shows `Running`.
+**Scripts:** one that polls `rune get instances -o json` until an instance is no longer `Pending` now stops at `Stalled`, `Terminating` or `Initializing`; a stalled instance used to keep it waiting forever. A script that waits for `Running` is unaffected, except that an instance in its init steps could show `Running` before (from the init step's container) and now shows `Initializing`.
 
 **Mixed versions:** an older CLI shows the three states as `Pending`, and so does this CLI against an older server. The dashboard shows stalled instances as failed and initializing ones as deploying; reload a dashboard tab that was open before the upgrade.
 
