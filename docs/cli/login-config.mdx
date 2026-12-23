@@ -98,11 +98,7 @@ If you change a context's server, both the pin and `caFile` are cleared (with a 
 
 The config file is kept at `0600`: saving a token tightens one that was left group- or world-readable. A file owned by another user is left as it is.
 
-<Note title="Since v0.0.1-dev.153">
-
-Since v0.0.1-dev.153. A local `rune logout` clears the tokens of the current context and keeps its server and namespace; it doesn't revoke them at the server.
-
-</Note>
+`rune logout` clears the tokens of the current context and keeps its server and namespace. It is local: it doesn't revoke them at the server.
 
 <Note title="Since v0.0.1-dev.149">
 

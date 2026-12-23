@@ -60,7 +60,7 @@ deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
 
 | Flag              | Default | Notes                                            |
 | ----------------- | ------- | ------------------------------------------------ |
-| `-n, --namespace` | context | Target namespace.                                |
+| `-n, --namespace` | `default` | Target namespace. Not the context's default namespace, as for `rune get`: add `-n` for any other. |
 | `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
 | `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
 | `--ignore-not-found` | false | Succeed when the target doesn't exist. Only a real not-found answer from the server counts; other failures are still errors. |
