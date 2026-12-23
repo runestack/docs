@@ -90,11 +90,10 @@ this would move resources to another namespace, nothing was applied:
   - volume data: prod → default
 The old ones would be deleted, and their data isn't moved.
 If you didn't change the namespace, your rune is probably too old to read the one in the file: update it to the server's version and cast again.
-To move them, cast with --move
+To move them, update rune and cast with --move
 ```
 
-An older CLI's ordinary casts still work, but its dry run doesn't tell you that
-the move would be refused. A dev.154 CLI with an older server checks it itself.
+An older CLI's ordinary casts still work. Its dry run shows a plain plan and exits 0, and only with `-o json` does the plan have a note about the move (from the server of v0.0.1-dev.154). A dev.154 CLI with an older server checks it itself.
 
 Earlier versions ignored `namespace` on a resource and in `runeset.yaml`:
 everything went to `-n`, the context's default or `default`. If your files name no
