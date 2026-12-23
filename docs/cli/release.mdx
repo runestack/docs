@@ -280,7 +280,7 @@ A kept volume stays when you delete a service, when a cast fails and on a rollba
 | You run | What happens to a volume |
 | ------- | ------------------------ |
 | `rune release delete --keep-volumes` | Every volume of the release stays, marked as kept. |
-| `rune release delete` | The volumes go as their `reclaimPolicy` says, except kept ones, also one that a service made from a `claimTemplate` and that the release declares since (for example after `--adopt`). It refuses if a service outside the release needs one: use `--keep-volumes`, or delete that service first. |
+| `rune release delete` | The volumes go as their `reclaimPolicy` says. That includes one that a service made from a `claimTemplate` and that the release declares since (for example after `--adopt`). Kept ones stay. It refuses if a service outside the release needs one: use `--keep-volumes`, or delete that service first. |
 | `rune delete service` | Its `claimTemplate` volumes go as their `reclaimPolicy` says, except one that another service needs (also if that service is paused, failed or scaled to 0), one that a release declares since, and a kept one. If a script deletes the service to get rid of the data, delete the release, or run `rune volume delete`. |
 
 **Casting over kept volumes.** The plan names the kept volumes that the cast declares or makes from a `claimTemplate`, and asks. In CI pass `--yes`, also with `--detach`; the token needs `volumes: update`. When the cast is deployed, the `reclaimPolicy` of your files applies again. A `claimTemplate` never turns `retain` into `delete`: to get `delete`, declare the volume in a file.

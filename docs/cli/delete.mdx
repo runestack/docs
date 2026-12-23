@@ -79,7 +79,7 @@ It also keeps a volume that a release declares since: that volume goes with the 
 
 ## Deleting a volume
 
-From v0.0.1-dev.154, `rune delete volume` asks first on a [kept volume](/cli/release#keep-volumes), and refuses without a terminal. The shorthand `rune delete <name>` has no `--yes` or `--abandon-storage`; the refusal points to `rune volume delete <name> --yes`, which has both. See [`rune volume delete`](/cli/volume).
+From v0.0.1-dev.154, `rune delete volume` asks first on a [kept volume](/cli/release#keep-volumes), and refuses without a terminal unless you pass `--yes`. The shorthand `rune delete <name>` has no `--yes` or `--abandon-storage`; the refusal points to `rune volume delete <name> --yes`, which has both. See [`rune volume delete`](/cli/volume).
 
 `rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` has no effect on the volume: it never deletes one that is in use, so use `rune delete volume --force` or `rune volume delete --force` for that.
 
