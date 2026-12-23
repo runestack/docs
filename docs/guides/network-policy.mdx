@@ -167,7 +167,7 @@ ingress rules:
 
 <Note title="v0.0.1-dev.153 prints the service's ID, not its name">
 
-In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. The peer lines are only right if the CLI and the server are both updated: an older CLI shows `ns=*` for the peers of a dev.153 server, and a newer CLI shows the new meaning for an older server. The list also shows services whose policy has no rules in one direction. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. The peer lines are right. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
+In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. The peer lines are only right if the CLI and the server are both updated: an older CLI shows `ns=*` for the peers of a dev.153 server, and a newer CLI shows the new meaning for an older server. The list also shows services whose policy has no rules in one direction. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
 
 </Note>
 
