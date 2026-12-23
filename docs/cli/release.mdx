@@ -266,7 +266,11 @@ rune release cancel my-app-prod -n prod
 Cancelled revision 3 of prod/my-app-prod. What it had already applied stays. Cast again, or go back with `rune release rollback my-app-prod -n prod --to 2`.
 ```
 
-The last sentence depends on the release: after a cast that never deployed anything, it offers to remove the release and everything in it (`rune release delete my-app-prod -n prod`, which also deletes data on volumes with `reclaimPolicy: delete`); if revision 2 can't be rolled back to, for example because it was cast from a directory, it says to cast that version again; for a release that was uninstalled before, or if the CLI can't tell, it says only "Cast again."
+The last sentence depends on the release:
+
+- **Never deployed before:** it offers `rune release delete my-app-prod -n prod`, which removes everything the release owns, including services it took over with `--adopt` and data on volumes with `reclaimPolicy: delete`; `--keep-volumes` keeps the data.
+- **The last deployed revision can't be rolled back to,** for example because it was cast from a directory: cast that version again.
+- **Uninstalled before, or the CLI can't tell:** only "Cast again."
 
 | Flag | Default | Notes |
 | ---- | ------- | ----- |
