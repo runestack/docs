@@ -56,6 +56,14 @@ deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
 
 </Note>
 
+<Note title="Since v0.0.1-dev.154: a volume another service needs">
+
+`rune delete service` deletes the service but keeps a volume it made if another service needs it, also one that is paused, failed or scaled to 0. An event on the volume says which service; if it is in another namespace, its name is only in the `runed` log. If nothing needs the volume any more, delete it with `rune volume delete`.
+
+It also keeps a volume that a release declares since: that volume goes with the release, not the service. See [`release delete`](/cli/release#keep-volumes).
+
+</Note>
+
 ## Flags
 
 | Flag              | Default | Notes                                            |
@@ -70,6 +78,8 @@ deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
 | `-o, --output`    | `table` | `table`, `json`, `yaml`.                         |
 
 ## Deleting a volume
+
+From v0.0.1-dev.154, `rune delete volume` asks first on a [kept volume](/cli/release#keep-volumes), and refuses without a terminal unless you pass `--yes`. The shorthand `rune delete <name>` has no `--yes` or `--abandon-storage`; the refusal points to `rune volume delete <name> --yes`, which has both. See [`rune volume delete`](/cli/volume).
 
 `rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` has no effect on the volume: it never deletes one that is in use, so use `rune delete volume --force` or `rune volume delete --force` for that.
 

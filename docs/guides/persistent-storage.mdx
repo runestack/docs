@@ -257,6 +257,27 @@ rune cast verify.yaml -n prod
 rune exec verify -n prod ls /data
 ```
 
+<span id="restore-over-existing-data"></span>
+
+<Note title="Since v0.0.1-dev.154: a restore doesn't replace existing data">
+
+With the `local` driver, a volume restored from a snapshot (`rune volume restore`, or the parameter `rune.io/restoreFromSnapshot` in a `claimTemplate`) used to replace whatever was in its directory. Now the volume fails with `TargetHasData`, and its message says how to restore the snapshot or keep the data:
+
+```text
+local: restore "/var/lib/rune/volumes/.snapshots/nk/s1" -> "/var/lib/rune/volumes/nk/data-rs-0": storage driver: target already has data. To restore the snapshot, move that data away and run `rune volume retry-provision data-rs-0 -n nk`, then `rune restart rs -n nk` if the service doesn't start. To keep the data, cast without the parameter rune.io/restoreFromSnapshot, delete this volume, which leaves the data in place, and run `rune restart rs -n nk`
+```
+
+**Take the parameter out of a `claimTemplate` once the first restore is done.** While it is there, a service that you delete and cast again over data that `retain` kept doesn't start. Up to v0.0.1-dev.153 it started, and the snapshot replaced the data. To get it going:
+
+- **Keep the data:** cast without the parameter, run `rune volume delete` for the failed volume (the data stays), then `rune restart` the service. Don't use `--atomic` for that cast: it can fail while the volume does, and the rollback then puts the parameter back.
+- **Take the snapshot:** move the volume's directory away, then run `rune volume retry-provision`.
+
+`TargetHasData` also appears for the data of a deleted volume of the same name that still waits for its deletion. That resolves itself.
+
+Services that are running aren't affected by the update: restarts, casts and new replicas work as before.
+
+</Note>
+
 ## Where volumes mount on the host
 
 Cloud-backed volumes are mounted on the host under `/var/lib/rune/mounts/<namespace>/<volume-id>/`. The namespace is part of the path, so the same service cast into two namespaces gets two separate disks instead of one mounted over the other. After an upgrade, a volume that is already mounted keeps its existing path while its own disk is the one mounted there.
@@ -1134,6 +1155,12 @@ keeps it anyway). On a normal install the `local` driver also may not be able to
 remove files that belong to another user, such as Postgres's, so check the disk if the data
 has to be gone. Volumes a service names with `claim:` are left alone.
 
+<Note title="Since v0.0.1-dev.154: three kinds stay">
+
+Deleting a service no longer removes a volume it made if another service [needs it](/cli/delete), if a release has declared it since, or if it is [kept](/cli/release#keep-volumes). Delete the release, or run `rune volume delete`, to get rid of those.
+
+</Note>
+
 A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
 template later doesn't change existing volumes.
 `rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
@@ -1202,6 +1229,8 @@ volume:
    Rune may warn that every replica will be recreated; this change alone doesn't
    replace them.
 
+   From v0.0.1-dev.154 this cast, which comes after `--keep-volumes --purge`, asks because the volumes are kept: pass `--yes` in CI. The CLI must be v0.0.1-dev.154 too, and the token needs `volumes: update`.
+
 To go the other way, write `reclaimPolicy: delete` in the file and check for
 `delete` in step 2. The next delete of the service or release then destroys the
 data.
@@ -1214,7 +1243,7 @@ When `runed` starts, it goes on with volumes that were being created (`Pending`,
 
 An interrupted restore from a snapshot goes on with the `local` driver. With `aws-ebs`, `do-volume` and `gce-pd`, repeating it could leave a second disk behind or fail on the taken name, so the volume becomes `Failed` with `RestoreInterrupted`: see [the error](/reference/errors#restoreinterrupted). A cloud restore that had failed and was waiting for its next try when `runed` stopped becomes `RestoreInterrupted` too. Otherwise this covers only a restore that was cut off because `runed` stopped; one that fails while `runed` runs is still retried by itself.
 
-If the interrupted attempt had already made its cloud disk, Rune finds it again and can't tell it from one that was there before. With `reclaimPolicy: delete` the volume is then kept, as after any retry (see “Cloud disks can stay behind” under `rune release delete`), and the disk costs money. For a volume from a `claimTemplate`, which gets `retain`, deleting the volume by name leaves the disk at your provider: delete the disk there too, with the handle that `rune volume get` prints. Snapshots that `runed` was creating or deleting when it stopped aren't covered.
+If the interrupted attempt had already made its cloud disk, Rune finds it again and can't tell it from one that was there before. With `reclaimPolicy: delete` the volume is then kept, as after any retry (see [Cloud disks can stay behind](/cli/release#keep-volumes)), and the disk costs money. For a volume from a `claimTemplate`, which gets `retain`, deleting the volume by name leaves the disk at your provider: delete the disk there too, with the handle that `rune volume get` prints. Check first with `rune get volume <name> -n <namespace>` that no volume of that name exists again: it can have taken over the disk with its data. Snapshots that `runed` was creating or deleting when it stopped aren't covered.
 
 </Note>
 
