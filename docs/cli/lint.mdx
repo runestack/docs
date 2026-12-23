@@ -55,7 +55,8 @@ rune lint ./runesets --recursive     # every runeset under it
   reports an unknown key anywhere in `networkPolicy` or `expose` (`ingres:` for
   `ingress:`), an empty `ingress: []` or `egress: []`, and a peer that mixes
   `cidr` with `service`, `namespace` or `serviceSelector`. `rune cast` refuses
-  the same, with the CLI's version: [details](/guides/network-policy#validate-before-you-cast).
+  the same. An older CLI lets the unknown keys and empty lists through, so update it
+  also in CI: [details](/guides/network-policy#validate-before-you-cast).
 - **Dependency cycles** — among the services in one file.
 - **Runefile fields** — see below.
 
