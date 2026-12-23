@@ -14,6 +14,20 @@ If you're starting from scratch on a fresh VM, skip to the [DigitalOcean deploy 
 3. A DNS A record pointing your hostname at the node's public IP. ACME's HTTP-01 challenge requires this — the certificate authority will hit `http://<host>/.well-known/acme-challenge/<token>` and expect to land on your node.
 4. An `acme.email` configured. Let's Encrypt rejects accounts without a contact address.
 
+<span id="no-edge-role"></span>
+
+<Note title="Since v0.0.1-dev.154: a server without the edge role says so">
+
+On a server without the edge role, nothing serves the addresses in `expose`. `rune cast`, also with `--dry-run`, prints one warning for all exposed services, with their addresses, and goes on, because you can add the role later:
+
+```text
+⚠ this server doesn't serve public addresses: no node has the edge role, so nothing answers at http://api.example.com, http://web.example.com. To turn it on, add "edge" to node.role in the server's runefile (or to --node-role, which overrides it) and restart runed
+```
+
+`rune get services` shows `not served` in the `EXTERNAL` column instead of the address. `rune describe service` and `rune get ingress` keep the address and add that nothing serves it; `rune get ingress -o json` has `"unserved": true`. To turn it on, follow Step 1. A server older than v0.0.1-dev.154 shows the address and prints no warning.
+
+</Note>
+
 ## Step 1 — start `runed` as an edge node
 
 The minimum extra flags on top of a normal startup:
