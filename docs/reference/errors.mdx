@@ -147,6 +147,12 @@ for *any* cause, transient or not. The agent keeps retrying regardless, so
 a rejected credential leaves the instance blocked until you renew it. See
 [Persistent storage](/guides/persistent-storage#when-an-instance-is-blocked-on-storage).
 
+<span id="targethasdata"></span>
+
+### `TargetHasData`
+
+A volume restored from a snapshot fails, from v0.0.1-dev.154, because its directory already holds data (`local` driver). Nothing was replaced. See [Restore over existing data](/guides/persistent-storage#restore-over-existing-data): keep the data, or move it away and run `rune volume retry-provision`.
+
 <span id="blkid-permission-denied"></span>
 
 ### `blkid: error: /dev/…: Permission denied`
