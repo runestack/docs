@@ -60,14 +60,14 @@ Since v0.0.1-dev.154 of the CLI. For each resource, `rune cast` uses:
 
 1. The `namespace` written on it. If you pass `-n` and it differs, the cast is
    refused and nothing is applied, unless you also pass `--override-namespace`.
-2. Otherwise `-n`, then `namespace` in `runeset.yaml`, then the context's default,
-   then `default`.
+2. Otherwise `-n`, then `namespace` in `runeset.yaml`, then the context's default
+   namespace, then `default`. A cast without `-n` is therefore in the context's
+   default namespace, `default` if it has none.
 
 A cast that lists the same resource twice, with the same name and namespace, is
 refused. Earlier versions deployed only the last one.
 
-The release itself follows rule 2. `rune release get`, `delete` and `rollback`
-don't read `runeset.yaml`, so they need `-n` for a release that it placed. To deploy the same files to several
+The release itself follows rule 2. No `rune release` command reads `runeset.yaml`, so `rune release get`, `delete` and `rollback` need `-n` for a release that it placed. To deploy the same files to several
 namespaces, leave `namespace` out, or write it as a placeholder:
 
 ```yaml
@@ -96,12 +96,9 @@ cast stops, applies nothing and says why, also with `--yes`:
 | `runeset.yaml puts release app in namespace demo, but it is already in default` | Following it would start a second release. |
 | `permission denied` and "The file names other namespaces than …" | The token is limited to one namespace and the file names others. |
 
-Only the move refusal comes with the plan, so only it is also given as JSON by
-`--dry-run -o json`. The others happen before the plan and print only the error.
-
 **Don't fix a refusal by passing `-n` with the namespace the file names** if
 the release is somewhere else. A release that you cast without `-n` before is in
-`default`; `rune cast postgres.yaml -n prod` then starts a second release in
+the context's default namespace, `default` unless you changed it; `rune cast postgres.yaml -n prod` then starts a second release in
 `prod`, with new, empty volumes, and leaves the first one running. Choose one:
 
 - **Keep everything where it is:** cast with `-n <the namespace it is in>
@@ -111,21 +108,28 @@ the release is somewhere else. A release that you cast without `-n` before is in
   staging copy can still use a secret in `prod`.
 - **Deploy the same files to several namespaces:** remove `namespace` from them,
   or use `{{ context:namespace }}`.
-- **Really move:** cast **without** `-n`, with `--move`; `--move` doesn't work
-  with `-n`. The old resources are deleted, the service and its volumes
-  included, and their data isn't moved. Back up volumes first.
-- **`runeset.yaml puts release … in namespace …`:** `--move` does nothing here.
-  Cast with `-n <the old namespace>` to update the release where it is, or with
-  another `--release` to have both, or delete the old release first with `rune release delete <name> -n <old namespace>`, which deletes its resources (with `--keep-volumes` the data stays), and start over.
+- **Really move:** cast without `-n` and with `--move`, from a context whose
+  default namespace is the one the release is in now, or with `namespace:` set to
+  it in `runeset.yaml`. `--move` doesn't work with `-n`. The old resources are
+  deleted, the service and its volumes included, and their data isn't moved.
+  Back up volumes first.
+
+If the refusal is `runeset.yaml puts release … in namespace …`, `--move` does
+nothing. Cast with `-n <the old namespace>` to update the release where it is
+(also with `--override-namespace` if the files name other namespaces), or with
+another `--release` to have both, or delete the old release first with
+`rune release delete <name> -n <old namespace>`, which deletes its resources, and
+start over. With `--keep-volumes` the volumes stay in the old namespace, but the
+new release starts with empty ones.
 
 If a release's files already put something in another namespace, leave `-n` out:
 it is refused even when it names the release's own namespace. To stay in that
 release's namespace without `-n`, also set `namespace: <it>` in `runeset.yaml`,
 or use a context that has it as its default namespace.
 
-In CI, `rune cast --dry-run` exits non-zero for a refused move, also with `-o json`:
-`applyable` is `false` and `refused` has the reason. This needs the CLI at
-v0.0.1-dev.154.
+In CI, `rune cast --dry-run` exits non-zero for a refused move, also with `-o json`
+(`applyable` is `false` and `refused` has the reason); this needs the CLI at
+v0.0.1-dev.154. The other refusals happen before the plan, so they print only the error.
 
 ## Cross-namespace references
 
@@ -139,7 +143,7 @@ Most things are scoped to a single namespace. The exceptions:
       namespace: data
   ```
 
-- **`envFrom`** takes a `namespace` on each entry, so a service can load the variables of a secret or configmap from another namespace.
+- **References to secrets, configmaps, volumes and snapshots** in other namespaces work in several places, such as `envFrom` and env templates; see [Referencing another namespace](/operations/security#referencing-another-namespace) for the list and the rights each needs.
 
 Mounted secrets and configmaps (`secretMounts`, `configmapMounts`) come from the service's own namespace: copy them there or use a runeset.
 

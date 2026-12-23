@@ -125,7 +125,9 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
-The file names `prod`, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n` was what placed the service:
+**If you cast this file without `-n` on v0.0.1-dev.153 or earlier,** the service and its volumes are in the context's default namespace, `default` unless you changed it. Casting it with `-n prod` now starts a second `postgres` in `prod`, with a new, empty database, and leaves the first running. To keep updating the first, cast with `-n default --override-namespace` (the namespace it is in). To move it, see [Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154): a move deletes the old service and its volumes, so back up first.
+
+For a new service, the file names `prod`, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n` was what placed the service:
 
 ```sh
 rune cast postgres.yaml -n prod
@@ -134,8 +136,6 @@ rune volume list -n prod
 # pgdata-postgres-1   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
-
-If you cast this without `-n` on v0.0.1-dev.153 or earlier, the service and its volumes are in `default`. Casting it with `-n prod` now starts a second `postgres` in `prod`, with a new, empty database, and leaves the first running. To keep updating the first, cast with `-n default --override-namespace`. To move it, cast without `-n` and with `--move`, which deletes the old service and its volumes: back up first ([Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154)).
 
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
