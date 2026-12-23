@@ -55,7 +55,9 @@ Three rules that keep this tidy:
 ```sh
 mkdir -p myapp/{apps/web,infra/terraform/do,infra/runeset/casts,infra/runeset/values,.github/workflows}
 cd myapp
-git init
+git init -b main
+# an empty repository you have created on GitHub
+git remote add origin https://github.com/your-org/myapp.git
 ```
 
 Add a `.gitignore` that protects the obvious leaks:
@@ -71,7 +73,15 @@ Add a `.gitignore` that protects the obvious leaks:
 infra/runeset/secrets.yaml
 ```
 
-Commit the empty skeleton so subsequent parts can be reviewed as small diffs:
+No app yet? This stand-in listens on port 3000 and answers every path, which is
+all the tutorial needs. Save it as `apps/web/Dockerfile`:
+
+```dockerfile
+FROM nginx:alpine
+RUN printf 'server { listen 3000; location / { return 200 "hello\\n"; } }\n' > /etc/nginx/conf.d/default.conf
+```
+
+Commit the skeleton so subsequent parts can be reviewed as small diffs:
 
 ```sh
 git add . && git commit -m "infra: scaffold"

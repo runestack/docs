@@ -39,11 +39,28 @@ rune delete list
 rune delete status <id>
 ```
 
+## Confirmation
+
+Deleting a service asks first. Answer `y`, `yes`, `n` or `no`; at a terminal,
+Enter means no. Deleting a secret, config or volume doesn't ask.
+
+When nothing answers, as in CI, cron or `nohup`, the command exits 1 and deletes
+nothing. In a script, pipe in `y` (`echo y | rune delete api`) or pass
+`--force`, which also skips the check for services that depend on this one. A
+script fed to `bash -s` needs one of the two, or the prompt reads its next line.
+
+<Note title="Since v0.0.1-dev.153">
+
+Before that, a delete with nothing to answer it printed `Deletion cancelled.`,
+deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
+
+</Note>
+
 ## Flags
 
 | Flag              | Default | Notes                                            |
 | ----------------- | ------- | ------------------------------------------------ |
-| `-n, --namespace` | context | Target namespace.                                |
+| `-n, --namespace` | `default` | Target namespace. Unlike `rune get`, it doesn't use the context's default namespace: add `-n` for any other. |
 | `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
 | `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
 | `--ignore-not-found` | false | Succeed when the target doesn't exist. Only a real not-found answer from the server counts; other failures are still errors. |
@@ -64,7 +81,7 @@ Since v0.0.1-dev.151.
 
 ## Behavior
 
-Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/finalizers](https://github.com/runestack/rune/tree/master/pkg/orchestrator/finalizers)). For services, that means:
+Deletion is staged through finalizers and worker tasks (see [pkg/types/deletion.go](https://github.com/runestack/rune/blob/dev/pkg/types/deletion.go)). For services, that means:
 
 1. Mark spec for deletion.
 2. Scale to 0.
@@ -114,7 +131,7 @@ If a finalizer keeps failing, the service stays in teardown: deleting it again c
 rune delete service api --abandon-finalizers
 ```
 
-This skips whatever cleanup is left and removes the record on the next reconcile. It asks `Abandon the remaining cleanup? (y/N)` first, unless you pass `--force`. `--dry-run` shows what would be abandoned.
+This skips whatever cleanup is left and removes the record on the next reconcile. It asks `Abandon the remaining cleanup? (y/N)` first, unless you pass `--force`, and takes the [same answers](#confirmation). From v0.0.1-dev.153 it looks the service up before asking, so you need permission to read it, and a missing service is an error unless you pass `--ignore-not-found`. `--dry-run` shows what would be abandoned.
 
 It refuses two cases:
 

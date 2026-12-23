@@ -18,6 +18,19 @@ The token is written with mode `0600`. It's a one-time mint — calling bootstra
 
 Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. See [Recover a lost token](#recover-a-lost-token).
 
+<span id="tls-bootstrap"></span>
+
+**With TLS on**, `bootstrap` times out (`context deadline exceeded`) until the
+CLI trusts the server's certificate
+([rune#560](https://github.com/runestack/rune/issues/560)). Run these before it:
+
+```sh
+rune context set admin --server localhost:7863 --token none
+rune context trust admin    # compare the fingerprint with the one in the server log
+```
+
+Then carry on with `bootstrap` and step 2.
+
 ## 2. Configure your CLI to use the root token
 
 ```sh
@@ -180,16 +193,24 @@ The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `
 
 ### Before you cast
 
-**Back up your volumes, and deal with init steps that format or seed them.** By default an init step runs on a fresh volume, and the record that it already ran was in the old database, so it runs again on your existing data. On these volumes, either leave such a step out of the service for good, or give it a `fileMissing` condition that names a file your data already has:
+**Back up your volumes, and deal with init steps that format or seed them.** Up to and including v0.0.1-dev.152, an init step runs on a fresh volume by default, and the record that it already ran was in the old database, so it runs again on your existing data. From v0.0.1-dev.153 a `freshVolume` step is [skipped on a volume that holds data](/guides/init-steps#freshvolume-skips-a-volume-that-holds-data); a step with `runIf.type: always` still runs. On these volumes, either leave such a step out of the service for good, or have it check inside the container, before it changes anything, for a file your data already has:
 
 ```yaml
   initSteps:
     - name: format
-      # image, command and args as before
+      # image as before
+      command: sh
+      args:
+        - -c
+        - |
+          ls /data >/dev/null || exit 1     # the folder with that file; can't look: stop
+          [ -e /data/formatted ] && exit 0  # your data already has it
+          exec /app/format                  # what the step ran before
       runIf:
-        type: fileMissing
-        path: /data/formatted   # as the container sees it
+        type: always
 ```
+
+Don't use `runIf.type: fileMissing` for this: up to and including v0.0.1-dev.152 it [can run the step on existing data](/guides/init-steps#filemissing-closed-folder), and from v0.0.1-dev.153 it may refuse to start the service.
 
 Keep it that way in the file itself. Removing or guarding the step for one cast isn't enough: cast the unguarded step later, from an old copy for instance, and it runs then.
 

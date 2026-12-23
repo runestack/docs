@@ -100,7 +100,9 @@ reverse dependency order (services → secrets → configmaps → volumes).
 
 Honoring per-volume **reclaim policy** in the prune path (`retain` → release
 instead of destroy) is in progress. Today, to retain volume data on teardown, use
-`rune release delete --keep-volumes`, which skips volumes entirely.
+`rune release delete --keep-volumes`, which skips the release's `volume:`
+volumes. For `claimTemplate` volumes with `reclaimPolicy: delete` it
+[refuses and deletes nothing](/cli/release#keep-volumes-refuses).
 
 </Note>
 
@@ -138,7 +140,12 @@ A rollback needs the old package, so pack each version to its own file:
 owned resource in reverse dependency order — one tracked operation, not N manual
 deletes. By default it keeps a soft `uninstalled` **tombstone** so the release stays
 visible in `release list --all` and can be reinstalled; `--purge`
-forgets it entirely. `--keep-volumes` retains volume data instead of reclaiming it.
+forgets it entirely. `--keep-volumes` keeps the volumes the
+release defines with `volume:`. A `claimTemplate` volume follows
+[its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up): with `delete`,
+the command from v0.0.1-dev.153 on [refuses and deletes nothing](/cli/release#keep-volumes-refuses)
+and prints how to keep those volumes (older versions destroy their data). You can also
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 ### Drift detection (planned)
 

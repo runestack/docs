@@ -54,8 +54,13 @@ shred -u ci-stg.token ci-prod.token   # or `rm -P` on macOS
 Set the runed address as a (non-secret) repo or environment variable:
 
 ```sh
-gh variable set RUNED_HOST --body "runed.example.com:443" --env staging
+gh variable set RUNED_HOST --body "grpcs://runed.example.com:7863" --env staging
 ```
+
+`grpcs://` turns TLS on. For a self-signed certificate, also
+[pin it](#a-server-with-a-self-signed-certificate). With a bare `host:7863` and
+no pin, the CLI connects without TLS: if the server has none, the token crosses
+the network unencrypted, and only a warning in the job log says so.
 
 ## 3. Wire the Action into your workflow
 
@@ -89,6 +94,64 @@ That's it. The Action:
 2. Calls `::add-mask::` on the token so any echo is `***`.
 3. Pipes the token over stdin: `printf '%s' "$token" | rune login ... --token-stdin`. The token never appears on argv.
 4. Runs `rune cast <source>` with every other input mapped 1:1 to the matching CLI flag.
+
+## A server with a self-signed certificate
+
+With [TLS](/operations/security#tls) on and a self-signed certificate, the CLI
+has to be told which certificate to trust, and the Action has no input for that.
+Write the context it logs in to before it runs.
+
+Get the certificate's fingerprint on the server itself (over SSH, say), not over
+the connection you're about to trust:
+
+```sh
+sudo openssl x509 -in /var/lib/rune/tls/server.crt -pubkey -noout \
+  | openssl pkey -pubin -outform der | sha256sum | awk '{print "sha256:" $1}'
+```
+
+It's a hash of the public key, not a secret, so a variable will do:
+
+```sh
+gh variable set RUNE_FINGERPRINT --body "sha256:..." --env staging
+```
+
+Leave out `--env` if your workflow has no environment.
+
+```yaml
+      - name: Pin the server certificate
+        env:
+          RUNED_HOST: ${{ vars.RUNED_HOST }}
+          RUNE_FINGERPRINT: ${{ vars.RUNE_FINGERPRINT }}
+        run: |
+          : "${RUNED_HOST:?is not set}" "${RUNE_FINGERPRINT:?is not set}"
+          umask 077   # the login saves the token in this file
+          mkdir -p ~/.rune
+          cat > ~/.rune/config.yaml <<EOF
+          contexts:
+            rune-cast-action:
+              server: $RUNED_HOST
+              tls: true
+              caFingerprint: $RUNE_FINGERPRINT
+          EOF
+          chmod 600 ~/.rune/config.yaml
+
+      - uses: runestack/rune-cast-action@v1
+        with:
+          server: ${{ vars.RUNED_HOST }}
+          token:  ${{ secrets.RUNE_TOKEN }}
+          source: infra/runeset/casts/external-service.yaml
+          namespace: stg
+```
+
+- `server` has to be written the same way in both places, or the login is
+  refused.
+- A renewed certificate with the same key keeps its fingerprint. With a new key,
+  the login fails until you update the variable.
+- The step replaces `~/.rune/config.yaml`. On a self-hosted runner that already
+  has one, add the context to it instead.
+- The CLI has to be v0.0.1-dev.150 or later.
+- A wrong fingerprint fails after about 30 seconds with
+  `context deadline exceeded`.
 
 ## Common patterns
 
@@ -158,11 +221,20 @@ Sometimes you just want `rune get`, `rune logs`, etc. in CI without a full cast.
   with:
     version: latest
 
-- run: rune get services -n stg
+- run: |
+    : "${RUNED_HOST:?is not set}" "${RUNE_TOKEN:?is not set}"
+    printf '%s' "$RUNE_TOKEN" | rune login rune-cast-action --server "$RUNED_HOST" --token-stdin
+    rune get services -n stg
   env:
-    RUNE_SERVER: ${{ vars.RUNED_HOST }}
-    RUNE_TOKEN:  ${{ secrets.RUNE_TOKEN }}
+    RUNED_HOST: ${{ vars.RUNED_HOST }}
+    RUNE_TOKEN: ${{ secrets.RUNE_TOKEN }}
 ```
+
+The CLI reads the server only from its saved context, so log in first.
+`RUNED_HOST` is written as in [step 2](#2-stash-the-token-as-a-github-secret).
+For a self-signed certificate, run the
+[pinning step](#a-server-with-a-self-signed-certificate) before this one; the pin
+is stored under the context `rune-cast-action`, so keep that name.
 
 ## Rotation and revocation
 

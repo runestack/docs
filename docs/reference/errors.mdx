@@ -51,7 +51,7 @@ If TLS is enabled, make sure the client context has the right CA / cert / key.
 
 ### `missing bearer token`
 
-Your context has no token. Re-run `rune login` or set `--token` / `--token-file` for a one-off.
+Your context has no token. Re-run `rune login`, or set `RUNE_TOKEN` for a one-off.
 
 ### `invalid bearer token`
 
@@ -66,7 +66,7 @@ RBAC. Your subject's policies don't allow `Y` on `X`. Either:
 
 ### `validation error: <field>: ...`
 
-The spec failed validation. Fix the field. `rune lint` would have caught this locally.
+The spec failed validation. Fix the field. `rune lint` catches most of these locally.
 
 ### `service ... has dependents`
 
@@ -87,7 +87,8 @@ rune delete <name> --force
 The Docker runner couldn't pull. Either:
 
 - Image doesn't exist (typo).
-- Registry is private — add credentials with `rune admin registry add`.
+- Registry is private — add credentials with `rune admin registry add`, then
+  restart `runed`.
 - Network can't reach the registry from the host.
 
 An authentication failure is annotated with which registry pattern was
@@ -145,6 +146,12 @@ Read the cause, not the absence of `(will retry)`: the wording is dropped
 for *any* cause, transient or not. The agent keeps retrying regardless, so
 a rejected credential leaves the instance blocked until you renew it. See
 [Persistent storage](/guides/persistent-storage#when-an-instance-is-blocked-on-storage).
+
+<span id="blkid-permission-denied"></span>
+
+### `blkid: error: /dev/…: Permission denied`
+
+A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Give `runed` the `disk` group, then `rune restart <service> -n <namespace>` each service that uses a cloud volume: [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
 
 ### `restart cannot proceed: <instance> (Stalled) never got a container`
 

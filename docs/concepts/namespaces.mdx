@@ -49,7 +49,7 @@ Or set a default per context:
 rune login prod \
   --server runed.example.com:7863 \
   --token-file ./prod.token \
-  --namespace prod
+  --default-namespace prod
 ```
 
 Now `rune` defaults to `prod` for that context.
@@ -105,8 +105,9 @@ Then choose one:
 If a release's files already put something in another namespace, leave `-n` out:
 it is refused even when it names the release's own namespace.
 
-In CI, `--dry-run -o json` exits 0 for a refused move, so check `applyable`; the
-reason is in `refused`.
+In CI, `rune cast --dry-run` exits non-zero for a refused move, also with `-o json`:
+`applyable` is `false` and `refused` has the reason. This needs the CLI at
+v0.0.1-dev.154.
 
 ## Cross-namespace references
 

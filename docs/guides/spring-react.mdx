@@ -18,7 +18,7 @@ browser ──────▶ │  web (nginx + React)  ──/api/*──▶  a
 
 ## What you need
 
-- A running `runed` and configured CLI ([quick start](/start/quick-start)) — `--dev-mode` on a laptop is fine.
+- A running `runed` and configured CLI ([quick start](/start/quick-start)) on a Linux server, without `--dev-mode`: in dev mode a container can't reach another service, so the API wouldn't find Postgres.
 - Docker, to build the two images locally:
 
 ```sh
@@ -40,7 +40,7 @@ secret:
   type: static
   data:
     username: notes
-    password: change-me-please
+    password: change-me-please   # demo only
 ---
 service:
   name: postgres
@@ -60,6 +60,8 @@ service:
   volumes:
     - name: pgdata
       mountPath: /var/lib/postgresql/data
+      fsUser: 70        # the image's postgres user
+      fsGroup: 70
       claimTemplate:
         size: 5Gi
         accessMode: ReadWriteOnce
@@ -86,6 +88,7 @@ service:
   name: api
   namespace: demo
   image: notes-api:dev
+  imagePull: missing   # use the image built here
   scale: 2
   ports:
     - name: http
@@ -134,6 +137,7 @@ service:
   name: web
   namespace: demo
   image: notes-web:dev
+  imagePull: missing   # use the image built here
   scale: 1
   ports:
     - name: http
@@ -160,7 +164,10 @@ All four resources live in one file, so:
 
 ```sh
 rune lint deploy/app.yaml
-rune cast deploy/app.yaml
+rune create namespace demo        # "already exists" is fine
+# -n, because cast ignores the namespace in the file (rune#457); --release, or the
+# release is named `app`, after the file, like the other guides'
+rune cast deploy/app.yaml -n demo --release notes
 rune get services -n demo
 ```
 
@@ -180,7 +187,7 @@ curl -X POST http://notes.local/api/notes \
 open http://notes.local
 ```
 
-In dev mode the ingress binds `:8080`, so use `http://notes.local:8080`.
+The ingress runs only on an [edge node](/guides/expose-service).
 
 ## 5. Day two
 
@@ -189,9 +196,16 @@ rune logs api -n demo -f
 rune exec postgres -n demo -- psql -U notes -c 'select * from note;'
 rune scale api 4 -n demo
 rune restart postgres -n demo     # data survives — the volume rebinds
+rune release delete notes -n demo --yes    # tear down
 ```
 
-When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes`.
+The database files stay in `/var/lib/rune/volumes/demo/`, although
+`rune volume list` is then empty. A later cast picks them up again, with the
+password they were created with. Use the same password
+again, or delete `/var/lib/rune/volumes/demo/pgdata-postgres-0` to start empty.
+That erases the notes.
+
+When the stack outgrows one file, the same example ships a [runeset](/concepts/runesets) variant with templated image tags, replica counts, and per-environment values — install it as a release with `rune cast ./runeset --release notes -n demo`.
 
 ## Adapting this to your stack
 

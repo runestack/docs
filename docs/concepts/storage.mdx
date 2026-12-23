@@ -87,6 +87,14 @@ service:
 
 ### `claimTemplate` — Rune auto-provisions one volume per replica
 
+<Warning>
+
+Up to and including v0.0.1-dev.152, a failed liveness check can leave two
+instances writing to one `claimTemplate` volume.
+Fixed in v0.0.1-dev.153. Until you update, [raise the threshold](/guides/health#failed-liveness-checks-and-volumes).
+
+</Warning>
+
 ```yaml
 service:
   name: postgres
@@ -104,9 +112,11 @@ service:
   `pgdata-postgres-2` on first reconcile.
 - Names are stable across reconciles — replica-N always re-binds to its
   own volume.
-- The volume row carries an `OwnerService` reference, so when the service is
-  deleted (with `--cascade`) the volumes are cleaned up by the
-  `VolumeCleanupFinalizer`. Otherwise instance death never reclaims a volume.
+- The volume row carries an `OwnerService` reference, so deleting the service
+  removes these volumes from Rune. Each volume's `reclaimPolicy`, copied from
+  the `claimTemplate` when it was created, decides whether its data is kept
+  (`retain`, the default) or destroyed (`delete`). Instance death never reclaims
+  a volume.
 
 ## Access modes
 
@@ -124,13 +134,18 @@ advertise — there is no "I'll try" path.
 
 ## Reclaim policy
 
-Each `Volume` has a `reclaimPolicy`, inherited from its `StorageClass` but
-overridable per-volume:
+Each `Volume` has a `reclaimPolicy`, set on the volume or its `claimTemplate`.
+The `StorageClass`'s policy isn't copied onto it ([rune#528](https://github.com/runestack/rune/issues/528)):
+
+Adding or changing it in a `claimTemplate` only affects replicas that have no
+volume yet; existing volumes keep theirs.
+[Change those with a volume file](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
 - **`delete`** — the driver's `Delete` runs. For `local`, that's
-  `rm -rf` of the managed directory. It runs only once no instance (in any
+  `rm -rf` of the managed directory. On a normal install it may not be able to
+  remove files that belong to another user, so check the disk if the data has to be gone. It runs only once no instance (in any
   namespace) still mounts the volume: a reclaim requested earlier is held and
   retried every 30 seconds. Held reclaims live in memory, so if `runed`
   restarts first the storage is left in place (a leak, never a deletion). If
@@ -153,6 +168,9 @@ turns `delete` into `retain` for the `local` driver only.
 A `Snapshot` is a point-in-time copy of one volume:
 
 Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
+
+A `local` snapshot of a running database isn't a backup, and on a normal install
+one of Postgres fails ([rune#540](https://github.com/runestack/rune/issues/540)). [Use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume).
 
 ```sh
 rune snapshot create pgdata-postgres-0 --name pgdata-2025-11-15 -n prod
@@ -206,8 +224,46 @@ Adding a backend (Azure Disk, …) is a single Go package
 implementing the `driver.Driver` interface — no controller, scheduler, runner,
 API or CLI changes required. The interface contract and the shared
 conformance suite live in
-[`pkg/storage/driver`](https://github.com/runestack/rune/tree/master/pkg/storage/driver)
+[`pkg/storage/driver`](https://github.com/runestack/rune/tree/dev/pkg/storage/driver)
 in the Rune repo.
+
+<span id="several-servers-one-account"></span>
+
+## Several servers in one cloud account
+
+The cloud drivers name the disks they create `<prefix><namespace>-<name>`, with the default prefix `rune-`. On DigitalOcean, Hetzner Cloud and Google Cloud, give each server its own prefix in its runefile if more than one Rune server uses the same account and region (or project and zone), so that their disks can't be mixed up. The key is `volumeNamePrefix` for `do-volume` and `hcloud-volume`, and `diskNamePrefix` for `gce-pd`. AWS is different, see below. For example:
+
+```toml
+[storage.drivers.do-volume]
+volumeNamePrefix = "prod-eu-"
+```
+
+Restart `runed` for a change to apply. The prefix applies to volumes created afterwards; volumes that exist already keep working, because Rune finds them by their ID. For `do-volume`, `hcloud-volume` and `gce-pd`, write the prefix down with your backups: a volume that is cast again after the server's records are lost is found by its name, so a server that is set up anew needs the same prefix to find its old disks.
+
+**On AWS** the prefix only sets the `Name` tag of the volume, and doesn't separate servers. Rune finds an EBS volume by its own tags, `rune.io/volume-id` and `rune.io/namespace`, in the region of the storage class. Two servers in one account and region with the same namespace, service and volume name mean the same disk, so give each Rune server its own AWS account or region. After a server is set up anew, a volume that a service makes from its `claimTemplate` is found again by its name. A volume declared on its own is not found, and a new, empty disk is created for it.
+
+<span id="cloud-disk-permission-denied"></span>
+
+## Cloud disks fail with "Permission denied"
+
+On a server set up with `install-server.sh`, writable volumes of the cloud drivers (`do-volume`, `aws-ebs`, `gce-pd`, `hcloud-volume`) don't mount from v0.0.1-dev.148 to v0.0.1-dev.153. `runed` runs as the user `rune`, which may not open the disk, so the check before the mount fails and the instance doesn't start:
+
+```text
+blkid: error: /dev/sdb: Permission denied
+```
+
+Nothing is written, so no data is at risk. Local volumes aren't affected, nor are servers whose unit runs `runed` as root, such as those from the published Terraform modules. Give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
+
+```sh
+sudo mkdir -p /etc/systemd/system/runed.service.d
+printf '[Service]\nSupplementaryGroups=disk\n' | sudo tee /etc/systemd/system/runed.service.d/disk.conf
+sudo systemctl daemon-reload
+sudo systemctl restart runed
+```
+
+The installer's unit already sets `SupplementaryGroups=docker`; systemd adds the groups of the drop-in to that list. Restarting `runed` pauses new connections to your services for a few seconds ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)).
+
+Then run `rune restart <service> -n <namespace>` for each service that uses a cloud volume. An instance that has been failing for more than about 12 minutes has stopped trying, and restarting `runed` doesn't change that. Restarting one that still tries does no harm.
 
 ## Topology
 

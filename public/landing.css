@@ -187,6 +187,10 @@ h2.title em { font-style: italic; color: var(--accent-2); }
 .install .copy { border: none; border-left: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); padding: 0 14px; align-self: stretch; cursor: pointer; display: flex; align-items: center; transition: color .14s, background .14s; }
 .install .copy:hover { color: var(--text); background: var(--surface-3); }
 .install .copy.done { color: var(--green); }
+.install-note { font-family: var(--mono); font-size: 11.5px; color: var(--text-4); margin-top: 10px; }
+.install.small { margin-top: 8px; max-width: 400px; }
+.install.small code { font-size: 12px; padding: 8px 13px; }
+.cta .install.small { margin: 8px auto 0; }
 .hero-meta { margin-top: 13px; font-family: var(--mono); font-size: 11.5px; color: var(--text-4); display: flex; gap: 16px; flex-wrap: wrap; }
 .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
 .hero-meta i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: inline-block; }

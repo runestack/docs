@@ -88,7 +88,7 @@ service:
 | Field          | Type    | Required | Notes                                      |
 | -------------- | ------- | -------- | ------------------------------------------ |
 | `name`         | string  | yes      | DNS-1123. Unique within the namespace.     |
-| `namespace`    | string  | no       | Default `default`.                         |
+| `namespace`    | string  | no       | `rune cast` ignores it for now; pass `-n` ([rune#457](https://github.com/runestack/rune/issues/457)). |
 | `image`        | string  | conditional | Required for container services.        |
 | `process`      | object  | conditional | Intended for process services, but a castfile rejects it today ([rune#362](https://github.com/runestack/rune/issues/362)). See below.|
 | `scale`        | int     | yes      | Desired replicas. `0` to stop.             |
@@ -181,6 +181,10 @@ health:
     successThreshold: 1     # readiness only; must be 1 on liveness
 ```
 
+Up to and including v0.0.1-dev.152, a failed liveness check can start two
+replacements, fixed in v0.0.1-dev.153. With a `claimTemplate` volume, until you update,
+[raise `failureThreshold`](/guides/health#failed-liveness-checks-and-volumes).
+
 See [Health checks](/guides/health).
 
 ### `dependencies[]`
@@ -199,6 +203,8 @@ dependencies:
 
 A service dependency is ready when at least one instance is running (and its readiness probe passes, if the dependency defines one). See [Service dependencies](/guides/dependencies).
 
+<span id="secret-and-configmap-mounts"></span>
+
 ### `secretMounts[]` / `configmapMounts[]`
 
 ```yaml
@@ -214,6 +220,8 @@ configmapMounts:
 ```
 
 Each key in the secret/config becomes a file at `<mountPath>/<key>`.
+
+Where an `items[].path` names the file instead, it has to stay inside the mount directory: `rune cast` refuses a path with a `..` segment, naming the mount. `rune lint` doesn't check this yet, so a path with `..` passes lint and fails at cast.
 
 ### `envFrom[]`
 
@@ -384,8 +392,8 @@ initSteps:
 | `image` | string | Container image. Required for container runtime; must be empty for process runtime. |
 | `command` | string | Required. Replaces the image's `ENTRYPOINT`. |
 | `args` | []string | Replaces the image's `CMD`. |
-| `env` | map | Merged on top of the parent env; step keys win. |
-| `envFrom` | []object | Merged with the parent's `envFrom`. |
+| `env` | map | Merged on top of the parent env; step keys win. Use plain values: a `{{ secret: … }}` or `{{ configmap: … }}` reference here isn't resolved, and the step gets placeholder text ([rune#524](https://github.com/runestack/rune/issues/524)). |
+| `envFrom` | []object | Not applied to the step ([rune#524](https://github.com/runestack/rune/issues/524)). Put secret and configmap references in the service's `env` or `envFrom`, which steps inherit. |
 | `volumes` | []string | Filter over parent volumes. nil = inherit all; `[]` = none; `[a,b]` = only those. |
 | `secretMounts` | []string | Same convention as `volumes`. |
 | `configmapMounts` | []string | Same convention as `volumes`. |
@@ -402,6 +410,18 @@ initSteps:
 | `type` | string | `freshVolume` *(default)*, `fileMissing`, or `always`. |
 | `path` | string | Absolute path as the container sees it, under the `mountPath` of a volume the step mounts. Rejected at cast time if it falls outside every such volume. Required iff `type: fileMissing`. |
 | `volume` | string | Optional parent volume name to restrict the `fileMissing` check to. |
+
+<Warning>
+
+Up to and including v0.0.1-dev.152, a `fileMissing` step runs again, although
+the file is there, if `runed` isn't allowed to read the folder, such as
+Postgres' data folder on a normal install
+([rune#557](https://github.com/runestack/rune/issues/557)). From v0.0.1-dev.153
+it skips the step if it has a record that the volume was initialized, and
+otherwise doesn't start the instance and says why.
+[What to do](/guides/init-steps#filemissing-closed-folder).
+
+</Warning>
 
 <span id="updatestrategy"></span>
 
@@ -488,7 +508,7 @@ Contents of a secret or configmap are not part of the spec. After rotating one, 
 
 ## Validation
 
-Run `rune lint` before applying — it catches schema errors, undefined references, and dependency cycles.
+Run `rune lint` before applying — it catches schema errors and dependency cycles.
 
 ```sh
 rune lint api.yaml

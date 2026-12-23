@@ -9,7 +9,13 @@ This guide gets you from zero to a running service. Estimated time: 5 minutes.
 
 - Linux or macOS (`amd64` or `arm64`).
 - Docker, if you want to run container services. The process runner works without it, but process services can't be created through a castfile yet ([rune#362](https://github.com/runestack/rune/issues/362)).
-- `runed` and `rune` installed. See [Installation](/start/installation); the server install there is one command.
+- `runed` and `rune` installed. On a fresh Linux server, as a user that may use `sudo`:
+
+  ```sh
+  curl -fsSL https://install.runestack.io | sudo sh
+  ```
+
+  Only need the CLI? `curl -fsSL https://install-cli.runestack.io | sh`. More in [Installation](/start/installation).
 
 ## 1. Start the server
 
@@ -45,6 +51,8 @@ The first time you talk to `runed`, you create the root admin token. This call i
 mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
+
+Create `~/.rune` first. If the write fails, the one-time mint is already spent and the token is lost ([rune#436](https://github.com/runestack/rune/issues/436)).
 
 Output:
 

@@ -63,7 +63,8 @@ Since v0.0.1-dev.153, with both the CLI and the server upgraded, a cast applies
 only the plan it showed. If the release or a resource in the plan changes first,
 nothing is applied and the new plan is shown. `--yes` and `--detach` accept
 whatever the plan turns out to be. With `--adopt`, the plan names the release
-each resource is taken from.
+each resource is taken from, and the cast takes it from no other: if another
+release gets it first, the cast fails.
 
 ## Remote sources
 
@@ -79,9 +80,11 @@ with `EOF` ([rune#477](https://github.com/runestack/rune/issues/477)).
   `@ref` it uses the branch `main`; if the default branch has another name, give
   the ref.
 - **Limits:** a download can be up to 100 MiB, and stops after 30 seconds without
-  receiving anything or an hour in all. Any package, a local one too, can
+  receiving anything or an hour in all. From GitHub, the 100 MiB and the 1 GB
+  below cover the whole repository, not only the runeset. Any package, a local one too, can
   unpack to at most 1 GB and 10,000 files and directories, and can't have links
-  in `casts/` or `values/`.
+  in `casts/` or `values/`. Rendering stops after 64 MiB of text, read and
+  written together; includes and YAML aliases multiply it.
 
 ## Flags
 
@@ -125,7 +128,7 @@ rune cast ./my-app --release=my-app-prod --values=prod.yaml --dry-run
 
 This is the same plan [`rune release diff`](/cli/release#release-diff) shows for an
 already-installed release; use `--dry-run` when you're casting from changed source
-or values. For purely static, offline validation (schema, templates, cycles) use
+or values. For purely static, offline validation (schema, cycles) use
 [`rune lint`](/cli/lint).
 
 ## Permissions
