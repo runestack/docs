@@ -203,6 +203,8 @@ dependencies:
 
 A service dependency is ready when at least one instance is running (and its readiness probe passes, if the dependency defines one). See [Service dependencies](/guides/dependencies).
 
+<span id="secret-and-configmap-mounts"></span>
+
 ### `secretMounts[]` / `configmapMounts[]`
 
 ```yaml
@@ -218,6 +220,8 @@ configmapMounts:
 ```
 
 Each key in the secret/config becomes a file at `<mountPath>/<key>`.
+
+Where an `items[].path` names the file instead, it has to stay inside the mount directory: `rune cast` refuses a path with a `..` segment, naming the mount. `rune lint` doesn't check this yet, so a path with `..` passes lint and fails at cast.
 
 ### `envFrom[]`
 

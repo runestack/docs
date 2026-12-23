@@ -47,7 +47,7 @@ The dashboard is served by `runed`'s HTTP listener (default `:7861`), separate f
 
 Because the browser origin is loopback, the strict default CSP and `require_tls` are satisfied and nothing is exposed on the network. The tunnel rides the same RBAC as any [`port-forward`](/cli/port-forward) — the `port-forward` verb on `services`.
 
-Use `--url` when the dashboard is already directly reachable over TLS: you get the real, bookmarkable URL and the command exits immediately instead of holding a tunnel open.
+From a context that uses TLS, `--url` with `http://` to another host than loopback is refused, and a dashboard that redirects is never followed with the session token. Use `--url` when the dashboard is already directly reachable over TLS: you get the real, bookmarkable URL and the command exits immediately instead of holding a tunnel open.
 
 ## Prerequisites
 

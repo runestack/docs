@@ -179,6 +179,8 @@ rune admin registry list
 rune admin registry remove ghcr-private
 ```
 
+`--data key=value` is the seed for a secret that `runed` creates when it is missing, so it needs `--bootstrap-auth`: `registry add` refuses it without that flag, and so does `registry update`, unless the entry already is a bootstrap one. Without `--data`, the entry only points at a secret you made yourself.
+
 ECR is supported via AWS credentials inferred from the host environment (or the runefile).
 
 ## See also
