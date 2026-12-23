@@ -125,7 +125,7 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
-`rune cast` ignores `namespace:` in the file for now ([rune#457](https://github.com/runestack/rune/issues/457)), so pass `-n`:
+The file names `prod`; `-n prod` agrees with it, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n` was needed:
 
 ```sh
 rune cast postgres.yaml -n prod
@@ -135,9 +135,7 @@ rune volume list -n prod
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
 
-If you cast this without `-n` before, the service runs in `default`. Keep using
-`-n default`, or move the data first: casting it with `-n prod` creates a
-second, empty database.
+If you cast this without `-n` on v0.0.1-dev.153 or earlier, the service runs in `default`. A newer CLI then stops and says that the cast would move resources to another namespace ([Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154)): cast with `-n default --override-namespace` to keep it where it is, or move the data first. A move creates a second, empty database.
 
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal

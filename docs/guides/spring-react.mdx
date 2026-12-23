@@ -165,8 +165,8 @@ All four resources live in one file, so:
 ```sh
 rune lint deploy/app.yaml
 rune create namespace demo        # "already exists" is fine
-# -n, because cast ignores the namespace in the file (rune#457); --release, or the
-# release is named `app`, after the file, like the other guides'
+# -n demo is the namespace the file names; --release, or the release is named
+# `app`, after the file, like the other guides'
 rune cast deploy/app.yaml -n demo --release notes
 rune get services -n demo
 ```
