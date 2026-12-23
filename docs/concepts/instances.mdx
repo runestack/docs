@@ -12,7 +12,7 @@ Each instance has:
 - A stable **ID** like `api-instance-7c2e8a3b`.
 - A reference back to its **service** and **generation**.
 - A **runner type** (`docker` or `process`).
-- A **state** (`Pending`, `Starting`, `Running`, `Unhealthy`, `Stopping`, `Stopped`, `Failed`).
+- A **state** (`Pending`, `Initializing`, `Starting`, `Running`, `Unhealthy`, `Stalled`, `Terminating`, `Stopping`, `Stopped`, `Failed`).
 - The **node** it's running on (single-node today; multi-node tomorrow).
 
 ```sh
@@ -36,7 +36,31 @@ After a reboot every container has stopped. Before the API, the ingress and the 
 
 </Note>
 
+<span id="status-values"></span>
+
+### Three states that were shown as `Pending`
+
+<Note title="Since v0.0.1-dev.154">
+
+`rune get instances`, `rune describe service`, `rune status` and `-o json` show these as themselves. Before, all three showed as `Pending`:
+
+| State | Meaning | What to do |
+| --- | --- | --- |
+| `Initializing` | The [init steps](/guides/init-steps) are running; the main container hasn't started. | Wait. |
+| `Terminating` | Rune is stopping the instance and removing it. | Wait; it goes away. |
+| `Stalled` | Creating it failed too often and Rune stopped trying ([below](#stalled)). | Fix the cause, then `rune restart <service>`. |
+
+`rune status` counts stalled and terminating instances, and counts initializing ones as starting, as before. `rune health instance` reports a stalled instance as unhealthy; it said unknown. `rune stop` and `rune scale <service> 0` wait for an instance whose init step is still running; with long init steps they can reach `--timeout` (5 minutes by default).
+
+**Scripts:** one that polls `rune get instances -o json` until an instance is no longer `Pending` now stops at `Stalled`, `Terminating` or `Initializing`; a stalled instance used to keep it waiting forever. A script that waits for `Running` is unaffected, except that an instance running its init steps no longer shows `Running`.
+
+**Mixed versions:** an older CLI shows the three states as `Pending`, and so does this CLI against an older server. The dashboard shows stalled instances as failed and initializing ones as deploying; reload a dashboard tab that was open before the upgrade.
+
+</Note>
+
 The reconciler will replace failing instances automatically. Permanent failures (e.g., image pull errors that don't resolve) bubble up to the service status.
+
+<span id="stalled"></span>
 
 ### `Stalled` — stuck in create
 
