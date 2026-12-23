@@ -23,11 +23,10 @@ dig +short dev.example.com
 
 ## 2. Trigger the deploy
 
-If you've followed [part 4](/tutorial/ci-cd), every push to `main` deploys automatically. To kick off the first run without a code change:
+If you've followed [part 4](/tutorial/ci-cd), every push to `main` deploys automatically. To deploy everything without a code change:
 
 ```sh
-git commit --allow-empty -m "ci: trigger first deploy"
-git push origin main
+gh workflow run deploy.yml
 ```
 
 Watch it live:
@@ -44,8 +43,8 @@ While CI is casting, on your laptop:
 
 ```sh
 rune get services -n dev
-# NAME   NAMESPACE  GEN  DESIRED  READY  AGE
-# web    dev        1    1        1      45s
+# NAME  TYPE       STATUS   READY  REASON  EXTERNAL                 GEN  AGE
+# web   container  Running  1/1    -       https://dev.example.com  1    45s
 
 rune get instances -n dev
 rune health web -n dev --checks
@@ -56,23 +55,14 @@ The first cast pulls the image from GHCR — first pull on a fresh droplet can t
 
 ## 4. Confirm TLS
 
-If you used `tls.mode: auto`, watch the certificate get issued:
-
-```sh
-rune get ingresses -n dev
-# NAME   HOST              TLS    STATUS    READY  AGE
-# web    dev.example.com   auto   Issued    true   90s
-```
-
-Then hit the URL:
+If you used `tls.mode: auto`, the certificate is ordered once the first cast lands. `rune get ingresses` doesn't show certificate status yet, so look for `acme cert issued` in the `runed` log, or just hit the URL:
 
 ```sh
 curl -sI https://dev.example.com
 # HTTP/2 200
-# server: Caddy
 ```
 
-If `STATUS` stays `Pending` for more than ~5 minutes, see [Expose a service → Troubleshooting](/guides/expose-service) — usually it's a DNS record that hasn't propagated.
+If the request still fails after ~5 minutes, look for `acme issuance failed` in the `runed` log and see [Expose a service](/guides/expose-service) — usually it's a DNS record that hasn't propagated.
 
 ## 5. Iterate
 
@@ -92,7 +82,9 @@ rune get instances -n dev -w
 # Watch instances cycle: old Terminating, new Running.
 ```
 
-`rune cast` is idempotent — no diff, no work. Re-running it with the same inputs is a safe no-op.
+Re-casting the same inputs doesn't replace running instances, even if you pushed
+a new image under the same tag. That's why the workflow deploys each build by its
+commit tag.
 
 ## 6. The eight commands you'll actually use
 
@@ -120,11 +112,11 @@ rune login myapp-dev --server $(terraform -chdir=infra/terraform/do output -raw 
   --token-file infra/terraform/do/rune-admin.token \
   --default-namespace dev
 
-# Same templating CI does, just run locally:
+# What CI does, run locally. Use an image tag CI has already pushed.
 rune cast infra/runeset/casts/web.yaml \
   --values infra/runeset/values/dev.yaml \
-  --set app.tag=sha-$(git rev-parse --short HEAD) \
-  -n dev
+  --set app.tag=sha-abc1234 \
+  --release web -n dev
 ```
 
 ## 8. When things break — first three places to look
@@ -138,20 +130,23 @@ For specific failure modes, the [Errors reference](/reference/errors) maps exit 
 ## 9. Tear down (when you're done playing)
 
 ```sh
-# Drop everything in the namespace
-rune delete services --all -n dev
+# Remove what you deployed
+rune release delete web -n dev --yes   # and one per other component
+rune release delete web-config -n dev --yes
 
-# Or destroy the droplet entirely (the Reserved IP and volume survive
-# unless you remove the `prevent_destroy` lifecycle blocks first)
+# Or destroy the droplet itself
 cd infra/terraform/do
-terraform destroy
+terraform destroy -target=module.rune
 ```
+
+A plain `terraform destroy` stops at the Reserved IP's `prevent_destroy`. With
+`-target` the droplet goes and the IP stays.
 
 ## What's next
 
 You now have a working pipeline. Pick what to harden next based on where the project is heading:
 
-- **More than one service:** add another entry to `deploy-config.yml` + another `casts/<name>.yaml`. The detect/build/cast matrix scales without workflow changes.
+- **More than one service:** add another entry to `deploy-config.yml` + another `casts/<name>.yaml` and values block. The detect/build/cast matrix scales without workflow changes.
 - **Production environment:** repeat parts 2 & 4 with `environment = "prod"`, a separate droplet, and a per-env GitHub Environment.
 - **Persistent storage / databases:** [Persistent storage](/guides/persistent-storage) + [Storage resources](/reference/storage-resources).
 - **Stricter networking:** [Network policy](/guides/network-policy).

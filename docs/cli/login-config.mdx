@@ -32,6 +32,8 @@ If you omit `<context-name>`, it defaults to `default`.
 
 The legacy `--namespace` flag on `rune login` is a deprecated alias for `--default-namespace`; it still works for one release but emits a warning. The rename disambiguates it from the per-operation `--namespace` flag used everywhere else (`cast`, `get`, `delete`).
 
+<span id="token-stdin-for-ci"></span>
+
 ### `--token-stdin` for CI
 
 For automation (GitHub Actions, GitLab CI, etc.) prefer piping the token over stdin so it never lands on the process argv — invisible to `/proc`, `ps`, shell history, or naive log capture:
@@ -66,17 +68,41 @@ rune context delete <name>     # remove
 rune context set prod \
   --server runed.example.com:7863 \
   --token-file /etc/rune/prod.token \
-  --namespace prod \
-  --tls-ca /etc/rune/ca.crt \
-  --tls-cert /etc/rune/client.crt \
-  --tls-key /etc/rune/client.key
+  --default-namespace prod
 ```
 
-Update one field on an existing context:
+To change an existing context, pass `--server` and a token again. Settings you
+don't pass, such as the namespace or a certificate pin, are kept while the server
+stays the same:
 
 ```sh
-rune context set dev --namespace=staging
+rune context set prod --server runed.example.com:7863 --token-file /etc/rune/prod.token
 ```
+
+### Trust a server certificate
+
+```sh
+rune context trust [context-name]     # defaults to the current context
+rune context trust prod --yes         # pin without the prompt
+```
+
+Connects to the context's server, shows the SPKI fingerprint of the certificate it presents, and on confirmation turns TLS on for the context and pins that fingerprint. See [Security: connecting the CLI over TLS](/operations/security#connecting-the-cli-over-tls). Without a terminal it fails unless you pass `--yes`. In CI, write `caFingerprint` into the context yourself, with the fingerprint from the server's startup log, rather than trusting whatever the first connection presents. A pin or `caFile` on the context's own server turns TLS on by itself, so `tls: true` is optional alongside them.
+
+TLS has no `--tls-*` flags on `rune login` or `rune context set`: it lives in the context's `tls`, `caFingerprint`, `caFile` and `insecurePlaintext` fields (below). A `grpcs://` address given to `rune login --server` or `rune context set --server` turns TLS on and is stored as `host:port` with `tls: true`. `rune login` keeps those fields on an existing context.
+
+If you change a context's server, both the pin and `caFile` are cleared (with a note, if either was set) and TLS stays on. `rune login <ctx> --server <new>` verifies the new server over TLS with no pin, which fails against a self-signed certificate and saves nothing. Use `rune login <ctx> --server <new> --token-file … --no-verify` (or `rune context set`), then `rune context trust <ctx>`.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149.
+
+</Note>
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, a pin or `caFile` was ignored unless `tls: true` was also set, so a hand-written pin sent the token in plaintext, and `rune context set --server grpcs://…` dropped the scheme and left TLS off.
+
+</Note>
 
 ### Aliases
 
@@ -95,17 +121,20 @@ current-context: dev
 contexts:
   dev:
     server: localhost:7863
-    namespace: default
+    defaultNamespace: default
     token: <bearer>
   prod:
     server: runed.example.com:7863
-    namespace: prod
-    token-file: /etc/rune/prod.token
-    tls:
-      ca: /etc/rune/ca.crt
-      cert: /etc/rune/client.crt
-      key: /etc/rune/client.key
+    defaultNamespace: prod
+    token: <bearer>
+    refreshToken: <grant>             # set by `rune login --refresh` / --enroll
+    tls: true                         # written by `rune context trust`; a pin or caFile implies it
+    caFingerprint: sha256:9f2c…       # SPKI pin, written by `rune context trust`
+    # caFile: /etc/rune/ca.pem        # PEM bundle for a private CA (the pin wins if both are set)
+    # insecurePlaintext: true         # silence the plaintext warning
 ```
+
+The `tls`, `caFingerprint`, `caFile` and `insecurePlaintext` fields are described under [Trust a server certificate](#trust-a-server-certificate).
 
 The file is created with mode `0600`.
 

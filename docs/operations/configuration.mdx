@@ -5,22 +5,52 @@ lede: Tuning runed for real workloads — addresses, storage limits, runners, re
 
 This page is the operational counterpart to the [runefile reference](/reference/runefile). Same fields, more "why."
 
+## Runefile errors and typos
+
+`runed` reads the runefile at startup and treats two mistakes differently:
+
+- **A value of the wrong type** stops startup. For example, a scalar where the config expects a table:
+
+  ```yaml
+  secret:
+    encryption: "on"   # expected a table (kek, ...)
+  ```
+
+  `runed` logs `Runefile does not decode`, names the file and the problem, and exits with status 1. A runefile that doesn't parse at all fails earlier, the same way (exit 1, `Failed to read runefile`).
+- **A key it doesn't recognise**, usually a typo, does not stop startup. `runed` logs one ERROR listing every unknown key, and the setting you meant stays at its default. Search the log for `Runefile keys are not recognised`.
+
+Unknown keys are tolerated on purpose: after a `rune upgrade` rollback, an older `runed` must still start on a runefile written for a newer one. A [few keys](/reference/runefile) are read outside the main config (such as `debug`, `pretty`, `docker.registries[].auth.from_secret`) and are not reported.
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148. Before that, a wrong-typed value can crash `runed` and unknown keys are ignored silently.
+
+</Note>
+
+Runefile keys that nothing read are gone from the schema, so they are now reported as unknown: `client.timeout`, `client.retries`, top-level `namespace`, `resources.cpu.*` and `resources.memory.*` defaults, `auth.api_keys`, `auth.provider`, `auth.token`, `plugins.dir` and `plugins.enabled`. Setting them never did anything; delete them. The `RUNE_AUTH_API_KEYS` environment variable went with them.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149.
+
+</Note>
+
 ## Addresses and exposure
 
 Default config binds to all interfaces:
 
 ```yaml
 server:
-  grpc-addr: ":7863"
-  http-addr: ":7861"
+  grpc_address: ":7863"
+  http_address: ":7861"
 ```
 
 For a single-host setup with no remote API consumers, lock to localhost and let the CLI tunnel via SSH:
 
 ```yaml
 server:
-  grpc-addr: "127.0.0.1:7863"
-  http-addr: "127.0.0.1:7861"
+  grpc_address: "127.0.0.1:7863"
+  http_address: "127.0.0.1:7861"
 ```
 
 Then:
@@ -30,54 +60,59 @@ ssh -L 7863:localhost:7863 host
 rune login local --server localhost:7863 --token-file ./tok
 ```
 
-For remote API consumers, **enable TLS**:
+Without TLS, every bearer token crosses the wire in plaintext, so don't expose the gRPC port to an untrusted network. `runed` can serve gRPC over TLS (`server.tls`, see the [runefile reference](/reference/runefile#server-tls)); pin its certificate from the CLI with `rune context trust` (see [Security](/operations/security#tls)). Without TLS, keep the port on loopback and use the SSH tunnel above.
 
-```yaml
-auth:
-  tls:
-    enabled: true
-    cert-file: /etc/rune/tls/server.crt
-    key-file:  /etc/rune/tls/server.key
-```
+<Note title="Since v0.0.1-dev.149">
 
-Without TLS, every bearer token crosses the wire in plaintext.
+Since v0.0.1-dev.149.
+
+</Note>
 
 ## Auth posture
 
 ```yaml
 auth:
-  enabled: true
   allow_remote_admin: false
 ```
 
-- Set `enabled: false` only on a single-developer laptop. It disables every bearer-token check.
+Authentication is always on: every request needs a bearer token, and there is no runefile switch to turn that off.
+
 - `allow_remote_admin: true` removes the localhost gate on `admin/*` RPCs. Don't enable on a public network without TLS plus an aggressive firewall.
 
 ## Storage limits
 
 ```yaml
-storage:
-  secret-limits:
-    max-keys-per-secret: 64
-    max-value-size: 65536    # bytes
+secret:
+  limits:
+    max_object_bytes: 1048576     # default 1 MiB
+    max_key_name_length: 256      # default 256
+config:
+  limits:
+    max_object_bytes: 1048576
+    max_key_name_length: 256
 ```
 
-These cap pathological secret writes — useful when handing tokens to less-trusted CI bots. Tune up only if you actually need bigger payloads (e.g., larger TLS certs).
+These cap the size of a whole secret or configmap and the length of its key names — useful when handing tokens to less-trusted CI bots. Tune up only if you actually need bigger payloads (e.g., larger TLS certs). Limits are enforced when an object is created or updated; an existing object over a lowered limit stays readable and is rejected on its next write.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, the snake_case keys above were ignored (the 1 MiB and 256 defaults always applied), and only the run-together `maxobjectbytes` / `maxkeynamelength` spellings took effect.
+
+</Note>
 
 ## KEK source
 
 ```yaml
-crypto:
-  kek:
-    source: file              # file | env | generated
-    file-path: /var/lib/rune/kek
-    env-var: RUNE_MASTER_KEY
-    generate-if-missing: true
+secret:
+  encryption:
+    kek:
+      source: file              # file | env | generated
+      file: /var/lib/rune/kek.b64
 ```
 
 In order of operational preference:
 
-1. **`source: env`** with `env-var: RUNE_MASTER_KEY` — load from a secret manager (Vault, AWS Secrets Manager, systemd credential) at boot.
+1. **`source: env`**, reading the `RUNE_MASTER_KEY` environment variable (the name is fixed) — load from a secret manager (Vault, AWS Secrets Manager, systemd credential) at boot.
 2. **`source: file`** — KEK on disk with mode `0600`. Easiest. Back it up.
 3. **`source: generated`** — only for ephemeral test setups. Dies with the process.
 
@@ -85,16 +120,7 @@ Always back up the KEK separately from the database. Lose the KEK, lose all secr
 
 ## Runners
 
-```yaml
-runner:
-  docker:
-    enabled: true
-    socket: /var/run/docker.sock
-  process:
-    enabled: true
-```
-
-Disable the process runner if you're running in a hardened environment where native processes shouldn't be allowed. Disable Docker if you're running on a host without it.
+`runed` starts both the Docker runner and the process runner when it can, and each service picks one with its `runtime` (a castfile can't set `runtime` yet, [rune#362](https://github.com/runestack/rune/issues/362)). There is no runefile switch to disable either. On a host without Docker, container services fail with a clear error, and process-runtime instances would keep working (no path creates one yet, [rune#362](https://github.com/runestack/rune/issues/362)). Docker tuning keys are under [`docker`](/reference/runefile#docker).
 
 ## Registries
 
@@ -112,15 +138,21 @@ docker:
         password: ${GHCR_PAT}
 ```
 
-Or dynamic at runtime:
+Or add it with the CLI, keeping the password in a secret in the `system` namespace:
 
 ```sh
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username=my-bot \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+
 rune admin registry add --name ghcr-private \
-  --registry ghcr.io --type basic \
-  --username "$GHCR_USER" --password "$GHCR_PAT"
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
 ```
 
-Runtime registries don't require a `runed` restart. Static ones do.
+Both ways apply when `runed` starts. See [`rune admin registry`](/cli/admin#rune-admin-registry) for what to watch out for.
 
 `registry` can carry a repository path (`ghcr.io/myorg`), not only a
 host — the credential then claims only the repositories beneath it, and
@@ -134,9 +166,9 @@ Registry walkthrough.
 ## Logging
 
 ```yaml
-server:
-  log-level: info        # debug | info | warn | error
-  log-format: json       # text | json
+log:
+  level: info        # debug | info | warn | error
+  format: json       # text | json
 ```
 
 For production, use `json` and ship to your log collector. For local debugging, `text` is easier on the eyes.
@@ -149,8 +181,8 @@ Probably docker pull latency. Pre-pull images on the host or check registry netw
 
 ### "Secrets feel risky."
 
-- Move `crypto.kek.source` from `file` to `env` and load via systemd `LoadCredential`.
-- Tighten `storage.secret-limits` so accidental large writes are caught.
+- Move `secret.encryption.kek.source` from `file` to `env` and load via systemd `LoadCredential`.
+- Tighten `secret.limits` so accidental large writes are caught.
 - Restrict the `secret` resource in policies — only on-call gets `get` for `*` namespace.
 
 ### "I want minimal blast radius for the gRPC port."

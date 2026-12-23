@@ -63,21 +63,18 @@ docker run --rm hello-world
 
 ## Step 4 — install `runed`
 
-Grab the latest release binary. Replace `<VERSION>` with the current release tag (or build from source):
+Grab a release. Set `RUNE_VERSION` to the current tag:
 
 ```bash
-RUNE_VERSION=v0.5.0    # check https://github.com/runestack/rune/releases
+RUNE_VERSION=v0.0.1-dev.153    # check https://github.com/runestack/rune/releases
 ARCH=$(uname -m)
 case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64) ARCH=arm64 ;;
 esac
 
-curl -fsSL "https://github.com/runestack/rune/releases/download/${RUNE_VERSION}/rune_${RUNE_VERSION#v}_linux_${ARCH}.tar.gz" \
-  | tar -xz -C /usr/local/bin runed rune
-
-# Allow runed to bind low ports (80, 443) without running as root.
-setcap 'cap_net_bind_service=+ep' /usr/local/bin/runed
+curl -fsSL "https://github.com/runestack/rune/releases/download/${RUNE_VERSION}/rune_linux_${ARCH}.tar.gz" \
+  | tar -xz --no-same-owner -C /usr/local/bin runed rune  # root owns the files
 
 mkdir -p /var/lib/rune /etc/rune
 ```
@@ -163,7 +160,7 @@ Verify:
 
 ```bash
 $ rune whoami
-Subject: root
+Name: root
 Policies: [root]
 ```
 
@@ -196,24 +193,14 @@ rune get services
 
 ## Step 9 — watch the certificate land
 
-```bash
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  pending   -
-
-# … wait 10–30 seconds …
-
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  ready     89d
-```
+`rune get ingresses` doesn't show certificate status yet ([rune#398](https://github.com/runestack/rune/issues/398)): CERT and EXPIRES show `-`. Give it 10–30 seconds, then look for `acme cert issued` in the `runed` log, or request the site as below. See [Expose a service](/guides/expose-service) for what a failure looks like.
 
 From your laptop:
 
 ```bash
-curl -I https://api.example.com/
-# HTTP/2 200
-# server: rune-ingress
+curl -sv -o /dev/null https://api.example.com/
+# ...  SSL certificate verify ok.   (newer curl: SSL certificate verified via OpenSSL.)
+# < HTTP/2 200
 ```
 
 That's it. You have a single-droplet Rune cluster with:
@@ -227,15 +214,15 @@ That's it. You have a single-droplet Rune cluster with:
 
 For real production traffic:
 
-1. **Firewall.** Open `:80` and `:443` to the world, restrict `:7863`/`:7861` (gRPC/HTTP API) to your management IPs.
-2. **Backups.** `data_dir` (`/var/lib/rune`) is the source of truth — snapshot it nightly.
+1. **Firewall.** Open `:80` and `:443` to the world, restrict `:7863`/`:7861` (gRPC API and dashboard) to your management IPs.
+2. **Backups.** [Back up](/operations/runed#data-directory) `data_dir` (`/var/lib/rune`) and `/etc/rune` nightly, and dump databases with their own tool: a file copy of a running database isn't a backup. Treat the archive like a password.
 3. **Metrics.** Expose `:9100` to your scraper only (bind it to a private interface, or front it with a tunnel).
-4. **Tokens.** Rotate the bootstrap token (`rune admin token rotate`) after creating per-user tokens.
-5. **Image registries.** Configure private-registry auth via `rune admin registry add` if you're pulling from a private repo.
+4. **Tokens.** Create a token for each person ([Bootstrap & first user](/start/bootstrap)), including an admin one for yourself. Log in with it, then revoke the bootstrap token: `rune admin token list --json` shows its `id` (description `bootstrap-admin`), and `rune admin token revoke --id <token-id>` revokes it.
+5. **Image registries.** Configure private-registry auth via `rune admin registry add`, then restart `runed`, if you're pulling from a private repo.
 
 ## Where to go next
 
 - [Concepts: Networking](/concepts/networking) — how the pieces fit together.
 - [Write a network policy](/guides/network-policy) — restrict service-to-service traffic.
-- [`rune get ingress` reference](/reference/cli-network) — list and inspect TLS certificate state.
+- [`rune get ingress` reference](/reference/cli-network) — list ingresses and their TLS mode.
 - [`runefile.md`](/reference/runefile) — every server-side knob.

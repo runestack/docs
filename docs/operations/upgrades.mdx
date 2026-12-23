@@ -9,11 +9,17 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 
 | Scenario | Path | Notes |
 | --- | --- | --- |
-| Routine `runed` + CLI bump on a systemd host that already has the upgrade helper units | [`rune upgrade`](/cli/upgrade) | In-band: verifies the digest, swaps, restarts, rolls back on failure, then updates your CLI. Needs an admin token. |
-| `runed` bump on a host without the helper units, or when `rune upgrade` can't reach the server | [`scripts/upgrade-server.sh`](https://github.com/runestack/rune/blob/main/scripts/upgrade-server.sh) | Swaps binaries, re-applies `cap_net_bind_service`, restarts, rolls back on failure. **Doesn't** touch the systemd unit, runefile, or data dir. |
-| First-time install, or you want the systemd unit refreshed to current | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/main/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host *will* rewrite the unit and re-`setcap` — useful when the on-disk unit has drifted behind the installer template. |
+| Routine `runed` + CLI bump on a systemd host that has the upgrade helper units (from the first release that has `rune upgrade`) | [`rune upgrade`](/cli/upgrade) | In-band: verifies the digest, swaps, restarts, rolls back on failure, then updates your CLI. Needs an admin token. |
+| Routine `runed` version bump on an existing host | [`scripts/upgrade-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/upgrade-server.sh) | Swaps binaries, keeps file capabilities in step with the unit (see [file capabilities](#the-file-capability-trap)), restarts, rolls back on failure. **Doesn't** touch the systemd unit, runefile, or data dir. |
+| First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit and runefile as they are and restarts `runed`; to refresh a stale unit see [Refreshing the systemd unit](#refreshing-the-systemd-unit). It also repairs an older install that crash-loops, or an older `--edge` install without service addresses. |
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
-| Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/main/scripts/install-cli.sh) | Doesn't touch `runed`. |
+| Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-cli.sh) | Doesn't touch `runed`. |
+
+<Note title="Upgrading to v0.0.1-dev.152">
+
+Read [Behaviour changes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.152) first: `clientCert` needs matching SNI and `Host`, the `service` metric label changed, and `rune delete <name>` needs the server upgraded before the CLI. If you ran an older installer a second time on a server with volumes, see "After upgrading" there too.
+
+</Note>
 
 ## Version skew
 
@@ -38,11 +44,12 @@ Pin to the same version on both sides for production.
 
 ## Upgrade `runed` — the script
 
-The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host:
+The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host. It refuses to run if your only configuration file is in `/var/lib/rune`, and prints the commands that move it.
 
 ```sh
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/runestack/rune/main/scripts/upgrade-server.sh) \
-  --version v0.0.1-dev.44
+VER=v0.0.1-dev.153
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER"
 ```
 
 What it does:
@@ -50,14 +57,14 @@ What it does:
 1. Downloads `rune_linux_<arch>.tar.gz` for the requested version.
 2. Notes whether the current `runed` has `cap_net_bind_service` set (via `getcap`).
 3. Backs up the current binaries to `/usr/local/bin/.{rune,runed}.bak`.
-4. Stops `runed`, atomically replaces the binaries, re-applies the file capability when applicable, starts `runed`.
-5. Polls `systemctl is-active` for up to 15s.
+4. Stops `runed`, atomically replaces the binaries, fixes the file capability (below), starts `runed`.
+5. Waits up to 60s for `runed` to stay up with its gRPC port listening.
 6. **On verification failure**: restores the backup binaries and restarts. The EXIT trap covers any failure point.
 
 Flags worth knowing:
 
 - `--skip-restart` — replace binaries without restarting (for scripted maintenance windows).
-- `--skip-caps` — don't re-apply `cap_net_bind_service`. Use if you've moved low-port binding entirely to systemd's `AmbientCapabilities`.
+- `--skip-caps` — leave the file capability alone: neither re-apply `cap_net_bind_service` nor strip it.
 - `--no-keep-backup` — remove the backup files after success. Default keeps them so you can roll back by hand.
 - `--refresh-unit` — replace the on-disk `runed.service` with a fresh one from `runed print-systemd`. See [Refreshing the systemd unit](#refreshing-the-systemd-unit) below.
 
@@ -68,9 +75,9 @@ The on-disk `/etc/systemd/system/runed.service` is written by `install-server.sh
 The `runed` binary itself emits its canonical unit via `runed print-systemd`, and `upgrade-server.sh --refresh-unit` uses that to swap in a current unit during the upgrade.
 
 ```sh
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/runestack/rune/main/scripts/upgrade-server.sh) \
-  --version v0.0.1-dev.45 \
-  --refresh-unit
+VER=v0.0.1-dev.153
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER" --refresh-unit
 ```
 
 The flow during a `--refresh-unit` run:
@@ -101,22 +108,16 @@ diff <(runed print-systemd) /etc/systemd/system/runed.service
 
 ### The file-capability trap
 
-This is the one to remember. `cap_net_bind_service` is set via `setcap` and stored as an extended attribute on the binary file. **It does not survive `cp` / `mv` / `install`** — any binary-only replacement strips it, and runed (running as the non-root `rune` user) then fails to bind `:80` / `:443` / `:53` with `bind: permission denied`.
+The unit `install-server.sh` writes gives `runed` its capabilities through `AmbientCapabilities=` (`CAP_NET_BIND_SERVICE`, `CAP_NET_ADMIN`, `CAP_SYS_ADMIN`, `CAP_CHOWN`, `CAP_FOWNER`). **A file capability on the binary (`setcap`) clears those ambient capabilities** when `runed` starts, so the host loses service addresses and the ingress, and can't mount cloud volumes. Don't `setcap` a `runed` that runs under such a unit.
 
-`upgrade-server.sh` handles this automatically. If you're doing a manual swap (see below), you need to re-apply:
-
-```sh
-sudo setcap cap_net_bind_service=+ep /usr/local/bin/runed
-```
-
-The systemd unit shipped by `install-server.sh` *also* sets `AmbientCapabilities=CAP_NET_BIND_SERVICE` and `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` as a belt-and-braces measure. On modern systemd those alone *should* be sufficient — but on hosts provisioned from older `install-server.sh` versions the unit may pre-date that line. If you suspect that's you, refresh the unit by re-running `install-server.sh` once.
+`cp` / `mv` / `install` drop file capabilities, so a plain binary swap is already correct for that unit. `upgrade-server.sh` handles the rest: if the unit declares `AmbientCapabilities=` it strips any file capability it finds; only for an older unit without it does it re-apply `cap_net_bind_service`, so that `runed`, running as the non-root `rune` user, can still bind `:80` / `:443` / `:53`. If your unit is that old, [refresh it](#refreshing-the-systemd-unit).
 
 ## Upgrade `runed` — manual swap
 
 If you want to know every step or you're building a custom upgrade flow:
 
 ```sh
-VER=v0.0.1-dev.44
+VER=v0.0.1-dev.153
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -131,10 +132,11 @@ sudo cp /usr/local/bin/runed /usr/local/bin/.runed.bak
 sudo systemctl stop runed
 curl -L -o /tmp/rune.tgz \
   "https://github.com/runestack/rune/releases/download/$VER/rune_linux_${ARCH}.tar.gz"
-sudo tar -C /usr/local/bin -xzf /tmp/rune.tgz rune runed
+sudo tar --no-same-owner -C /usr/local/bin -xzf /tmp/rune.tgz rune runed  # root owns the files
 
-# Re-apply file capability (REQUIRED for edge nodes binding :80/:443/:53)
-sudo setcap cap_net_bind_service=+ep /usr/local/bin/runed
+# tar drops file capabilities. A current unit grants them itself; only an older
+# unit without AmbientCapabilities needs one set, or runed won't start.
+systemctl cat runed | grep '^AmbientCapabilities=' || sudo setcap cap_net_bind_service=+ep /usr/local/bin/runed
 
 sudo systemctl start runed
 runed --version
@@ -146,7 +148,9 @@ sudo systemctl status runed --no-pager | cat
 ## Upgrade the CLI only
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/runestack/rune/main/scripts/install-cli.sh | bash
+VER=v0.0.1-dev.153
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
+  | sudo bash -s -- --version "$VER"
 rune version
 ```
 
@@ -161,9 +165,15 @@ rune version
 | **Embedded DNS** | `*.rune` name resolution between containers breaks. Already-resolved connections stay up; new lookups fail. |
 | **Health probes** | Runner-driven probes don't fire. Services with tight `failureThreshold` × `intervalSeconds` may briefly flip to `Degraded` and recover when `runed` returns. |
 
-**Service workload containers keep running** — they're independent Docker containers, not in runed's data path. Their TCP listeners stay up; whatever was talking to them via container IPs continues unaffected.
+**Service workload containers keep running** — they're independent Docker containers, not in runed's data path. Their TCP listeners stay up; whatever was talking to them via container IPs continues unaffected. Their volumes stay mounted too, and `runed` adopts them when it comes back (see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart)).
 
-True zero-downtime upgrades (and a story for ingress that survives `runed` restart) require multi-node Raft, on the roadmap as RUNE-025.
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, `runed` unmounted and detached volumes on every stop, including the one in an upgrade.
+
+</Note>
+
+True zero-downtime upgrades (and a story for ingress that survives `runed` restart) require multi-node Raft, which is planned but not yet implemented.
 
 ## Terraform-managed deployments
 
@@ -177,8 +187,9 @@ The correct flow with the TF module:
 
 ```sh
 # 1. SSH to the droplet and upgrade in place:
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/runestack/rune/main/scripts/upgrade-server.sh) \
-  --version v0.0.1-dev.44
+VER=v0.0.1-dev.153
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
+  | sudo bash -s -- --version "$VER"
 
 # 2. Bump var.rune_version in your TF code so new droplets (DR rebuild,
 #    region migration, etc.) start at the same version. The apply will
@@ -198,6 +209,11 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
 
 - [ ] **Backup** the data dir (default `/var/lib/rune`) and the KEK separately.
 - [ ] **Read the release notes** — breaking changes are flagged.
+- [ ] **Upgrading to dev.153:** without `-n`, `rune release` commands, `release delete`
+  included, now use the [context's default namespace](/cli/release) instead of
+  `default`. Add `-n` to scripts that mean another.
+- [ ] **Upgrading to dev.153:** a script that runs `rune delete service` without
+  `--force` or a piped `y` now [fails](/cli/delete#confirmation).
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.
@@ -217,12 +233,12 @@ rune status
 For edge nodes:
 
 ```sh
-# Confirm the file capability is still in place after upgrade.
+# Confirm runed has no file capability (it would clear the unit's ambient ones).
 getcap /usr/local/bin/runed
-# → /usr/local/bin/runed cap_net_bind_service=ep
+# → no output
 ```
 
-If services come back as `Failed`, check probe configuration — schema validation sometimes tightens between minor versions (see the [Init steps troubleshooting](/guides/init-steps/#11-troubleshooting) section for examples).
+If services come back as `Failed`, check probe configuration — schema validation sometimes tightens between minor versions (see the [Init steps troubleshooting](/guides/init-steps/#9-common-pitfalls) section for examples).
 
 ## Rollback
 
@@ -232,7 +248,6 @@ If the new version misbehaves and `upgrade-server.sh` has already declared succe
 sudo systemctl stop runed
 sudo cp /usr/local/bin/.rune.bak  /usr/local/bin/rune
 sudo cp /usr/local/bin/.runed.bak /usr/local/bin/runed
-sudo setcap cap_net_bind_service=+ep /usr/local/bin/runed   # if edge
 sudo systemctl start runed
 ```
 
@@ -265,6 +280,6 @@ Avoid relying on `curl | bash` ad hoc — pin a version per environment.
 - [Installation](/start/installation)
 - [Running runed](/operations/runed)
 - [Configuration](/operations/configuration)
-- [`upgrade-server.sh` source](https://github.com/runestack/rune/blob/main/scripts/upgrade-server.sh)
+- [`upgrade-server.sh` source](https://github.com/runestack/rune/blob/dev/scripts/upgrade-server.sh)
 - [`terraform-digitalocean-rune` module](https://github.com/runestack/terraform-digitalocean-rune)
 - [`terraform-hetzner-rune` module](https://github.com/runestack/terraform-hetzner-rune)

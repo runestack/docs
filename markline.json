@@ -126,7 +126,6 @@
             "group": "Deploy",
             "pages": [
               { "href": "/guides/digital-ocean-deploy", "label": "DigitalOcean droplet" },
-              { "href": "/guides/terraform-ec2", "label": "AWS EC2 with Terraform" },
               { "href": "/guides/terraform-aws", "label": "Provision AWS" },
               { "href": "/guides/terraform-digitalocean", "label": "Provision DigitalOcean" },
               { "href": "/guides/terraform-google", "label": "Provision Google Cloud" },
@@ -208,7 +207,7 @@
               { "href": "/reference/service-spec", "label": "Service spec" },
               { "href": "/reference/runefile", "label": "Runefile (server config)" },
               { "href": "/reference/storage-resources", "label": "Storage resources" },
-              { "href": "/reference/api", "label": "API surface (gRPC + REST)" },
+              { "href": "/reference/api", "label": "API surface (gRPC)" },
               { "href": "/reference/cli-network", "label": "Networking CLI" },
               { "href": "/reference/errors", "label": "Exit codes & errors" }
             ]
@@ -217,7 +216,7 @@
       }
     ]
   },
-  "editUrl": "https://github.com/runestack/rune/edit/master/docs",
+  "editUrl": "https://github.com/runestack/docs/edit/main",
   "ai": {
     "enabled": true,
     "mode": "proxy",

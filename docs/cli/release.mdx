@@ -1,6 +1,6 @@
 ---
 title: rune release
-lede: Operate stateful runeset releases — list, status, history, diff, rollback, and uninstall.
+lede: Operate stateful runeset releases — list, status, history, diff, and uninstall.
 ---
 
 Aliases: `releases`.
@@ -15,12 +15,22 @@ rune release list
 rune release status my-app-prod
 rune release history my-app-prod
 rune release diff my-app-prod
-rune release rollback my-app-prod --to 3
 rune release delete my-app-prod --yes
 ```
 
-All subcommands take `-n, --namespace` (default `default`) and `-o, --output`
-(`table` \| `json` \| `yaml`).
+<Warning title="Upgrade the CLI before you roll back">
+
+With a CLI older than v0.0.1-dev.153, `rune release rollback` can delete the
+release's services or deploy the wrong contents, and still report success
+([rune#468](https://github.com/runestack/rune/issues/468)). Upgrading the server alone doesn't help. With an older CLI,
+[cast the old version again](#cast-the-old-version-again).
+
+</Warning>
+
+All subcommands take `-n, --namespace` and `-o, --output` (`table` \| `json` \|
+`yaml`). Without `-n` they use the context's default namespace, then `default`,
+as `cast` does. Before v0.0.1-dev.153 they always used `default`: a script that
+relies on that needs `-n default`.
 
 ## `release list`
 
@@ -34,7 +44,7 @@ rune release list --all           # include uninstalled (tombstone) records
 
 | Flag                 | Default   | Notes                                            |
 | -------------------- | --------- | ------------------------------------------------ |
-| `-n, --namespace`    | `default` | Namespace to list.                               |
+| `-n, --namespace`    | from context | Namespace to list.                            |
 | `-A, --all-namespaces` | false   | List releases across all namespaces.             |
 | `--all`              | false     | Include `uninstalled` tombstone records.         |
 | `-o, --output`       | `table`   | `table` \| `json` \| `yaml`.                      |
@@ -55,26 +65,37 @@ rune release status my-app-prod
 rune release get my-app-prod -o yaml
 ```
 
-:::note
+<Note>
+
 The owned set is authoritative, which lays the groundwork for **drift** reporting
 (resources deleted out of band, modified, or unhealthy). That comparison isn't
 surfaced yet — today `status` shows the recorded owned set, references, and status.
-:::
+
+</Note>
 
 ## `release history`
 
-The revision log of a release — every cast, its status, and resource count.
+The revision log of a release: every cast and rollback, newest first.
 
 ```sh
-rune release history my-app-prod
+rune release history shop
 ```
 
 ```text
-REVISION  STATUS      RESOURCES  UPDATED
-1         superseded  5          3d ago
-2         superseded  6          1d ago
-3         deployed    7          1h ago
+REVISION  STATUS      RESOURCES  UPDATED               ROLLBACK OF
+3         deployed    3          2026-12-17T02:30:45Z  1
+3         pending     3          2026-12-17T02:30:15Z  1
+2         deployed    4          2026-12-17T02:30:15Z  -
+2         pending     4          2026-12-17T02:29:55Z  -
+1         deployed    3          2026-12-17T02:29:55Z  -
+1         pending     3          2026-12-17T02:29:52Z  -
 ```
+
+A revision has a `pending` record, written before anything is applied, and a
+later one with the outcome. Since v0.0.1-dev.153, `ROLLBACK OF` is the revision a
+rollback restored (`rollbackOf` in JSON and YAML).
+
+<span id="release-diff"></span>
 
 ## `release diff`
 
@@ -92,42 +113,148 @@ update   service/prod/api
 prune    configmap/prod/old-settings
 ```
 
-:::note
+<Note>
+
 `diff` plans against the release's *recorded* owned set against live state. To
 preview a re-render from changed source or values, use
-[`rune cast --dry-run`](/cli/cast#plan-dry-run), which renders the source first
+[`rune cast --dry-run`](/cli/cast#plan-and-dry-run), which renders the source first
 and shows the full 3-way plan.
-:::
+
+</Note>
+
+<span id="release-rollback"></span>
 
 ## `release rollback`
 
-Roll a release **forward** to a prior revision. Rollback never mutates history —
-it re-renders the target revision's stored source + values and casts it forward as
-a new revision, through the same plan → apply → verify → prune pipeline as a normal
-cast.
+Since v0.0.1-dev.153, with the CLI upgraded. It casts an earlier revision again,
+as a new revision. It deploys exactly what that revision deployed, with its
+stored values, or it refuses and changes nothing.
 
 ```sh
-rune release rollback my-app-prod            # to the immediately-preceding revision
-rune release rollback my-app-prod --to 3     # to a specific revision
+rune release rollback shop            # the previous version
+rune release rollback shop --to 1     # a given revision
+rune release rollback shop --dry-run  # look first
 ```
 
-| Flag              | Default   | Notes                                                   |
-| ----------------- | --------- | ------------------------------------------------------- |
-| `--to <rev>`      | `0`       | Target revision (`0` = the previous revision).          |
-| `--yes`           | false     | Skip the confirm prompt for plans that prune or adopt.  |
-| `-n, --namespace` | `default` | Namespace.                                              |
+It prints the revision it picked and why, then the plan:
 
-:::caution
-Rollback only works for **reproducible** sources (`tgz`, `github`, `url`). A
-revision whose source was a local directory can't be re-rendered and fails with a
-clear error — re-cast from the runeset source instead.
-:::
+```text
+Rolling back default/shop to revision 1 (the last different one deployed before revision 2)
+Release "shop"   (namespace: default)
+  + create    0
+  ~ update    3  (secret/derived, secret/own, service/web)
+  - prune     1  (service/worker)        ⚠ destructive
+  ↪ adopt     0
+  = reference 0
+These secrets go back to their contents at revision 1: default/own
+These secrets are built from others outside the release, and use their current values: default/derived (from default/outside)
+```
+
+| Flag              | Default   | Notes |
+| ----------------- | --------- | ----- |
+| `-n, --namespace` | from context | |
+| `--to`            | see below | Revision to roll back to. |
+| `--dry-run`       | false     | Show the revision, the plan and what happens to secrets; change nothing. Fails if the package, its secrets or an ownership conflict would stop the rollback, but doesn't check that you may apply it. |
+| `--yes`           | false     | Apply a plan that prunes or adopts without asking. Without a terminal, such a plan needs it. |
+
+Without `--to` it picks the last different revision that deployed before the
+current one. After a rollback, it steps back from the revision that was restored.
+If there is none, it refuses.
+
+It applies only the plan it showed. If the release changes while the prompt is
+open or the package is being fetched, nothing is applied, also with `--yes`.
+This needs the server on v0.0.1-dev.153 too.
+
+It asks for `--to`:
+
+- after a rollback that hasn't finished;
+- on an uninstalled release, to install it again;
+- when the current contents were deployed before. That is so after casts that went
+  back to an earlier version (v1, v2, v1, v2), after a rollback that isn't
+  recorded as one (from an older CLI or server, or a second rollback on an older
+  server), and after a rollback to contents that were also deployed earlier. Rune
+  can't tell which, so it refuses, names two
+  revisions and says which `--to` to pass in each case. Casting the old version
+  again leads to this too: `--to` is the way through.
+
+**What you can roll back to.** A revision cast from a package: a `.runeset.tgz`
+file that is still at its path, an `https` URL or GitHub. A relative path is
+looked up from where you run the command. A local directory or loose cast files
+can't be rolled back to, and neither can a package that no longer gives what the
+revision deployed, for example one rebuilt at the same path. A
+[package URL](/cli/cast#remote-sources) with a username, password or query isn't
+recorded in full, so a rollback can't download a package that needs them.
+
+**Secrets.** The release's own secrets go back to their contents at that
+revision. Secrets built from secrets outside the release use the current values.
+The command lists both. Reading the secrets built from outside the release needs
+`secrets:reveal`.
+
+**Permission.** A revision with values, including a package's own values file,
+needs `releases:reveal` to read them. Of the built-in policies, `admin` and
+`root` have it; `readwrite` and `cast` don't. With those,
+[cast the old version again](#cast-the-old-version-again). A rollback that
+deletes also needs `delete`, as a cast does.
+
+### Cast the old version again
+
+Do this when `rollback` refuses, or with an older CLI. Cast with the same `--release`, `-n`, `--set` and values
+files as the first time. Look at the plan first:
+
+```sh
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
+```
+
+```text
+Release "my-app-prod"   (namespace: default)
+  + create    0
+  ~ update    1  (service/my-app-prod-web)
+  - prune     1  (service/my-app-prod-worker)        ⚠ destructive
+  ↪ adopt     0
+  = reference 0
+```
+
+Here `my-app-prod-worker` was added after 1.0.0, so going back deletes it. If the
+plan creates or deletes something you don't expect, check `--release` and `-n`.
+The plan doesn't show values; replace `--dry-run` with `--render` to print the
+rendered files.
+
+Then apply it, and type `yes` if it asks (in a script, add `--yes`):
+
+```sh
+rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one
+```
+
+If a rollback from an older CLI has already changed names or values, the same
+command repairs them. It doesn't bring back data from a deleted volume. If the plan
+prunes a `volume/…`, first copy out anything written to it since the rollback:
+with `reclaimPolicy: delete`, its data is deleted.
+
+To be able to go back, keep for every version:
+
+- **The source.** Pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
+  `pack` reuses the same file name unless you pass `-o`. From Git or a URL, cast a
+  tag or commit, not a branch.
+- **The values.** Keep your values files and `--set` flags. No command prints
+  the values a revision used.
+
+If you've lost them, the API returns them to a token with `releases:reveal`. On
+the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
+
+```sh
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"namespace":"default","name":"my-app-prod","revision":1}' \
+  localhost:7863 rune.api.ReleaseService/RevealReleaseValues
+```
+
+`valuesJson` holds the values files and `--set` flags merged. It may contain
+secrets.
 
 ## `release delete`
 
 Alias: `uninstall`. Removes every resource the release owns, in reverse dependency
 order, then keeps a soft `uninstalled` tombstone by default so the release stays in
-`release list --all` and can be reinstalled or rolled back.
+`release list --all` and can be reinstalled. A resource that has since been taken over by another owner is left in place, not deleted (see [Adoption](/cli/cast#adoption)).
 
 ```sh
 rune release delete my-app-prod --yes
@@ -138,15 +265,59 @@ rune release uninstall my-app-prod --purge --yes
 | Flag              | Default   | Notes                                                       |
 | ----------------- | --------- | ---------------------------------------------------------- |
 | `--yes`           | false     | **Required** — confirms the destructive operation.         |
-| `--keep-volumes`  | false     | Retain volume data instead of reclaiming it.               |
+| `--keep-volumes`  | false     | Keep the release's volumes. Refuses, and deletes nothing, if a service made volumes from a `claimTemplate` with `reclaimPolicy: delete`. |
 | `--purge`         | false     | Remove the release record entirely (forget the tombstone). |
-| `-n, --namespace` | `default` | Namespace.                                                 |
+| `-n, --namespace` | from context | Namespace.                                              |
 
-:::caution
+<span id="keep-volumes-refuses"></span>
+
+<Warning title="--keep-volumes refuses if it can't keep every volume">
+
+`--keep-volumes` keeps the volumes the release defines with `volume:`. A
+`claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up),
+and with `delete` its data is destroyed. Up to and including v0.0.1-dev.152 the
+flag deleted those volumes all the same
+([rune#532](https://github.com/runestack/rune/issues/532)). From v0.0.1-dev.153
+it deletes nothing, prints the commands that save those volumes, and exits with
+an error:
+
+```text
+this command deleted nothing: --keep-volumes can't keep volumes that services made from a claimTemplate with reclaimPolicy: delete. If one of these services is being deleted already, its volumes may still go. To keep them, scale their services to 0, wait until the instances are gone, run the commands below, and try again.
+  rune volume detach data-kv-0 -n nq
+```
+
+Without the flag, the data of those volumes is deleted, as before. It also refuses
+if the release is deleted already, because nothing can be kept then (with `--purge` it only removes the record). Either the CLI or the server on
+v0.0.1-dev.153 is enough to get the refusal; only with v0.0.1-dev.152 or older on
+both sides are the volumes still destroyed.
+
+**To keep them,** on any version:
+
+1. Scale their services to 0 and wait until the instances are gone.
+2. Run `rune volume detach <name> -n <namespace>` for each volume, as the message
+   prints them.
+3. Delete the release with `--keep-volumes`.
+
+The next cast uses the same volumes and their data. From then on they stay after
+every delete of the release; to remove one, use `rune volume delete`. Or
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume)
+before you delete. Keeping all volumes with the flag alone is planned.
+
+With `--keep-volumes` the CLI needs the rights to read the release
+(`releases: get`) and to list volumes (`volumes: list`); add them to a policy of
+your own for deleting releases. If a delete with the flag is interrupted, repeat
+it with the flag: without it, the volumes the release declares itself are deleted
+if their `reclaimPolicy` says so.
+
+</Warning>
+
+<Warning>
+
 Delete is destructive and refuses to run without `--yes`. Referenced shared kinds
 (`StorageClass`, `Namespace`) are **never** deleted, even when `--create-namespace`
 created them — see [shared resources](/concepts/releases#shared-resources).
-:::
+
+</Warning>
 
 ## See also
 

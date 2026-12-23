@@ -13,11 +13,13 @@ If you want to do the same install by hand, follow
 [Deploy on a DigitalOcean droplet](/guides/digital-ocean-deploy)
 instead. This guide is the Terraform path.
 
-:::caution[Pre-1.0]
+<Warning title="Pre-1.0">
+
 The module is at `v0.0.1` and tracks Rune's pre-1.0 development.
 Pin the module version (`version = "0.0.3"`) and the Rune version
 (`rune_version = "v0.0.1-dev.22"`) until v1.0.
-:::
+
+</Warning>
 
 ## What you need
 
@@ -141,14 +143,16 @@ rune get nodes
 The token file is written to `bootstrap_token_path` (default
 `./rune-admin.token`) and is reusable on the same machine.
 
-:::caution[Operator CLI version]
+<Warning title="Operator CLI version">
+
 Module `0.0.3` emits `--default-namespace` (renamed from
 `--namespace` to disambiguate from the per-operation `--namespace`
 flag used elsewhere in the CLI). The printed `rune login` command
 therefore requires Rune CLI **≥ `v0.0.1-dev.23`** on the operator's
 machine. If you must support an older CLI, pin the module to
 `0.0.2`.
-:::
+
+</Warning>
 
 ## Common variables
 
@@ -163,7 +167,7 @@ machine. If you must support an older CLI, pin the module to
 | `rune_version` | `v0.0.1-dev.22` | Release tag passed to `install-server.sh`. Bump per Rune release. |
 | `cluster_cidr` | `10.96.0.0/16` | CIDR used by the Rune networking layer. |
 | `ssh_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Tighten in production. |
-| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC + HTTP API ports. |
+| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC and dashboard ports. |
 | `bootstrap` | `false` | Run `rune admin bootstrap` automatically after cloud-init. |
 | `bootstrap_ssh_private_key` | `""` | Required (PEM, sensitive) when `bootstrap = true`. |
 | `enable_backups` | `false` | Weekly droplet backups. |
@@ -179,7 +183,7 @@ The full schema lives in the [module README](https://github.com/runestack/terraf
 | `ipv4_address` | Public IPv4 of the droplet. |
 | `ipv6_address` | Public IPv6 (empty if `enable_ipv6 = false`). |
 | `grpc_endpoint` | `<ip>:7863` — paste into `rune login --server`. |
-| `http_endpoint` | `http://<ip>:7861` — REST API base URL. |
+| `http_endpoint` | `http://<ip>:7861`, the dashboard port. It is not an API, and without TLS it listens on loopback only. |
 | `firewall_id` | Firewall ID, or empty when `create_firewall = false`. |
 | `bootstrap_token_path` | Absolute path to the saved admin token (empty when `bootstrap = false`). |
 | `rune_login_command` | Ready-to-paste `rune login` command (empty when `bootstrap = false`). |

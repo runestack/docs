@@ -82,10 +82,18 @@ service:
 ```
 
 - One volume, one mount, shared across replicas.
-- For RWO drivers, this requires `scale: 1`. Cast-time error otherwise.
+- This requires `scale: 1`, whatever the access mode. Cast-time error otherwise, and `rune scale` refuses to go past 1.
 - Cross-namespace claims use the FQDN form: `name: shared.common.rune`.
 
 ### `claimTemplate` — Rune auto-provisions one volume per replica
+
+<Warning>
+
+Up to and including v0.0.1-dev.152, a failed liveness check can leave two
+instances writing to one `claimTemplate` volume.
+Fixed in v0.0.1-dev.153. Until you update, [raise the threshold](/guides/health#failed-liveness-checks-and-volumes).
+
+</Warning>
 
 ```yaml
 service:
@@ -104,9 +112,11 @@ service:
   `pgdata-postgres-2` on first reconcile.
 - Names are stable across reconciles — replica-N always re-binds to its
   own volume.
-- The volume row carries an `OwnerService` reference, so when the service is
-  deleted (with `--cascade`) the volumes are cleaned up by the
-  `VolumeCleanupFinalizer`. Otherwise instance death never reclaims a volume.
+- The volume row carries an `OwnerService` reference, so deleting the service
+  removes these volumes from Rune. Each volume's `reclaimPolicy`, copied from
+  the `claimTemplate` when it was created, decides whether its data is kept
+  (`retain`, the default) or destroyed (`delete`). Instance death never reclaims
+  a volume.
 
 ## Access modes
 
@@ -116,19 +126,38 @@ service:
 | `ReadOnlyMany`   | ROX          | Many concurrent read-only mounters.                  |
 | `ReadWriteMany`  | RWX          | Many concurrent read-write mounters (NFS-class).     |
 
+On a `ReadWriteOnce` volume Rune lets one instance write at a time: a second instance is refused with a message naming the holder. See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
+
 Drivers advertise the modes they support via `Capabilities.AccessModes`. The
 API server rejects writes that demand a mode the chosen driver doesn't
 advertise — there is no "I'll try" path.
 
 ## Reclaim policy
 
-Each `Volume` has a `reclaimPolicy`, inherited from its `StorageClass` but
-overridable per-volume:
+Each `Volume` has a `reclaimPolicy`, set on the volume or its `claimTemplate`.
+The `StorageClass`'s policy isn't copied onto it ([rune#528](https://github.com/runestack/rune/issues/528)):
+
+Adding or changing it in a `claimTemplate` only affects replicas that have no
+volume yet; existing volumes keep theirs.
+[Change those with a volume file](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 - **`retain`** (default) — when the `Volume` row is deleted, the underlying
   storage is left intact.
 - **`delete`** — the driver's `Delete` runs. For `local`, that's
-  `rm -rf` of the managed directory.
+  `rm -rf` of the managed directory. On a normal install it may not be able to
+  remove files that belong to another user, so check the disk if the data has to be gone. It runs only once no instance (in any
+  namespace) still mounts the volume: a reclaim requested earlier is held and
+  retried every 30 seconds. Held reclaims live in memory, so if `runed`
+  restarts first the storage is left in place (a leak, never a deletion). If
+  the driver's `Delete` fails during a held reclaim it is retried the same way;
+  if it fails during an immediate reclaim (nothing mounted the volume) it is
+  only logged and not retried.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, `delete` never removed a volume's backing storage on the default store (the disk outlived the volume row).
+
+</Note>
 
 `local-host` rejects `delete` outright — the operator owns the path.
 `runefile.[storage].preserveOnDelete = true` is a belt-and-braces switch that
@@ -138,12 +167,28 @@ turns `delete` into `retain` for the `local` driver only.
 
 A `Snapshot` is a point-in-time copy of one volume:
 
+Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
+
+A `local` snapshot of a running database isn't a backup, and on a normal install
+one of Postgres fails ([rune#540](https://github.com/runestack/rune/issues/540)). [Use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume).
+
+```sh
+rune snapshot create pgdata-postgres-0 --name pgdata-2025-11-15 -n prod
+rune snapshot get pgdata-2025-11-15 -n prod -o yaml
+```
+
+The second command prints the stored object (here for the `local` driver):
+
 ```yaml
-snapshot:
-  name: pgdata-2025-11-15
-  namespace: prod
-  source:
-    volume: pgdata-postgres-0
+id: 42161983-4684-4492-a992-14577a0df36c
+name: pgdata-2025-11-15
+namespace: prod
+sourceVolume: pgdata-postgres-0
+driver: local
+handle: /var/lib/rune/volumes/.snapshots/prod/pgdata-2025-11-15
+phase: Ready
+createdAt: 2025-11-15T14:39:12Z
+updatedAt: 2025-11-15T14:39:12Z
 ```
 
 Snapshots have their own state machine: `Pending → Creating → Ready` (or
@@ -179,7 +224,7 @@ Adding a backend (Azure Disk, …) is a single Go package
 implementing the `driver.Driver` interface — no controller, scheduler, runner,
 API or CLI changes required. The interface contract and the shared
 conformance suite live in
-[`pkg/storage/driver`](https://github.com/runestack/rune/tree/master/pkg/storage/driver)
+[`pkg/storage/driver`](https://github.com/runestack/rune/tree/dev/pkg/storage/driver)
 in the Rune repo.
 
 ## Topology
@@ -196,14 +241,16 @@ Driver `Provision` requests carry topology labels for placement-aware backends:
 
 ## Security defaults
 
-- **Bind-mount blocklist** — `mountPath` cannot be `/`, `/etc`, `/proc`,
-  `/sys`, or `/var/run/docker.sock`. Cast-time lint.
+- **Bind-mount blocklist** — `mountPath` cannot be `/` itself, `/proc`, `/sys`,
+  `/dev` or a Docker/containerd socket (and, except for `/`, nothing inside them). Cast-time check.
 - **Host path allowlist** — `local-host` rejects any `hostPath` not under a
-  prefix in `runefile.[storage].hostPathAllowlist`.
-- **`createIfMissing` is opt-in** — `local-host` will not create a missing
-  host directory unless `runefile.[storage].allowCreateMissing = true`.
-  `runed --dev-mode` overlays both knobs to a developer-friendly default
-  (`~/.rune/volumes` allowlist, `allowCreateMissing = true`).
+  prefix in `runefile.[storage.drivers.local-host].hostPathAllowlist`.
+- **Creating a missing host directory is opt-in** — `local-host` will not
+  create a missing `hostPath` unless
+  `runefile.[storage.drivers.local-host].allowCreateMissing = true`.
+  `runed --dev-mode` fills in both knobs with a developer-friendly default
+  (`~/.rune/volumes` allowlist, `allowCreateMissing = true`) where you haven't
+  set them.
 - **Default-class invariant** — exactly one `StorageClass` may carry
   `default: true`. The API server demotes the previous default on write.
 - **RBAC** — promoting a `StorageClass` to default and `--cascade` deletes

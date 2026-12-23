@@ -3,7 +3,7 @@ title: Provision Hetzner Cloud with Terraform
 lede: Use the official terraform-hetzner-rune module to spin up a Rune edge node on a Hetzner Cloud server — server, firewall, cloud-init install, and an optional one-shot admin bootstrap.
 ---
 
-The [`runestack/rune/hcloud`](https://github.com/runestack/terraform-hetzner-rune)
+The [`terraform-hetzner-rune`](https://github.com/runestack/terraform-hetzner-rune)
 module provisions a single Rune node on Hetzner Cloud: server,
 firewall, cloud-init install, and an optional in-module
 `rune admin bootstrap` that hands you a ready-to-paste `rune login`
@@ -11,13 +11,15 @@ command.
 
 It's the Hetzner sibling of [`terraform-digitalocean-rune`](/guides/terraform-digitalocean)
 and accepts almost identical inputs, so switching providers is a
-one-line module source swap.
+module source swap.
 
-:::caution[Pre-1.0]
-The module is at `v0.0.1` and tracks Rune's pre-1.0 development.
-Pin the module version (`version = "0.0.1"`) and the Rune version
-(`rune_version = "v0.0.1-dev.46"`) until v1.0.
-:::
+<Warning title="Pre-1.0">
+
+The module isn't published on the Terraform registry and has no releases, so
+the examples use its GitHub source pinned to a commit. Also pin the Rune version
+(`rune_version`; the default is `v0.0.1-dev.46`).
+
+</Warning>
 
 ## What you need
 
@@ -43,8 +45,7 @@ terraform {
 }
 
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys  = ["my-laptop"]
   node_role = "worker"
@@ -73,8 +74,7 @@ Same recipe, with edge ingress and Let's Encrypt:
 
 ```hcl
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys = ["my-laptop"]
 
@@ -109,8 +109,7 @@ a ready-to-paste `rune login` command:
 
 ```hcl
 module "rune" {
-  source  = "runestack/rune/hcloud"
-  version = "0.0.1"
+  source = "github.com/runestack/terraform-hetzner-rune?ref=cd4e9e22685dfc84104dc00f11e5d0c37410be87"
 
   ssh_keys = ["my-laptop"]
 
@@ -147,7 +146,7 @@ rune get nodes
 | `rune_version` | `v0.0.1-dev.46` | Release tag passed to `install-server.sh`. Bump per Rune release. |
 | `cluster_cidr` | `10.96.0.0/16` | CIDR used by the Rune networking layer. |
 | `ssh_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Tighten in production. |
-| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC + HTTP API ports. |
+| `api_allowed_cidrs` | `["0.0.0.0/0", "::/0"]` | Locks down the gRPC and dashboard ports. |
 | `bootstrap` | `false` | Run `rune admin bootstrap` automatically after cloud-init. |
 | `bootstrap_ssh_private_key` | `""` | Required (PEM, sensitive) when `bootstrap = true`. |
 | `enable_backups` | `false` | Weekly Hetzner server backups (adds 20% to cost). |
@@ -163,7 +162,7 @@ The full schema lives in the [module README](https://github.com/runestack/terraf
 | `ipv6_address` | Public IPv6 (empty if `enable_ipv6 = false`). |
 | `location` | Hetzner location the server lives in. |
 | `grpc_endpoint` | `<ip>:7863` — paste into `rune login --server`. |
-| `http_endpoint` | `http://<ip>:7861` — REST API base URL. |
+| `http_endpoint` | `http://<ip>:7861`, the dashboard port. It is not an API, and without TLS it listens on loopback only. |
 | `firewall_id` | Firewall ID, or empty when `create_firewall = false`. |
 | `bootstrap_token_path` | Absolute path to the saved admin token (empty when `bootstrap = false`). |
 | `rune_login_command` | Ready-to-paste `rune login` command (empty when `bootstrap = false`). |

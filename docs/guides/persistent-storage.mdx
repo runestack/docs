@@ -98,6 +98,14 @@ case — keep `initSteps` for anything more elaborate than chown.
 (databases, queues), use `claimTemplate` — Rune auto-provisions one volume per
 replica with stable per-ordinal names.
 
+<Warning>
+
+Up to and including v0.0.1-dev.152, a failed liveness check can leave two
+instances writing to one `claimTemplate` volume.
+Fixed in v0.0.1-dev.153. Until you update, [raise the threshold](/guides/health#failed-liveness-checks-and-volumes).
+
+</Warning>
+
 ```yaml
 service:
   name: postgres
@@ -117,21 +125,43 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
+`rune cast` ignores `namespace:` in the file for now ([rune#457](https://github.com/runestack/rune/issues/457)), so pass `-n`:
+
 ```sh
-rune cast postgres.yaml
+rune cast postgres.yaml -n prod
 rune volume list -n prod
 # pgdata-postgres-0   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-1   local   Bound   10Gi   ReadWriteOnce
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
 
+If you cast this without `-n` before, the service runs in `default`. Keep using
+`-n default`, or move the data first: casting it with `-n prod` creates a
+second, empty database.
+
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
 volumes — they stay `Available` so a future scale-up reattaches the same
-data. Only an explicit `rune service delete --cascade` runs the
-`VolumeCleanupFinalizer` and removes the per-replica volumes.
+data. Deleting the service is different: see [Cleaning up](#cleaning-up).
+
+From v0.0.1-dev.153, scaling down removes the highest-numbered replicas first,
+healthy or not, so make sure replica 0 is healthy before you scale to 1. If it
+is failing, the healthy ones are removed and only it stays.
 
 ## 4. Snapshot a volume
+
+<Warning title="A local snapshot of a running database isn't a backup">
+
+The `local` driver copies the files while the database is writing, so a restored
+copy may not start. Use the database's own tool, such as `pg_dump`, or scale the
+service to 0 first.
+
+On a normal install, Postgres has only `pg_dump` for now: `runed` can't read its
+data directory, so the snapshot ends in `Failed` with "permission denied" even
+at 0 ([rune#540](https://github.com/runestack/rune/issues/540)). See
+[Back up and restore Postgres](#back-up-and-restore-postgres).
+
+</Warning>
 
 ```sh
 rune snapshot create pgdata-postgres-0 \
@@ -150,6 +180,46 @@ Snapshot drivers vary:
 - `gce-pd` — GCE disk snapshots (`disks.createSnapshot` / `snapshots.delete`).
 - `hcloud-volume` — **not supported**; Hetzner Cloud has no volume-snapshot API.
 - `local-host` — **not supported**; the API rejects the write.
+
+### Back up and restore Postgres
+
+Each replica is its own database, so dump each one:
+
+```sh
+(umask 077; rune exec postgres-0 -n prod --no-tty --timeout 2h -- pg_dumpall -U postgres > postgres-0.sql)
+tail -n 5 postgres-0.sql    # must say "PostgreSQL database cluster dump complete"
+```
+
+Without `--timeout`, `rune exec` stops after 5 minutes, and it writes that error
+into the file, not on the screen. The `umask` is because the dump holds password
+hashes.
+
+Restore into a new, empty Postgres, for example the same file cast with
+`-n restore`. `rune exec` can't pass a file in yet
+([rune#546](https://github.com/runestack/rune/issues/546)), so copy the dump to
+the server that runs the container and use Docker there. Check first that the
+database is empty:
+
+```sh
+C=$(docker ps -qf 'name=^restore-postgres-0-[^-]*$')
+docker exec -i "$C" psql -U postgres -l          # only postgres, template0, template1
+docker exec -i "$C" psql -U postgres -c '\dt'    # Did not find any relations.
+```
+
+<Warning>
+
+Don't run this on a database that has data: it adds the rows again.
+
+</Warning>
+
+```sh
+docker exec -i "$C" psql -U postgres -d postgres < postgres-0.sql > /dev/null
+```
+
+`psql` exits 0 even after errors, so read them. `ERROR:  role "postgres" already
+exists` is expected; any other error means the restore failed. The restore also
+sets the `postgres` password to the one in the dump: the old `POSTGRES_PASSWORD`
+works, a new one doesn't.
 
 ## 5. Restore into a new volume
 
@@ -170,7 +240,8 @@ service:
   namespace: prod
   image: postgres:16
   scale: 1
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /var/lib/postgresql/data
@@ -179,8 +250,62 @@ service:
 ```
 
 ```sh
-rune exec pg-verify ls /var/lib/postgresql/data
+rune cast pg-verify.yaml -n prod
+rune exec pg-verify -n prod ls /var/lib/postgresql/data
 ```
+
+## Where volumes mount on the host
+
+Cloud-backed volumes are mounted on the host under `/var/lib/rune/mounts/<namespace>/<volume-id>/`. The namespace is part of the path, so the same service cast into two namespaces gets two separate disks instead of one mounted over the other. After an upgrade, a volume that is already mounted keeps its existing path while its own disk is the one mounted there.
+
+If an unmount fails, the disk is not detached: Rune keeps it attached, retries every 30 seconds, and warns (at most every 10 minutes) with the reason. `rune cast` requires mount names to be DNS-1123 labels (lowercase letters, digits and `-`); the raw gRPC API doesn't check this.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, volumes mounted at `/var/lib/rune/mounts/<volume-id>/` regardless of namespace, so two namespaces could clash.
+
+</Note>
+
+## Volumes across a runed restart
+
+Containers belong to the container runtime, not to `runed`, so they keep running while `runed` stops or restarts, and their volumes stay mounted with them. That includes the restart in `rune upgrade`. On stop, `runed` flushes each filesystem (waiting at most 3 seconds) and records the mounts in a `.parked.json` file in the mount root; it does not unmount or detach anything.
+
+On the next start `runed` reconciles against that record:
+
+- A volume still bound to this node is **adopted**: its disk is already on its path, so nothing is mounted twice.
+- After a **host reboot** the mounts are gone, so `runed` mounts them again from the device path the driver reports now.
+- A volume that was **deleted or moved** to another node while `runed` was down is released.
+- A volume that is still bound but fails to come back, for example because of expired credentials, is left alone.
+
+With expired credentials for a cloud driver (`gce-pd`, `aws-ebs`, `hcloud-volume`) at restart, a volume that is already mounted stays mounted and its running containers are unaffected. New instances can't mount it until you fix the credentials, and the volume's mount error says why. `do-volume` adopts without calling the provider.
+
+**Retiring or replacing a node.** To hand its volumes to another node, either stop the services that use them first, which unbinds the volumes and releases them while `runed` is still running, or set this in the runefile before the final stop:
+
+```yaml
+storage:
+  releaseVolumesOnStop: true
+```
+
+With it, `runed` unmounts and detaches every volume when it stops. The default is `false`.
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, `runed` unmounted and detached every volume when it stopped, even though the containers using them kept running with the disk taken away.
+
+</Note>
+
+## Local volumes stay inside their own paths
+
+The `local` driver only mounts, snapshots, measures and deletes a volume's own directory, `<localVolumeRoot>/<namespace>/<name>`, resolved through symlinks. A handle that points anywhere else (another volume, another namespace, the snapshot store, or a symlink out of the root) is refused. The same applies to snapshot restore and delete, which accept only the snapshot's own directory. A `subPath` is bound only if it resolves to somewhere inside the volume.
+
+- **A volume created under an earlier `localVolumeRoot`** is refused at mount. The error says to move its directory under the current root or set `localVolumeRoot` back.
+- **`local-host`** re-checks `hostPathAllowlist` on every mount, not just when the volume is created, so a volume whose path you remove from the allowlist stops mounting.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, the drivers trusted a volume's stored path as given, and `local-host` checked the allowlist only when the volume was created.
+
+</Note>
 
 ## Using `local-host` for pre-existing host paths
 
@@ -189,7 +314,7 @@ must allow-list the root in the runefile:
 
 ```toml
 # /etc/rune/runefile.toml
-[storage]
+[storage.drivers.local-host]
 hostPathAllowlist = ["/mnt/rune"]
 allowCreateMissing = false
 ```
@@ -207,9 +332,28 @@ volume:
     hostPath: /mnt/rune/shared-cache
 ```
 
-`createIfMissing: "true"` on `parameters` is honoured **only** when
-`allowCreateMissing = true` in the runefile (which is the default in
-`runed --dev-mode`).
+A `hostPath` that doesn't exist is created only when
+`allowCreateMissing = true` under `[storage.drivers.local-host]` (which is the
+default in `runed --dev-mode`); otherwise the volume fails with "does not exist".
+
+## When a cloud disk gets formatted
+
+The cloud drivers (`do-volume`, `hcloud-volume`, `aws-ebs` and `gce-pd`) attach a block device and format it with `mkfs` the first time it is used. Rune formats **only when the disk provably holds nothing**: the device is probed directly (not through the udev database, which can be empty just after a hot-attach), and its first and last megabyte must read as zeros. A disk with a filesystem is mounted as it is.
+
+Anything else is refused and the mount fails, with an error that names the device and the reason. Rune refuses:
+
+- a disk that holds a LUKS, LVM, RAID, ZFS or swap layer rather than a filesystem;
+- a disk with a partition table but no filesystem;
+- a disk with data it can't identify, or with a damaged filesystem (for example a failed superblock checksum);
+- a device that is too small or can't be read, since a disk can briefly report size 0 right after attach.
+
+Rune won't guess. If the disk really is unused, clear it by hand and the next attach formats it. That is irreversible: confirm the device, and that it holds nothing you need, first.
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148. Before that, a failed or empty probe (for example right after attach) could format over an existing filesystem.
+
+</Note>
 
 ## Using `do-volume` for DigitalOcean Block Storage
 
@@ -217,14 +361,16 @@ The `do-volume` driver provisions, attaches, snapshots and reclaims
 DO Block Storage volumes via the DigitalOcean API. End-to-end first-time
 setup is three steps.
 
-:::caution[Hostname must match the droplet name]
+<Warning title="Hostname must match the droplet name">
+
 Each node's OS hostname (`hostname` / `os.Hostname()`) must equal its
 DigitalOcean droplet name. The driver resolves Rune nodes to DO
 droplets via `/v2/droplets?name=<hostname>`; a mismatch surfaces as
 `no DO droplet matches hostname "<host>"` on the first Attach. New
 droplets get this for free; only break it by explicitly running
 `hostnamectl set-hostname` to something the DO console doesn't know.
-:::
+
+</Warning>
 
 ### Step 1 — Mint a scoped DO API token
 
@@ -258,11 +404,15 @@ rune create secret do-api-token \
   -n shared
 ```
 
-:::note
+For a real token use `--from-file=token=<path>`: a `--from-literal` value shows up in `ps` and your shell history. Leave no trailing newline in the file.
+
+<Note>
+
 The reference is re-resolved on every driver operation, detach
 included, so a rotation takes effect without remounting the volume or
 restarting `runed`.
-:::
+
+</Note>
 
 ### Step 3 — Create the StorageClass
 
@@ -319,7 +469,8 @@ cat <<'EOF' | rune cast -
 service:
   name: do-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -357,12 +508,17 @@ doctl compute volume list   # find the volume ID
 doctl compute volume delete <id>
 ```
 
-Use `reclaimPolicy: delete` on the StorageClass if you want Rune to
-reap the DO Volume when the Rune Volume row goes away. `retain` is
+Set `reclaimPolicy: delete` on the volume or `claimTemplate` if you want Rune
+to reap the DO Volume when the Rune Volume row goes away. On the
+StorageClass alone it has no effect: the DO Volume stays and keeps being
+billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is
 the safer default for irreplaceable data — make sure it matches your
-intent before you delete the row.
+intent before you delete the row. In a `claimTemplate` this only affects replicas that have no
+volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
 
-:::note[Use `retain` for production do-volume today]
+<Note title="Use retain for production do-volume today">
+
 `reclaimPolicy: delete` is supported but the unbind→detach→delete
 ordering is best-effort: Rune fires the agent-side Detach when the
 Volume row is deleted, but the DO `DELETE /v2/volumes/<id>` call
@@ -370,7 +526,8 @@ races with the Detach action's completion. A 409 "volume in use"
 response leaves the underlying DO Volume orphaned. Use `retain` and
 delete the DO Volume manually (`doctl compute volume delete <id>`)
 until the cleanup ordering is hardened.
-:::
+
+</Note>
 
 ### Surviving a droplet restart
 
@@ -401,7 +558,7 @@ story `do-volume` exists for. The supported recovery path when
 1. Fresh droplet boots; the reserved IP reattaches automatically.
 2. New `runed` comes up with the same `node-role` + the same node
    hostname (the latter is what the driver matches against
-   `/v2/droplets?name=…` — see the [hostname caveat](#step-3--create-the-storageclass)
+   `/v2/droplets?name=…` — see the [hostname caveat](#step-3-create-the-storageclass)
    earlier on this page).
 3. Agent's volumes Subsystem walks every Volume row whose
    `BoundNode` matches this node. For each, it calls `Driver.Attach`
@@ -409,7 +566,7 @@ story `do-volume` exists for. The supported recovery path when
 4. `EnsureFormatted` is a no-op — `lsblk` reports the existing
    `ext4`, mkfs is skipped.
 5. The mount target is recreated under
-   `/var/lib/rune/mounts/<volume-id>/` and services come up against
+   `/var/lib/rune/mounts/<namespace>/<volume-id>/` and services come up against
    the existing data.
 
 Caveats:
@@ -425,6 +582,8 @@ Caveats:
   droplet matches hostname …" on the first Attach attempt — make
   sure the new droplet's hostname is unique.
 
+<span id="using-hcloud-volume-for-hetzner-cloud-block-storage"></span>
+
 ## Using `hcloud-volume` for Hetzner Cloud Block Storage
 
 The `hcloud-volume` driver provisions, attaches and reclaims
@@ -432,7 +591,8 @@ Hetzner Cloud volumes via the Hetzner Cloud API. The shape mirrors
 `do-volume`: per-class API token, location-pinned volumes,
 offline-only expand.
 
-:::caution[Hostname must match the Hetzner server name]
+<Warning title="Hostname must match the Hetzner server name">
+
 Each node's OS hostname (`hostname` / `os.Hostname()`) must equal
 its Hetzner server name. The driver resolves Rune nodes to Hetzner
 servers via `GET /v1/servers?name=<hostname>`; a mismatch surfaces
@@ -443,16 +603,19 @@ module sets the server name to `rune-<environment>` and cloud-init
 brings the hostname up to match; only break this by running
 `hostnamectl set-hostname` to something the Hetzner Cloud Console
 doesn't know.
-:::
 
-:::note[No snapshots, offline expand only]
+</Warning>
+
+<Note title="No snapshots, offline expand only">
+
 Hetzner Cloud has **no volume-snapshot API** — the driver
 advertises `Capabilities.Snapshots = false`, so
 `rune snapshot create / restore` against an `hcloud-volume`
 class is rejected at cast time. `rune volume resize` works but
 requires the volume to be detached first (Rune surfaces this as
 `ErrOnlineExpandUnsupported`).
-:::
+
+</Note>
 
 ### Step 1 — Mint a Hetzner Cloud API token
 
@@ -472,6 +635,8 @@ rune create secret hcloud-api-token \
   --from-literal=token=<your_hcloud_token_here> \
   -n shared
 ```
+
+For a real token use `--from-file=token=<path>`: a `--from-literal` value shows up in `ps` and your shell history. Leave no trailing newline in the file.
 
 ### Step 3 — Create the StorageClass
 
@@ -523,7 +688,8 @@ cat <<'EOF' | rune cast -
 service:
   name: hcloud-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -549,11 +715,23 @@ Hetzner bills per-GB-month, so be deliberate on small mounts.
 volume.** When the Rune Volume row is deleted, the Hetzner volume
 keeps existing (and being billed) until you delete it manually
 from the Hetzner Cloud Console or via
-`hcloud volume delete <id>`. Use `reclaimPolicy: delete` on the
-StorageClass if you want Rune to reap the Hetzner volume when the
-Rune Volume row goes away. `retain` is the safer default for
+`hcloud volume delete <id>`. Set `reclaimPolicy: delete` on the volume or
+`claimTemplate` if you want Rune to reap the Hetzner volume when the
+Rune Volume row goes away. On the StorageClass alone it has no effect: the
+volume stays and keeps being billed ([rune#528](https://github.com/runestack/rune/issues/528)). `retain` is the safer default for
 irreplaceable data — match it to your intent before you delete the
-row.
+row. In a `claimTemplate` this only affects replicas that have no
+volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
+
+<Note title="Use retain for production hcloud-volume today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`hcloud volume delete <id>`).
+
+</Note>
 
 ### Surviving a server rebuild
 
@@ -574,7 +752,7 @@ same as DigitalOcean's:
 4. `EnsureFormatted` is a no-op — `lsblk` reports the existing
    filesystem.
 5. The mount target is recreated under
-   `/var/lib/rune/mounts/<volume-id>/` and services come up
+   `/var/lib/rune/mounts/<namespace>/<volume-id>/` and services come up
    against the existing data.
 
 Caveats:
@@ -583,6 +761,8 @@ Caveats:
 - Server-name collisions inside one Hetzner project surface as
   "no Hetzner server matches hostname …" on the first Attach
   attempt — keep server names unique.
+
+<span id="using-aws-ebs-for-amazon-ebs"></span>
 
 ## Using `aws-ebs` for Amazon EBS
 
@@ -602,21 +782,25 @@ with two AWS-specific twists:
   AZ, so the StorageClass names an `availabilityZone` (not just a
   region).
 
-:::caution[Node must be discoverable by hostname]
+<Warning title="Node must be discoverable by hostname">
+
 The driver resolves each Rune node to an EC2 instance by its OS
 hostname — matched against the instance's `private-dns-name` (the EC2
 default hostname, e.g. `ip-10-0-1-23`), an `i-…` instance ID, or the
 `Name` tag. A mismatch surfaces as `no EC2 instance matches node "<host>"`
 on the first Attach. The `terraform-aws-rune` module leaves the EC2
 default hostname in place, so this works out of the box.
-:::
 
-:::note[IMDSv2 hop limit]
+</Warning>
+
+<Note title="IMDSv2 hop limit">
+
 runed mints EBS API calls from the instance role through IMDS. The
 module sets `http_tokens = "required"` (IMDSv2) and a hop limit of 2;
 if you bring your own instance, make sure IMDS is reachable from the
 `runed` process.
-:::
+
+</Note>
 
 ### Step 1 — Grant the instance role EBS permissions
 
@@ -697,7 +881,8 @@ cat <<'EOF' | rune cast -
 service:
   name: ebs-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -727,8 +912,21 @@ consuming service restarts.
 **`reclaimPolicy: retain` does not reclaim the EBS volume.** When the
 Rune Volume row is deleted, the EBS volume keeps existing (and being
 billed) until you delete it manually (`aws ec2 delete-volume
---volume-id vol-…`). Use `reclaimPolicy: delete` to have Rune reap it.
-`retain` is the safer default for irreplaceable data.
+--volume-id vol-…`). Set `reclaimPolicy: delete` on the volume or
+`claimTemplate` to have Rune reap it; on the StorageClass alone it has no
+effect ([rune#528](https://github.com/runestack/rune/issues/528)).
+`retain` is the safer default for irreplaceable data. In a `claimTemplate` this only affects replicas that have no
+volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
+
+<Note title="Use retain for production aws-ebs today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`aws ec2 delete-volume --volume-id <id>`).
+
+</Note>
 
 ### Surviving an instance rebuild
 
@@ -755,6 +953,8 @@ Caveats:
   (BoundNode lookups key on them). Re-`cast` the same YAML if you're
   seeding from a fresh state store.
 
+<span id="using-gce-pd-for-google-persistent-disks"></span>
+
 ## Using `gce-pd` for Google Persistent Disks
 
 The `gce-pd` driver provisions, attaches, snapshots and reclaims Google
@@ -772,13 +972,15 @@ Compute Engine Persistent Disks via the Compute API. The shape mirrors
   names a `zone` (not just a region). The `project` is read from the
   metadata server on GCE, or set it explicitly on `parameters.project`.
 
-:::caution[Node must be discoverable by name]
+<Warning title="Node must be discoverable by name">
+
 The driver resolves each Rune node to a GCE instance by its OS hostname,
 which on GCE equals the instance name. A mismatch surfaces as
 `no GCE instance "<host>" in zone <zone>` on the first Attach. The
 `terraform-google-rune` module leaves the GCE default hostname in place,
 so this works out of the box.
-:::
+
+</Warning>
 
 ### Step 1 — Grant the service account disk permissions
 
@@ -844,7 +1046,8 @@ cat <<'EOF' | rune cast -
 service:
   name: pd-smoke
   image: alpine:3.19
-  command: ["sleep", "infinity"]
+  command: sleep
+  args: ["infinity"]
   volumes:
     - name: data
       mountPath: /data
@@ -872,7 +1075,20 @@ the new capacity shows up after the consuming service restarts.
 **`reclaimPolicy: retain` does not reclaim the disk.** When the Rune
 Volume row is deleted, the Persistent Disk keeps existing (and being
 billed) until you delete it manually (`gcloud compute disks delete <name>
---zone <zone>`). Use `reclaimPolicy: delete` to have Rune reap it.
+--zone <zone>`). Set `reclaimPolicy: delete` on the volume or `claimTemplate`
+to have Rune reap it; on the StorageClass alone it has no effect
+([rune#528](https://github.com/runestack/rune/issues/528)). In a `claimTemplate` this only affects replicas that have no
+volume yet.
+For an existing one, [use a volume file](#keep-the-data-of-a-delete-volume).
+
+<Note title="Use retain for production gce-pd today">
+
+`reclaimPolicy: delete` doesn't wait for the disk to detach. If the provider
+refuses because it is still attached, Rune logs that and doesn't try again, and
+the disk stays and keeps being billed. Use `retain` and delete it yourself
+(`gcloud compute disks delete <name> --zone <zone>`).
+
+</Note>
 
 ### Surviving an instance rebuild
 
@@ -902,11 +1118,88 @@ Caveats:
 ```sh
 rune snapshot delete pgdata-2025-11-15 -n prod
 rune volume delete pgdata-restore -n prod
-rune service delete postgres -n prod --cascade   # also removes per-replica volumes
+rune delete service postgres -n prod             # per-replica volumes go too
 ```
 
-Without `--cascade`, the per-replica volumes survive the service deletion —
-that's the safe default for stateful workloads.
+Deleting a service removes its `claimTemplate` volumes from Rune, and there is
+no flag to keep them. Each volume's own `reclaimPolicy` decides what happens to
+the data: `retain`, the default, leaves the storage behind, and `delete`
+destroys it (with `preserveOnDelete = true` in the runefile, the `local` driver
+keeps it anyway). On a normal install the `local` driver also may not be able to
+remove files that belong to another user, such as Postgres's, so check the disk if the data
+has to be gone. Volumes a service names with `claim:` are left alone.
+
+A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
+template later doesn't change existing volumes.
+`rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
+If it says `delete`, make a [backup](#back-up-and-restore-postgres) before you delete the service or its release,
+or [change it to `retain`](#keep-the-data-of-a-delete-volume).
+
+To get kept data back, create the service again with the same namespace (`-n`),
+service and volume names. On AWS you may get the old volume or a new empty one,
+so check before you write to it.
+
+<span id="keep-the-data-of-a-delete-volume"></span>
+
+### Keep the data of a `delete` volume
+
+Change the volumes themselves, before you delete the service or release. Write
+**every replica's volume into one file**, each matching its
+`rune get volume <name> -n <namespace> -o yaml` (class, size, access mode, and
+any labels or parameters), with `reclaimPolicy: retain`:
+
+```yaml
+# keep-pgdata.yaml
+volume:
+  name: pgdata-postgres-0
+  namespace: prod
+  storageClassName: local
+  size: 10Gi
+  accessMode: ReadWriteOnce
+  reclaimPolicy: retain
+---
+volume:
+  name: pgdata-postgres-1
+  namespace: prod
+  storageClassName: local
+  size: 10Gi
+  accessMode: ReadWriteOnce
+  reclaimPolicy: retain
+```
+
+1. Cast it with `-n`. `rune cast` ignores `namespace:` in the file, and without
+   `-n` it creates new, empty volumes in `default` and reports success. Give
+   `--release` a name no release has yet (`rune release list -n prod` shows the
+   ones in use): a cast under an existing release's name removes what that
+   release already runs, and `--yes` skips the question.
+
+   ```sh
+   rune cast keep-pgdata.yaml -n prod --release keep-pgdata --adopt --yes
+   ```
+
+2. Check every volume. **If one doesn't say `retain`, stop**, and don't delete
+   anything.
+
+   ```sh
+   rune get volume pgdata-postgres-0 -n prod -o yaml
+   rune get volume pgdata-postgres-1 -n prod -o yaml
+   ```
+
+3. Dissolve the release the cast created. It owns these volumes, so casting the file again with different volumes in it would
+   delete the ones left out. The volumes stay on `retain`.
+
+   ```sh
+   rune release delete keep-pgdata -n prod --keep-volumes --purge --yes
+   ```
+
+4. Set `reclaimPolicy: retain` in the `claimTemplate` too, and cast the service
+   the way you did before. Otherwise the next volume it creates is on `delete`.
+   Rune may warn that every replica will be recreated; this change alone doesn't
+   replace them.
+
+To go the other way, write `reclaimPolicy: delete` in the file and check for
+`delete` in step 2. The next delete of the service or release then destroys the
+data.
 
 ## When provisioning fails
 
@@ -924,6 +1217,68 @@ If an instance died but the volume is still flagged `Bound`, break the bind:
 ```sh
 rune volume detach pgdata-postgres-1 -n prod
 ```
+
+Detach refuses while an instance still uses the volume; see [One writer per volume](#one-writer-per-volume).
+
+## One writer per volume
+
+A new instance never takes a volume from an instance that may still be using it,
+with one exception up to and including v0.0.1-dev.152: the two replacements
+[a failed liveness check can start](/guides/health#failed-liveness-checks-and-volumes)
+may both write to it. On a `ReadWriteOnce` volume only one instance writes; read-only mounts, and volumes whose access mode is `ReadOnlyMany` or `ReadWriteMany`, are shared by instances on the node the volume is bound to. An instance that is refused fails to start with reason `VolumeClaimed` and retries. Its message names the holder; across nodes it also gives the way out:
+
+```text
+volume prod/web-data is in use by instance prod/web-1 (Running) on node node-abc:
+the volume is ReadWriteOnce. If node node-abc is lost, run `rune volume detach
+web-data -n prod --force` once that node is gone, then `rune restart` this
+service if its instance has stalled
+```
+
+On the same node the message ends "so only one instance may write it", with no hint; stop the holder or scale it down. If its create attempts run out, the instance sits in `Stalled` until you [`rune restart`](/cli/restart-stop#recovering-instances-stuck-in-create) the service. The same check applies to:
+
+- **`rune volume detach`.** Without `--force` it refuses while an instance still uses the volume, because clearing the binding unmounts the disk under that instance and lets another node bind it. `--force` skips the check.
+- **Deleting a service.** A volume the service owned or held is left as it is, still bound, while another service's instance uses it. If the service owns the volume, the deletion waits and the service shows reason `VolumeInUse`, naming the instance. Stop that instance, or run `rune delete service <name> --abandon-finalizers` ([Stuck deletions](/cli/delete#stuck-deletions)), which leaves the volume behind.
+- **`rune volume delete`.** It refuses while an instance still uses the volume, because deleting unmounts the disk under it. `--force` deletes it anyway.
+- **`rune scale`.** A service with a `claim:` volume can't be scaled past one replica, the same rule `rune cast` applies. Scaling down is always allowed.
+
+**A lost node.** The instances that were on it still show `Running`, so a `ReadWriteOnce` volume they held stays claimed. Once the node is really gone, free the volume and re-arm the replacement:
+
+```sh
+rune volume detach web-data -n prod --force
+rune restart web -n prod
+```
+
+`--force` risks data loss if the old holder is in fact still writing, so run it only once the node is gone. `rune restart` is needed only if the replacement instance is already `Stalled`.
+
+**Starting an instance by hand.** The instance start and restart API calls (they have no CLI command of their own) run a similar check before they stop or start anything, so a restart that can't start again leaves the instance as it was. They refuse:
+
+- an instance that is `Failed` or `Deleted`, since a replacement may hold its volumes, and a volume that no longer exists;
+- a volume bound to another node, or, when the server binds volumes, one that isn't bound at all;
+- a `ReadWriteOnce` writer when the volume is claimed by another instance:
+
+  ```text
+  volume prod/web-data is claimed by instance prod/web-1, and the volume is ReadWriteOnce; `rune restart web -n prod` instead
+  ```
+
+- any volume the in-use rule above would refuse, with that rule's message.
+
+Most of these point at `rune restart <service> -n <ns>` (`rune restart` its service, when the instance has none), which goes through the orchestrator and binds the volumes properly. The in-use refusals end as described above instead.
+
+Two limits. A container started through the API keeps its stored status ([rune#384](https://github.com/runestack/rune/issues/384)), so one stored as `Stopped`, `Exited` or `Stalled` is invisible to `rune volume delete` and `rune volume detach`, which can then unmount the volume under it. And an instance counts as a user of its volumes from before it binds them, while it is still `Pending`, so a delete or detach at that moment is refused; if `runed` crashed and left an instance `Pending`, they keep refusing until it is reaped or you pass `--force`.
+
+Not covered yet: `rune delete` doesn't yet show why it is waiting while it runs ([rune#374](https://github.com/runestack/rune/issues/374)), so check `rune get service` for the reason.
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, a new instance rebound the volume to its own node without checking who was using it, `rune volume detach` refused only while the volume was `Bound`, and `rune scale` didn't check `claim:` volumes.
+
+</Note>
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, `rune volume delete` unmounted a volume under running containers, the instance start and restart API calls didn't check the volume, and detach and delete didn't see an instance that was still starting.
+
+</Note>
 
 ## When an instance is blocked on storage
 

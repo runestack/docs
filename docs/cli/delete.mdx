@@ -24,7 +24,7 @@ rune delete status <id>         # inspect a specific deletion op
 # Delete a service
 rune delete api
 
-# Force-delete (ignore "in use" errors)
+# Skip the confirmation prompt
 rune delete api --force
 
 # Delete a secret / configmap
@@ -39,20 +39,49 @@ rune delete list
 rune delete status <id>
 ```
 
+## Confirmation
+
+Deleting a service asks first. Answer `y`, `yes`, `n` or `no`; at a terminal,
+Enter means no. Deleting a secret, config or volume doesn't ask.
+
+When nothing answers, as in CI, cron or `nohup`, the command exits 1 and deletes
+nothing. In a script, pipe in `y` (`echo y | rune delete api`) or pass
+`--force`, which also skips the check for services that depend on this one. A
+script fed to `bash -s` needs one of the two, or the prompt reads its next line.
+
+<Note title="Since v0.0.1-dev.153">
+
+Before that, a delete with nothing to answer it printed `Deletion cancelled.`,
+deleted nothing and exited 0, and an answer such as `yes please` counted as yes.
+
+</Note>
+
 ## Flags
 
 | Flag              | Default | Notes                                            |
 | ----------------- | ------- | ------------------------------------------------ |
 | `-n, --namespace` | context | Target namespace.                                |
-| `--force`         | false   | Skip "in use" / "non-empty" checks.              |
+| `--force`         | false   | Skip the confirmation prompt. For a service it is also sent to the server as `force`, and for a storage class as the cascade flag. `rune delete volume --force` is different: it deletes the volume even while an instance uses it. |
+| `--abandon-finalizers` | false | `rune delete service` only. For a service already being deleted: skip its remaining cleanup and remove the record. See [Stuck deletions](#stuck-deletions). |
+| `--ignore-not-found` | false | Succeed when the target doesn't exist. Only a real not-found answer from the server counts; other failures are still errors. |
 | `--wait`          | `true`  | Wait for deletion to complete.                   |
 | `--no-wait`       | false   | Return immediately with a deletion op ID.         |
 | `--timeout`       | `5m`    | Wait timeout.                                    |
 | `-o, --output`    | `table` | `table`, `json`, `yaml`.                         |
 
+## Deleting a volume
+
+`rune delete volume <name>` (and the `rune delete <name>` shorthand, which tries a volume after a service, secret and configmap) refuses while an instance that may be running uses the volume, with the same message as [`rune volume delete`](/cli/volume). `rune delete volume <name> --force` deletes it anyway (data-loss risk). On the shorthand, `--force` has no effect on the volume: it never deletes one that is in use, so use `rune delete volume --force` or `rune volume delete --force` for that.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151.
+
+</Note>
+
 ## Behavior
 
-Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/finalizers](https://github.com/runestack/rune/tree/master/pkg/orchestrator/finalizers)). For services, that means:
+Deletion is staged through finalizers and worker tasks (see [pkg/types/deletion.go](https://github.com/runestack/rune/blob/dev/pkg/types/deletion.go)). For services, that means:
 
 1. Mark spec for deletion.
 2. Scale to 0.
@@ -60,3 +89,68 @@ Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/fi
 4. Remove the resource from the store.
 
 You can interrogate any of those steps with `rune delete status <id>`.
+
+## When the target doesn't exist
+
+Deleting something that isn't there fails with the server's not-found answer, for example:
+
+```text
+resource not found: configmap not found: default/app-settings
+```
+
+With `--ignore-not-found`, every `rune delete` kind (service, secret, configmap, volume, storage class) prints `… not found (ignored)` and succeeds. A delete that fails for any other reason is still an error, including a storage failure whose text happens to say "not found". The CLI ignores only a real NotFound answer, so a server that still answers Internal for a missing resource (v0.0.1-dev.150 or earlier for services and configmaps, anything before this change for secrets) is reported, not ignored.
+
+## The shorthand
+
+`rune delete <name>` tries a service, then a secret, configmap, volume and storage class of that name, and deletes the first that exists. It moves on only when the server answers NotFound. Any other error ends the search and is reported, so a token that can't delete secrets, or an unavailable server, never leads it to delete something else by that name. A volume that is in use is refused, not skipped over.
+
+- **`--ignore-not-found`** applies once, at the end. If nothing by that name exists it prints `<name> not found in namespace <ns> (ignored)` and succeeds; if a secret has that name, it is deleted.
+- **`--dry-run`** covers services only. A service by that name shows its dry run; for any other kind the shorthand deletes nothing and fails with `--dry-run covers services only, and <ns>/<name> is not a service: …` (or, with `--ignore-not-found`, says so and succeeds).
+- **Not found anywhere** fails with `failed to delete resource '<name>' in namespace <ns>: not found`.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, `rune delete configmap <missing>` printed an internal error (code 13), and a failed delete could print `not found (ignored)` and let the shorthand go on to delete something else with the same name.
+
+</Note>
+
+<Note title="Since v0.0.1-dev.152">
+
+Since v0.0.1-dev.152. Before that `--ignore-not-found` worked only for services and configmaps, a missing secret was an internal error (code 13), the shorthand stopped at a missing service under the flag, and `--dry-run` on the shorthand really deleted a secret, configmap, volume or storage class of that name. Upgrade the server before the CLI: against an older server, a new CLI's shorthand stops at the secret step with code 13 for a configmap, volume or storage class name, or one that doesn't exist, even with `--ignore-not-found`. Nothing is deleted; `rune delete configmap|volume|storageclass <name>` still work.
+
+Before v0.0.1-dev.153, `rune delete service` also needed `--force` to ignore a
+missing service.
+
+</Note>
+
+## Stuck deletions
+
+If a finalizer keeps failing, the service stays in teardown: deleting it again changes nothing, and `rune cast` waits up to 60 seconds for it and then fails, pointing here. As a last resort:
+
+```sh
+rune delete service api --abandon-finalizers
+```
+
+This skips whatever cleanup is left and removes the record on the next reconcile. It asks `Abandon the remaining cleanup? (y/N)` first, unless you pass `--force`, and takes the [same answers](#confirmation). From v0.0.1-dev.153 it looks the service up before asking, so you need permission to read it, and a missing service is an error unless you pass `--ignore-not-found`. `--dry-run` shows what would be abandoned.
+
+It refuses two cases:
+
+- A service that isn't being deleted. The message ends with the command to run first:
+
+  ```text
+  service default/api is not being deleted; run `rune delete service api -n default` first
+  ```
+
+- A service that is still removing its instances (`service default/api is still removing its instances; wait for that to finish, then retry`). Instance cleanup never gets stuck, and abandoning it would leave containers nothing reaps.
+
+A service whose teardown is held by `VolumeInUse` (another service's instance still uses a volume it owns) is the case this is for when you can't stop that instance: the volume stays, with its data. See [One writer per volume](/guides/persistent-storage#one-writer-per-volume).
+
+What the skipped cleanup would have removed is left for you, and the command warns about it. In particular, volumes the service owned stay in place, with their data. A later cast of a service with the same name binds them again; if you don't want that, delete them first with `rune delete volume <name>`.
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148.
+
+</Note>
+
+

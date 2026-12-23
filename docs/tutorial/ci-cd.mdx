@@ -7,22 +7,27 @@ We'll add a GitHub Actions workflow that, on every push to `main`:
 
 1. Detects which components changed (from `.github/deploy-config.yml`).
 2. Builds and pushes Docker images to GHCR.
-3. Templates the cast with the per-environment values.
-4. Calls `rune cast` via the [`runestack/rune-cast-action`](https://github.com/runestack/rune-cast-action).
+3. Casts each one with the environment's values and the new image tag, using the [`runestack/rune-cast-action`](https://github.com/runestack/rune-cast-action).
 
 If you want the bare-bones workflow without auto-detection, the [Deploy from GitHub Actions](/guides/ci-deployments) guide is shorter.
 
 ## 1. Mint a scoped service token
 
-From your laptop (still logged in as admin from [part 2](/tutorial/terraform)):
+Admin commands are only accepted from the server itself, so reach it through
+SSH. From the repo root on your laptop:
 
 ```sh
+ssh -fN -L 17863:localhost:7863 root@$(terraform -chdir=infra/terraform/do output -raw reserved_ip)
+rune login myapp-admin --server localhost:17863 --token-file infra/terraform/do/rune-admin.token
+
 rune admin service create ci-myapp \
   --namespace dev \
   --permissions cast \
-  --ttl 90d \
+  --ttl 2160h \
   --description "GitHub Actions deploys to dev" \
   --out-file ci-myapp.token
+
+rune context use myapp-dev
 ```
 
 This creates a service-type subject whose policy is pinned to `namespace: dev`. The token (looks like `rune_<uuid>.<uuid>`) is shown only once. Repeat with `--namespace prod` if you have a prod environment.
@@ -59,14 +64,13 @@ components:
   web:
     dockerfile: apps/web/Dockerfile
     context: .
-    cast: infra/runeset/casts/web.yaml
     paths:
       - apps/web/**
       - infra/runeset/casts/web.yaml
       - infra/runeset/values/**
 ```
 
-Add an entry per component. The workflow rebuilds + redeploys only the components whose `paths` matched the diff.
+Add an entry per component, with a `casts/<name>.yaml` named after it. The workflow rebuilds + redeploys only the components whose `paths` matched the diff.
 
 ## 4. The workflow — `.github/workflows/deploy.yml`
 
@@ -81,6 +85,7 @@ on:
       - 'infra/runeset/**'
       - '.github/deploy-config.yml'
       - '.github/workflows/deploy.yml'
+  workflow_dispatch:   # deploys every component
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -98,23 +103,28 @@ jobs:
         with: { fetch-depth: 0 }
 
       - id: detect
-        env: { BRANCH: ${{ github.ref_name }} }
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
         shell: python
         run: |
           import yaml, os, fnmatch, subprocess, json
           cfg = yaml.safe_load(open('.github/deploy-config.yml'))
           env = cfg.get('environments', {}).get(os.environ['BRANCH'], os.environ['BRANCH'])
+          components = cfg.get('components', {})
+          # Deploy what this push changed. A manual run or a new branch has no
+          # previous commit, so deploy everything.
+          before = os.environ['BEFORE']
           try:
-              base = subprocess.check_output(
-                  ['git','merge-base','HEAD',f'origin/{os.environ["BRANCH"]}'], text=True).strip()
-          except Exception:
-              base = 'HEAD^'
-          changed = subprocess.check_output(['git','diff','--name-only',base,'HEAD'], text=True).splitlines()
-          detected = []
-          for name, comp in sorted(cfg.get('components', {}).items()):
-              for cf in changed:
-                  if any(fnmatch.fnmatch(cf, p) for p in comp.get('paths', [])):
-                      detected.append(name); break
+              if not before.strip('0'):
+                  raise ValueError('no previous commit')
+              changed = subprocess.check_output(
+                  ['git','diff','-z','--name-only','--no-renames',before,'HEAD'],
+                  text=True).split('\0')
+              detected = [name for name, comp in sorted(components.items())
+                          if any(fnmatch.fnmatch(f, p) for f in changed for p in comp.get('paths', []))]
+          except (ValueError, subprocess.CalledProcessError):
+              detected = sorted(components)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write(f'environment={env}\n')
               out.write(f'components={json.dumps(detected)}\n')
@@ -183,55 +193,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Lift values.<component>.component → top-level component:
-      # so the shared cast template renders.
-      - id: resolve
-        shell: python
-        run: |
-          import yaml, os, re
-          cfg = yaml.safe_load(open('.github/deploy-config.yml'))
-          env = '${{ needs.detect.outputs.environment }}'
-          comp = '${{ matrix.component }}'
-          values = yaml.safe_load(open(f'infra/runeset/values/{env}.yaml'))
-
-          def flatten(d, p=''):
-              out = {}
-              for k,v in d.items():
-                  key = f'{p}.{k}' if p else k
-                  if isinstance(v, dict): out.update(flatten(v, key))
-                  else: out[key] = '' if v is None else str(v)
-              return out
-          flat = flatten(values)
-
-          # Promote component.* keys
-          inner = values.get(comp, {}).get('component', {})
-          for k,v in inner.items():
-              flat[f'component.{k}'] = '' if v is None else str(v)
-          # Tag default
-          if not flat.get('app.tag'):
-              flat['app.tag'] = env
-
-          content = open(cfg['components'][comp]['cast']).read()
-          content = re.sub(r'\{\{\s*values:([\w.]+)\s*\}\}',
-                           lambda m: flat.get(m.group(1).strip(), f'__UNSET:{m.group(1)}__'),
-                           content)
-          open('/tmp/cast.yaml','w').write(content)
-          print(content)
+      # The tag `build` pushed. A new tag per commit is what makes the service
+      # pull the new image.
+      - id: image
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: runestack/rune-cast-action@v1
         with:
           server:           ${{ vars.RUNED_HOST }}
           token:            ${{ secrets.RUNE_TOKEN }}
-          source:           /tmp/cast.yaml
+          source:           infra/runeset/casts/${{ matrix.component }}.yaml
+          values:           infra/runeset/values/${{ needs.detect.outputs.environment }}.yaml
+          set:              app.tag=${{ steps.image.outputs.tag }}
           namespace:        ${{ needs.detect.outputs.environment }}
           create-namespace: true
+          release:          ${{ matrix.component }}
 ```
+
+Each component is its own release. Don't add `yes: true`: a deploy should only
+ever touch its own service, and a plan that asks to remove something is worth
+reading.
+
+A push deploys only what that push changed, so a run that fails or is cancelled
+isn't made up by the next one. GitHub cancels a waiting run when a third push
+arrives. In both cases, run the workflow by hand (`gh workflow run deploy.yml`):
+it deploys every component.
+
+To remove a component, an admin runs `rune release delete api -n dev --yes` (and
+you drop it from `deploy-config.yml`). CI keeps working.
 
 ## 5. What the workflow does
 
-1. `detect` looks at `git diff` since the merge-base, matches changed paths against `components.*.paths` in `deploy-config.yml`, and emits a JSON list.
+1. `detect` looks at what the push changed, matches those paths against `components.*.paths` in `deploy-config.yml`, and emits a JSON list.
 2. `build` runs once per changed component — same Docker matrix you'd write by hand, tagged `sha-<short>` and `<env>`.
-3. `cast` renders the shared `casts/web.yaml` template against `values/<env>.yaml` with `values.<component>.component` promoted to top-level `component:`, then calls `rune cast` via the action.
+3. `cast` casts `casts/<component>.yaml` with `values/<env>.yaml` and the image
+   tag of this commit, via the action.
 
 The `rune-cast-action`:
 
@@ -257,17 +253,20 @@ Open the workflow in GitHub Actions. The first run typically:
 
 ## 7. Token rotation
 
-Calendar a rotation a week before TTL:
+Calendar a rotation a week before TTL. These are admin commands, so open the
+tunnel from step 1 again if it has closed:
 
 ```sh
-rune admin token list
+rune context use myapp-admin
+rune admin token list --json    # note the old token's "id"
 rune admin service create ci-myapp \
-  --namespace dev --permissions cast --ttl 90d \
+  --namespace dev --permissions cast --ttl 2160h \
   --out-file ci-myapp.token
 gh secret set RUNE_TOKEN --body "$(cat ci-myapp.token)"
 shred -u ci-myapp.token
 # revoke the old one
-rune admin token revoke <old-token-id>
+rune admin token revoke --id <old-token-id>
+rune context use myapp-dev
 ```
 
 ---

@@ -5,7 +5,7 @@ lede: Upgrade Rune itself — the connected server, then this CLI — from one c
 
 <Note title="Unreleased">
 
-On `dev`; ships after v0.0.1-dev.148.
+Ships in the first release after v0.0.1-dev.153 that contains it, probably v0.0.1-dev.154.
 
 </Note>
 
@@ -13,7 +13,7 @@ On `dev`; ships after v0.0.1-dev.148.
 
 ```sh
 rune upgrade                  # newest release, server then CLI
-rune upgrade v0.0.1-dev.147   # a specific release
+rune upgrade v0.0.1-dev.155   # a specific release (`latest` means the newest)
 rune upgrade --client         # this CLI only
 rune upgrade --server         # the connected server only
 ```
@@ -24,7 +24,7 @@ rune upgrade --server         # the connected server only
 | `--server`     | `false` | Upgrade only the connected server. Fails if none is reachable. |
 | `-y, --yes`    | `false` | Skip confirmation prompts, including the downgrade prompt.    |
 
-With no version, the target is the newest release whose assets are fully uploaded. A version that is not a release (for example a service name) is rejected.
+With no version, the target is the newest release whose assets are fully uploaded. A version that is not a release tag (for example a service name) is rejected, and only release tags (`vX.Y.Z-dev.N`, later `vX.Y.Z`) are accepted as targets.
 
 ## What happens
 
@@ -37,19 +37,35 @@ The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishe
 
 <Warning title="Traffic pauses during the restart">
 
-Ingress and service-to-service traffic pause while the server restarts — typically about 15 seconds, up to a few minutes if the upgrade rolls back. Container instances keep running; process-mode services restart with the server.
+Ingress and service-to-service traffic pause while the server restarts ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)). Container instances keep running. If the new server doesn't answer, the host waits 3 minutes before it goes back to the old version; if it answers but isn't ready, up to 15 minutes. A server that keeps crashing goes back sooner.
 
 </Warning>
 
 ## Requirements
 
 - **A Linux server running under systemd.** On any other server `rune upgrade` skips the server half and upgrades the CLI only.
-- **An admin token.** Without one the server half is skipped and the CLI is still upgraded.
-- **The upgrade helper units on the host.** Hosts installed before `rune upgrade` existed don't have them. The CLI detects this and prints a one-time command to run on the host (`upgrade-server.sh --refresh-unit`); after that, upgrades are in-band. See [Upgrades](/operations/upgrades).
+- **An admin token**, in fact the `upgrade` permission on `server`. Without it the server half is skipped and the CLI is still upgraded.
+- **The upgrade helper units on the host.** Hosts installed before `rune upgrade` existed don't have them, and neither does a server too old to have the call at all. The CLI then stops, without changing itself either: "The CLI wasn't changed either. To upgrade only the CLI: rune upgrade --client <target>". It prints the command to run once on the host:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/runestack/rune/<target>/scripts/upgrade-server.sh | sudo bash -s -- --version <target>
+  ```
+
+  Any `upgrade-server.sh` or `install-server.sh` of a release that has `rune upgrade` sets the helper up; after that, upgrades are in-band. See [Upgrades](/operations/upgrades).
 - **Write access to the CLI binary.** If it was installed by root, run `sudo rune upgrade --client`.
 
 With no reachable server context, `rune upgrade` upgrades the CLI only.
 
 ## Downgrades
 
-Passing a version older than the running one is a downgrade and asks for confirmation (skipped with `--yes`). The server host also enforces a root-owned version floor, which can refuse a downgrade the CLI allowed.
+Passing a version older than the running one is a downgrade and asks for confirmation (skipped with `--yes`). The server also needs a permit from root, for exactly one version:
+
+```sh
+echo v0.0.1-dev.152 | sudo tee /etc/rune/allow-downgrade
+```
+
+The CLI prints this command when the permit is missing. The permit counts for an hour after it is written, and a downgrade uses it up.
+
+## Releases aren't signed
+
+The server trusts GitHub and the `checksums.txt` of the same release; releases aren't signed yet ([rune#636](https://github.com/runestack/rune/issues/636)). What `rune upgrade` adds is that anyone whose token has the `upgrade` permission on `server` can start an upgrade remotely. That is accepted for now: give the permission only to people who may change the server's software.

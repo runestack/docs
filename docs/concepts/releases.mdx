@@ -1,17 +1,19 @@
 ---
 title: Releases
-lede: Every cast is a tracked release — a first-class, persisted record of what was installed, so you can list, diff, upgrade-with-prune, roll back, and uninstall in one shot.
+lede: Every cast is a tracked release — a first-class, persisted record of what was installed, so you can list, diff, upgrade-with-prune, and uninstall in one shot.
 ---
 
 A **release** is the stateful record of a `rune cast`. Where a runeset is the
 *package* (templates + values), a release is the *installation* — the source of
 truth for what that cast actually put on the cluster, at which revision.
 
-:::note
+<Note>
+
 Releases are not opt-in. Every `rune cast` produces a tracked release — there is
 no fire-and-forget "unmanaged" path. A loose `service.yaml` is treated as an
 [inline runeset](#inline-releases) and gets a release too.
-:::
+
+</Note>
 
 ## Why a release object
 
@@ -45,12 +47,12 @@ A release is a namespaced, persisted resource:
 | `Status`         | `pending` → `deployed`; prior revisions become `superseded`; a bad cast is left `failed`; uninstall yields `uninstalled`. |
 | `Revision`       | Increments on every cast of the release.                            |
 | `Source`         | Where the runeset came from (`dir` \| `tgz` \| `github` \| `url`) plus ref/digest. |
-| `Values`         | The fully-merged values used for *this* revision — for diff and rollback. |
+| `Values`         | The fully-merged values used for *this* revision.                           |
 | `Owns`           | The authoritative set of resources this revision owns.              |
 | `References`     | Shared resources the release depends on but does **not** own (see [D2](#shared-resources)). |
 
 Revision history rides the store's existing versioning, so every cast writes a new
-revision and rollback comes for free.
+revision.
 
 ## Ownership
 
@@ -94,11 +96,15 @@ Pruning runs **only after** creates and updates apply cleanly — never on a fai
 upgrade. Pruned resources go through Rune's normal deletion + finalizer path in
 reverse dependency order (services → secrets → configmaps → volumes).
 
-:::note
+<Note>
+
 Honoring per-volume **reclaim policy** in the prune path (`retain` → release
 instead of destroy) is in progress. Today, to retain volume data on teardown, use
-`rune release delete --keep-volumes`, which skips volumes entirely.
-:::
+`rune release delete --keep-volumes`, which skips the release's `volume:`
+volumes. For `claimTemplate` volumes with `reclaimPolicy: delete` it
+[refuses and deletes nothing](/cli/release#keep-volumes-refuses).
+
+</Note>
 
 ### Failure
 
@@ -107,22 +113,39 @@ revision live and untouched** — nothing is pruned, so the previous revision st
 the live truth and the failure is debuggable. Ordering is the safety mechanism:
 because prune is last, a failed apply prunes nothing.
 
-### Rollback
+### Going back
 
-`rune release rollback X` re-applies a prior revision's rendered set as a *new*
-revision — forward-rolling, never mutating history. It re-renders that revision's
-stored source + values and casts it forward through the same pipeline, so it works
-for reproducible sources (`tgz`, `github`, `url`). A revision whose source was a
-local directory is no longer reproducible and fails with a clear error — re-cast
-from the runeset source instead.
+```sh
+rune release rollback my-app-prod
+```
+
+[`release rollback`](/cli/release#release-rollback) casts the previous version
+again as a new revision. It deploys exactly what that revision deployed, or it
+refuses and changes nothing.
+
+<Warning title="Upgrade the CLI first">
+
+This needs a CLI from v0.0.1-dev.153 or later. An older one can delete the
+release's services or deploy the wrong contents ([rune#468](https://github.com/runestack/rune/issues/468)).
+
+</Warning>
+
+A rollback needs the old package, so pack each version to its own file:
+`rune pack ./my-app -o my-app-1.2.0.runeset.tgz`. If it refuses,
+[cast the old version again](/cli/release#cast-the-old-version-again).
 
 ### Uninstall
 
 `rune release delete X` (alias `uninstall`) reads `Release.Owns` and deletes every
 owned resource in reverse dependency order — one tracked operation, not N manual
 deletes. By default it keeps a soft `uninstalled` **tombstone** so the release stays
-visible in `release list --all` and can be reinstalled or rolled back; `--purge`
-forgets it entirely. `--keep-volumes` retains volume data instead of reclaiming it.
+visible in `release list --all` and can be reinstalled; `--purge`
+forgets it entirely. `--keep-volumes` keeps the volumes the
+release defines with `volume:`. A `claimTemplate` volume follows
+[its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up): with `delete`,
+the command from v0.0.1-dev.153 on [refuses and deletes nothing](/cli/release#keep-volumes-refuses)
+and prints how to keep those volumes (older versions destroy their data). You can also
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 ### Drift detection (planned)
 
@@ -180,11 +203,11 @@ Auto-rollback can compound failure, and a `failed` record is debuggable.
 
 Uninstall keeps an `uninstalled` tombstone by default — tracking is the whole point
 of releases, so `release list --all` and `release history` stay meaningful and a
-release can be reinstalled or rolled back. `--purge` removes the record entirely.
+release can be reinstalled. `--purge` removes the record entirely.
 
 ## See also
 
 - [`rune cast`](/cli/cast) — install/upgrade a release.
-- [`rune release`](/cli/release) — list, status, history, diff, rollback, uninstall.
+- [`rune release`](/cli/release) — list, status, history, diff, uninstall.
 - [Runesets](/concepts/runesets) — the package a release installs.
 - [Package a runeset](/guides/runesets) — author, install, and operate a runeset.

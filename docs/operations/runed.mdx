@@ -44,19 +44,97 @@ sudo journalctl -u runed -f
 `--data-dir` (default `/var/lib/rune`) holds:
 
 - BadgerDB state (services, instances, secrets ciphertexts, tokens, policies).
-- The KEK file, if `crypto.kek.source: file`.
+- The KEK file, if `secret.encryption.kek.source: file` (default `<data_dir>/kek.b64`).
 - Per-resource version history.
+- `local` volumes (`volumes/`) and mounted cloud disks (`mounts/`).
 
 **Back this up.** Loss = loss of every service spec, secret, user, and policy.
 
+A database's files are safe to copy only while it's stopped. Scale every service
+with a `local` volume to 0, and stop here if that reports an error. (A
+[database's own dump](/guides/persistent-storage#back-up-and-restore-postgres)
+needs no downtime.)
+
 ```sh
-# Snapshot
+rune scale postgres 0 -n prod    # each service with a local volume
 sudo systemctl stop runed
-sudo tar -czf rune-backup-$(date +%F).tgz -C /var/lib rune
+sudo sh -c 'umask 077; tar --exclude=var/lib/rune/mounts -czf rune-backup-$(date +%F).tgz -C / var/lib/rune etc/rune'
+sudo systemctl start runed
+rune scale postgres 3 -n prod    # back to what it was
+```
+
+Treat the archive like a password. It doesn't have everything, so keep these too:
+
+- The encryption key, if it comes from the environment, from systemd credentials
+  or from a path outside `/var/lib/rune`. Without it the secrets are lost.
+- Certificate files and other files your runefile names outside the two folders.
+- Cloud disks: back them up with your provider.
+- A token you can log in with: after a restore, only this server's tokens work.
+
+### Restore
+
+Stop the old server for good first: the two would accept the same tokens and
+could claim the same cloud disks.
+
+On a new server with the same Rune version installed. If the key isn't in the
+archive, put it in place before you start `runed`: without its file `runed`
+[makes a new key](#new-key), and with a key from the environment or from systemd
+credentials no secret works until the variable is set and `runed` restarted.
+
+```sh
+sudo systemctl stop runed
+sudo mv /var/lib/rune /var/lib/rune.fresh
+sudo tar --numeric-owner -xzf rune-backup-2026-12-17.tgz -C /
+old_uid=$(stat -c %u /var/lib/rune) old_gid=$(stat -c %g /var/lib/rune)
+sudo find /var/lib/rune /etc/rune -path '/var/lib/rune/volumes/*/*/*' -prune -o -uid "$old_uid" -exec chown -h rune {} +
+sudo find /var/lib/rune /etc/rune -path '/var/lib/rune/volumes/*/*/*' -prune -o -gid "$old_gid" -exec chgrp -h rune {} +
 sudo systemctl start runed
 ```
 
-For online backup, use BadgerDB's snapshot tooling or copy while accepting that some recent writes may be missed. Multi-node with Raft snapshots is roadmap (RUNE-029).
+The `find` lines give Rune's files to the `rune` user, which may have another
+number on this server, and leave what's inside the volumes alone. If a service's
+own user has the old number, give its volume's top folder back:
+`sudo chown "$old_uid:$old_gid" /var/lib/rune/volumes/<namespace>/<volume>`.
+
+Log in with a token from the old server. Ones made on the new server don't work
+now.
+
+```sh
+rune context set admin --server localhost:7863 --token-file old.token
+```
+
+If the old server used TLS, also run `rune context trust admin`. Then start the
+services again, as the archive was made at 0:
+
+```sh
+rune scale postgres 3 -n prod
+```
+
+<span id="new-key"></span>
+
+### If runed made a new key
+
+Up to and including v0.0.1-dev.152, `runed` starts without its key file and
+makes a new one at the first use of a secret. The old secrets can't be read then.
+Secrets created in the meantime use the new key: they can't be read once the old
+key is back, and `rune get secret` can't list their namespace until they're gone.
+
+```sh
+sudo systemctl stop runed
+sudo mv /var/lib/rune/kek.b64 /var/lib/rune/kek.b64.new
+sudo install -o rune -g rune -m 0600 kek.b64 /var/lib/rune/kek.b64    # your old key
+sudo systemctl start runed
+rune secret reveal NAME -n prod    # a secret from before
+```
+
+That must print the secret. If it doesn't, stop: this is the wrong key. Under a
+wrong key every secret says "secret not found", and `rune delete secret` still
+deletes it. If it does, delete and create again each secret made in the meantime:
+
+```sh
+rune delete secret api-token -n prod
+rune create secret api-token --from-literal=token=VALUE -n prod
+```
 
 ## Logs
 
@@ -68,7 +146,7 @@ journalctl -u runed --since "1 hour ago"
 journalctl -u runed -p err  # errors only
 ```
 
-Configure verbosity in the runefile (`server.log-level`) or with `--log-level`. Use `--log-format=json` if you ship logs to a structured collector.
+Configure verbosity in the runefile (`log.level`) or with `--log-level`. Use `--log-format=json` if you ship logs to a structured collector.
 
 ## Signals
 
@@ -80,20 +158,29 @@ Configure verbosity in the runefile (`server.log-level`) or with `--log-level`. 
 
 Graceful shutdown waits for in-flight RPCs (with a timeout) and writes any pending state. Don't `SIGKILL` unless something is wedged — you risk losing recent writes.
 
+It also leaves volumes mounted, because the containers using them keep running; see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart).
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, shutdown unmounted and detached every volume.
+
+</Note>
+
+
 ## Listening addresses
 
 ```yaml
 server:
-  grpc-addr: ":7863"   # bind all interfaces
-  http-addr: ":7861"
+  grpc_address: ":7863"   # bind all interfaces
+  http_address: ":7861"
 ```
 
-In production, bind to a private interface and front-door with TLS. To restrict to localhost:
+In production, bind to a private interface. To restrict to localhost:
 
 ```yaml
 server:
-  grpc-addr: "127.0.0.1:7863"
-  http-addr: "127.0.0.1:7861"
+  grpc_address: "127.0.0.1:7863"
+  http_address: "127.0.0.1:7861"
 ```
 
 ## Resource sizing
@@ -123,10 +210,12 @@ Returns 200 when the orchestrator is reconciling. Returns 503 if the store is un
 | Scenario                          | Recovery                                                |
 | --------------------------------- | ------------------------------------------------------- |
 | `runed` crashes                   | Systemd restarts it. State persists on disk.            |
-| Disk fills                        | Reconciler logs errors; new writes fail. Free disk.     |
-| Docker daemon down                | Container ops fail. Process services keep running.      |
-| KEK file deleted/corrupt          | Server refuses to start. Restore from backup.           |
-| Bootstrap token lost              | Recover via local-only `rune admin bootstrap` (only works on a server with no live tokens — otherwise: restore from backup). |
+| Disk fills                        | `runed` crashes at the next write, and its log doesn't mention the disk ([rune#554](https://github.com/runestack/rune/issues/554)). Free space; systemd starts it again. |
+| Docker daemon down                | Container ops fail. Process-runtime instances would keep running (no path creates one yet, [rune#362](https://github.com/runestack/rune/issues/362)). |
+| KEK file deleted                  | `runed` starts and [makes a new key](#new-key).         |
+| KEK file corrupt or empty, or `RUNE_MASTER_KEY` empty with `source: env` | `runed` starts, but secrets can't be used. Put the key back and restart `runed`. |
+| Runefile value of the wrong type  | Server exits 1 naming the file. Fix the value. See [Runefile errors](/operations/configuration#runefile-errors-and-typos). |
+| Bootstrap token lost              | Recover via local-only `rune admin bootstrap` (only works while root holds no unrevoked token; otherwise see [Recover a lost token](/start/bootstrap#recover-a-lost-token)). |
 
 ## See also
 

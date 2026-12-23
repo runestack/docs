@@ -29,7 +29,7 @@ health:
     intervalSeconds: 10
     timeoutSeconds: 2
     failureThreshold: 3
-    successThreshold: 1
+    successThreshold: 1      # must be 1 on liveness; see below
 ```
 
 Tunables:
@@ -38,9 +38,15 @@ Tunables:
 | ---------------------- | ------- | ------------------------------------------------------------------ |
 | `initialDelaySeconds`  | `0`     | Wait this long after container start before first probe.           |
 | `intervalSeconds`      | `10`    | Time between probes.                                               |
-| `timeoutSeconds`       | `1`     | Per-probe timeout.                                                 |
-| `failureThreshold`     | `3`     | Consecutive failures before marking unhealthy.                     |
-| `successThreshold`     | `1`     | Consecutive successes before marking healthy after a failure.      |
+| `timeoutSeconds`       | `5`     | Per-probe timeout, for `http`, `tcp` and `exec` probes.            |
+| `failureThreshold`     | `3`     | Consecutive failures before acting: liveness restarts the instance, readiness withdraws it from traffic. |
+| `successThreshold`     | `1`     | Readiness only: consecutive passes before a withdrawn instance is restored to traffic. Must be `1` on a liveness probe. |
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148. Before that, only `exec` probes honour `timeoutSeconds`; `http` and `tcp` always wait 5 seconds.
+
+</Note>
 
 ## TCP probe
 
@@ -70,7 +76,13 @@ rune health api --checks
 rune health instance api-instance-abc123 --checks
 ```
 
-Output includes the most recent probe result, last failure message, and consecutive counts.
+Output includes the most recent probe result, last failure message, and consecutive counts. A failing probe also logs a `Liveness check failed` / `Readiness check failed` warning on the server, with the failure under the `reason` field.
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148. Before that, the reason is dropped from JSON logs.
+
+</Note>
 
 ## When probes lie
 
@@ -79,8 +91,102 @@ The two failure modes:
 - **False negatives** — your service is fine but probes fail. Cause: tight timeout, expensive endpoint, network blip. The reconciler kills working instances. Fix: relax timeouts, simplify the endpoint.
 - **False positives** — your service is broken but probes pass. Cause: probe doesn't actually exercise the failing path. Fix: have `/healthz` touch the things that actually matter (DB connection, cache, queue).
 
+<span id="failed-liveness-checks-and-volumes"></span>
+
+<Warning title="Fixed in v0.0.1-dev.153: a failed liveness check starts one replacement">
+
+Up to and including v0.0.1-dev.152, a failed liveness check can start two
+replacements for one instance
+([rune#506](https://github.com/runestack/rune/issues/506)). With a
+`claimTemplate` volume, both can write to the same data. From v0.0.1-dev.153 it
+starts exactly one. The same holds when an update or a restart can't stop the old
+container.
+
+If copies of a service share a volume or a host port, the replacement starts only
+once the old container has stopped. If Docker can neither stop nor remove the
+container, Rune starts no replacement and keeps trying: the instance shows as
+`Pending`, `rune get events` shows `StopFailed`, and updates and scaling up of
+that service wait.
+
+A check that keeps failing is followed by longer pauses between restarts, from
+10 seconds up to 5 minutes. The count starts again after 10 minutes without a
+restart.
+
+**Did you raise `failureThreshold` or remove the liveness check because of the
+old behaviour?** Set your old value again, or remove the line if you had none
+(the default is `3`), once the server runs v0.0.1-dev.153.
+
+**On v0.0.1-dev.152 or older,** set a very high `failureThreshold` on the
+liveness probe and `rune cast` the service:
+
+```yaml
+health:
+  liveness:
+    type: tcp
+    port: 5432
+    failureThreshold: 1000000
+```
+
+This change alone replaces no instance, though Rune may warn that every replica
+will be recreated. Rune then no longer restarts a process that hangs: do it with
+`rune restart <service> -n <namespace>`.
+
+Casting a file without the line undoes the setting, so keep it in the file you
+cast, also in CI. No CLI command or dashboard action drops it; only direct calls
+of the `UpdateService` API do. `rune get service` doesn't show the stored value
+([rune#288](https://github.com/runestack/rune/issues/288)). To be sure, cast it
+again.
+
+</Warning>
+
 ## Liveness vs. readiness
 
-Today Rune has a single probe per service (`liveness`). Readiness — "ready to serve traffic but not yet probed-as-healthy" — is on the roadmap as part of multi-node ingress (RUNE-063).
+A service can define two probes under `health`, and they answer different questions:
 
-For now, your liveness probe is your readiness probe. Treat it as both.
+- **`liveness`** — "is this process still working?" Repeated failures restart the instance (after `failureThreshold` consecutive failures, default `3`, with restart backoff), unless the service sets `restartPolicy: never`.
+- **`readiness`** — "is this instance ready to take traffic yet?" It decides when a new instance becomes `Running`.
+
+```yaml
+health:
+  readiness:
+    type: http
+    path: /ready
+    port: 8080
+    initialDelaySeconds: 2
+    intervalSeconds: 5
+  liveness:
+    type: http
+    path: /healthz
+    port: 8080
+    initialDelaySeconds: 30
+```
+
+Readiness uses `type`, `path`/`port`, `initialDelaySeconds`, `intervalSeconds` and `timeoutSeconds` as described above, and runs independently of liveness — each probe has its own delay and interval. `failureThreshold` applies to both probes; `successThreshold` to readiness only.
+
+### What readiness does
+
+- **Without a readiness probe**, an instance is `Running` as soon as its container starts. If the app needs 30 seconds to boot, it shows `Running` and is routed to for those 30 seconds.
+- **With one**, a new instance stays `Starting` ("Waiting for readiness probe") and receives no traffic until the first readiness probe passes. Then it is promoted to `Running` and added to the service's endpoints.
+- **Updates** are gated on it. With a readiness probe, a replacement counts as ready when the app is serving. Without one, Rune waits a flat 5 seconds per replacement, and `rune lint` warns (`update-needs-readiness`) for services that expose ports, unless the service sets `updateStrategy: recreate` or is stateful (`claimTemplate` volumes).
+- **Dependencies** use it. A service waits for each dependency to have at least one `Running` instance; if the dependency defines a readiness probe, that instance's probe must also be passing.
+
+### When readiness fails
+
+Once an instance is `Running`, a readiness probe that fails `failureThreshold` times in a row (default `3`) **withdraws** it from traffic. The instance is not restarted and its status stays `Running`; it is marked not ready, a `NotReady` event is recorded, and it stays in the service's endpoint set marked unhealthy, so it gets no traffic. After `successThreshold` consecutive passes (default `1`) it is restored and a `Ready` event is recorded.
+
+- `rune get instances` shows the state in a `READY` column: `yes`, `no`, or `-` for an instance that isn't `Running`. `rune get services` counts only ready instances in its `READY N/M`.
+- There is no fail-open. If every replica is not ready, the service has no healthy endpoints until one recovers.
+- During a rolling update a not-ready instance doesn't count as serving, and the minimum-ready window restarts when it is ready again. A dependency outage therefore can't retire every replica at once: outdated not-ready instances are retired at most one at a time (or as many as the update's allowed dip, set by `minServing`), paced by replacements becoming ready.
+- Instances without a readiness probe are always treated as ready.
+
+Only a failing **liveness** probe restarts an instance. `successThreshold` doesn't apply there: one pass clears liveness failures, and a liveness probe that sets `successThreshold` above `1` is rejected with `invalid health check: invalid liveness probe: successThreshold must be 1; it applies to readiness only`.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, a failing readiness probe only gates the move to `Running`, `successThreshold` is ignored, and `rune get instances` has no `READY` column.
+
+</Note>
+
+### Choosing between them
+
+Point readiness at "can I serve a request right now?" (dependencies reachable, caches warm) and liveness at "is the process wedged?" (a cheap check). A liveness probe that checks external dependencies turns a database outage into a restart loop for every instance.

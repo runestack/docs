@@ -21,13 +21,22 @@ service:
   networkPolicy:
     ingress:
       - from:
-          - service: web               # same namespace
+          - service: web
+            namespace: default
           - service: worker
             namespace: jobs            # cross-namespace
-          - cidr: 10.0.0.0/8           # office subnet (any source)
+          - cidr: 10.8.0.0/24          # a subnet that connects to the service directly
         ports:
           - http
 ```
+
+A service peer without a `namespace` means the policy's own namespace, in `from:` and in `to:`. Write the namespace of a peer in another one. `namespace: "*"` means every namespace.
+
+<Note title="Since v0.0.1-dev.153">
+
+Up to and including v0.0.1-dev.152, `- service: web` let in a service called `web` from every namespace, and `namespace: "*"` was taken as a name, so the rule let nobody in. After the update, the connection of a service in another namespace that relied on this is refused. `runed` logs a warning that names the peer to add, such as `{service: web, namespace: other}`. Add all of it: `namespace: other` on its own lets in every service there. Stored services get the new meaning when `runed` is updated; you don't need to cast them again.
+
+</Note>
 
 Apply it with `rune cast` like any other resource:
 
@@ -45,16 +54,42 @@ Rune's policy stance is **default-allow until a service has a `networkPolicy` bl
 
 This is intentional — it lets you adopt policies one workload at a time without having to write a giant cluster-wide allow-list to avoid breaking unrelated services.
 
+<span id="services-without-a-policy"></span>
+
+<Note title="Since v0.0.1-dev.153: a service without a policy answers only its own node">
+
+"Default-allow" means callers on the node the service runs on: other services, programs on the node, and public visitors of an exposed service. A machine outside the node that sends packets for the service address to the node, for example over a VPN, from the office network, or through a port you forward yourself with `iptables` or `nftables`, is refused until the service has an ingress rule with that machine's range. Up to and including v0.0.1-dev.152 such a machine reached every service without a policy.
+
+Nothing changes for services that already have ingress rules, or for ports Rune exposes itself. To let a range in, give the service an ingress rule, before or after you update:
+
+```yaml
+networkPolicy:
+  ingress:
+    - from:
+        - cidr: 10.8.0.0/24        # your VPN or office range: the callers' own addresses
+        - service: web             # every service that uses this one
+        - cidr: 10.96.0.0/16       # public visitors and programs on the node; your cluster_cidr
+        - cidr: 172.30.0.0/24      # containers Rune didn't start: the range of their own Docker network
+```
+
+**Containers that Rune didn't start can be refused too:** on a `macvlan` network, on a bridge that also has a network card or a dummy interface, or when the node's default route goes through a container, such as a VPN. Put those containers on a Docker network of their own and add its range as a `cidr`, as in the last line above. Don't use the range of Docker's default network: Rune's services are on it, and every service would get in.
+
+**List everyone else who uses the service as well:** once it has an ingress rule, only what its rules list gets in. For most public services that includes their visitors, who come through Rune's ingress from a service address. Without the `cluster_cidr` line, all of them get a `502`, unless the exposed port's `port` or `targetPort` is 80 or 443. Programs on the node need it too. To let in only some visitors, use [`expose.allowCidrs`](/guides/expose-service).
+
+After the update, `runed` logs a warning for a refused caller with the rule to add. It logs up to 20 callers a minute for each port of a service; `rune_policy_drops_total` counts them all. Before you update, `sudo tcpdump -ni eth0 dst net 10.96.0.0/16` on the node shows machines that use service addresses (your interface and `cluster_cidr`); the first address on a line is the caller. It doesn't show ports you forward yourself: `sudo iptables -t nat -S | grep -F 10.96.` lists those.
+
+</Note>
+
 In practice:
 
 ```yaml
 # Service A: gates api. Now api is default-deny on ingress;
-# only web and the office CIDR can hit it.
+# only web and 10.8.0.0/24 can hit it.
 service:
   name: api
   networkPolicy:
     ingress:
-      - from: [{ service: web }, { cidr: 10.0.0.0/8 }]
+      - from: [{ service: web, namespace: default }, { cidr: 10.8.0.0/24 }]
 
 # Service B: gates worker too.
 # api stays default-deny because its own policy still exists.
@@ -63,7 +98,7 @@ service:
   name: worker
   networkPolicy:
     ingress:
-      - from: [{ service: api }]
+      - from: [{ service: api, namespace: default }]
 ```
 
 ## Egress — restricting what a service may call
@@ -74,14 +109,19 @@ service:
 service:
   name: web
   namespace: prod
+  image: ghcr.io/example/web:1.0.0
   networkPolicy:
     egress:
       - to:
-          - service: api                 # same namespace
+          - service: api
+            namespace: prod
           - service: db
             namespace: infra
         ports: [postgres]                # a port name from the destination's spec
 ```
+
+Cast it with `rune cast web.yaml -n prod`: `rune cast` ignores `namespace:` in
+the file for now ([rune#457](https://github.com/runestack/rune/issues/457)).
 
 The same default-deny rule applies per direction: the moment `web` has any `egress:` rule, it may only reach what those rules allow. Egress and ingress are evaluated together and both must pass — `web` being allowed to call `api` does not exempt it from `api`'s own ingress rules.
 
@@ -97,6 +137,19 @@ Before relying on this, read the egress limit in the next section. It is narrowe
 rune lint api.yaml
 ```
 
+From v0.0.1-dev.153, `rune lint` and `rune cast` refuse mistakes in the `networkPolicy` and `expose` blocks that used to be dropped quietly and leave the service more open than intended. A refused file is refused whole: the other services in it aren't cast either.
+
+- **An unknown key**, at any level of either block: `ingres:` for `ingress:`, a rule-level `port:` for `ports:`, a bad key under `expose.clientCert`, or a misspelled `allowCidrs` itself (it is a list of ranges, without keys).
+- **An empty `ingress: []` or `egress: []`.** It restricts nothing, as if the block were left out. To leave a service open, omit the block; to restrict it, list who may connect. There is no way to say "allow no one" yet.
+- **A peer that mixes `cidr` with `service`, `namespace` or `serviceSelector`.** Only the `cidr` took effect. Write them as two peers.
+
+```text
+Service "typo" (ns="default") at line 2: validation errors:
+unknown field 'ingres' in networkPolicy at line 8
+```
+
+The check runs in the CLI, so update the CLI everywhere you cast, CI included. An older CLI still lets an unknown key and an empty list through; a dev.153 server refuses a peer that mixes `cidr` with `service`, whatever CLI sent it. Stored services keep running; the check applies the next time you cast the source. A rollback or a cast of an old version that has one of these mistakes is refused the same way.
+
 It does **not** compile or display your network policy — there is no offline policy compile check today. To see how the agent actually reads a policy you have to cast it and then ask the server, which is the next section.
 
 ## Explain what's enforced
@@ -105,12 +158,18 @@ Once a policy is in the store, render it the way the agent sees it:
 
 ```bash
 $ rune get netpolicy api -n default
-service:   default/api
-policy:    default/api
+service: default/a7e8468c-d380-4c1d-8ef3-b688e20136b9
+policy:  a7e8468c-d380-4c1d-8ef3-b688e20136b9
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.0.0.0/8] ports=[http]
+  [0] peers=[service=web ns=default scope=same-node service=worker ns=jobs scope=same-node cidr=10.8.0.0/24 scope=any] ports=[http]
 ```
+
+<Note title="v0.0.1-dev.153 prints the service's ID, not its name">
+
+In v0.0.1-dev.153 the `service:` and `policy:` lines, and the `SERVICE` column of the list form, show the service's ID where the name belongs ([rune#617](https://github.com/runestack/rune/issues/617)); the sample above is what that version prints. The peer lines are only right if the CLI and the server are both updated: an older CLI shows `ns=*` for the peers of a dev.153 server, and a newer CLI shows the new meaning for an older server. The list also shows services whose policy has no rules in one direction. `default/a7e8468c-…` is `default/api`. To match an ID to a name, `rune get service api -n default -o json` has it as `id`. `scope=same-node` marks a service peer, which matches only callers on the same node as the target; `scope=any` marks a `cidr`; `ns=*` is a peer in every namespace.
+
+</Note>
 
 This is the same compiled form the in-process evaluator uses, rendered deterministically so it's diff-friendly across CI runs.
 
@@ -127,6 +186,12 @@ Read the labels carefully, because two of them mean different things:
 - `service` / `namespace` — the **destination**: who was being connected to.
 - `policy` — the service whose rules did the denying. For an ingress drop that is the destination itself; for an **egress** drop it is the *source* service, so this is the spec you should go and read.
 - `direction` — `ingress` or `egress`.
+
+<Note title="Since v0.0.1-dev.152">
+
+Since v0.0.1-dev.152. Before that, `service` held the service's ID (a UUID), not its name. See [Observability](/concepts/networking#observability).
+
+</Note>
 
 Useful PromQL for "policy bites in the last 5 minutes":
 
@@ -148,14 +213,14 @@ This counts connections whose source the agent could not tie back to a service. 
 
 ## v1 limitations to know about
 
-The policy engine is shipped as **Phase 1**. Three limits are worth understanding before you treat it as a hard security boundary, and the first is the one people get wrong:
+The policy engine is single-node. Three limits are worth understanding before you treat it as a hard security boundary, and the first is the one people get wrong:
 
 1. **Egress is containment between your own services — not an exfiltration boundary.**
    Rules are enforced in the service proxy, so they only ever see a connection that is *addressed to another service's VIP*. A container calling the internet directly, or dialling another container's IP, never touches the proxy and is never filtered. Enforcement also needs the agent to recognise the *source*, which means it does not apply to `runtime: process` services, to connections arriving from another node, or to anything else the agent cannot tie to a service — and in those cases the connection is **allowed**, not denied.
    *Until then:* treat `egress:` as "which of my services may talk to which", and use a firewall outside Rune if you need to stop a workload reaching the internet. Kernel-level filtering is tracked in [#194](https://github.com/runestack/rune/issues/194); the process-runtime gap in [#197](https://github.com/runestack/rune/issues/197). `rune get netpolicy` will tell you when a service's egress rules are not being enforced.
 
 2. **Service-name selectors are same-node only.**
-   `from: { service: web }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires the multi-node identity backbone that lands with Phase 2 and Raft.
+   `from: { service: web, namespace: default }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires a multi-node identity backbone, which is planned but not yet implemented.
    *Until then:* use CIDR selectors for cross-node matches, or run the talking and target services co-scheduled.
 
 3. **No L7 rules.** Policies match on source IP / source service / destination port. There is no path, header, or method matching. If you need that, terminate at the [ingress controller](/guides/expose-service) and apply policy at the application layer.
@@ -177,13 +242,17 @@ service:
     ingress:
       - from:
           - service: api
+            namespace: default
           - service: worker
+            namespace: default
         ports: [postgres]
 ```
 
 After casting, the database's VIP is unreachable from anything except `api` and `worker`. External CIDRs would need an explicit `cidr:` source. (A caller that already knows a Postgres container's own IP can still reach it directly — see the limits above.)
 
 ### "Office IPs plus other services"
+
+Visitors who come through `expose` and callers inside Rune are chosen in two places:
 
 ```yaml
 service:
@@ -192,14 +261,24 @@ service:
   ports:
     - name: http
       port: 8080
+  expose:
+    port: http
+    host: admin.example.com
+    allowCidrs:                        # visitors
+      - 203.0.113.0/24                 # office
+      - 10.8.0.0/24                    # VPN
   networkPolicy:
     ingress:
       - from:
-          - cidr: 203.0.113.0/24       # corporate egress
-          - cidr: 10.0.0.0/8           # VPN subnet
+          - cidr: 10.96.0.0/16         # the ingress and programs on the node; your cluster_cidr
           - service: bastion
+            namespace: default
         ports: [http]
 ```
+
+The ingress connects to the service from an address in `cluster_cidr`, so a `cidr` rule can't
+tell one visitor from another. Use [`expose.allowCidrs`](/guides/expose-service) for that. It
+needs to see the visitor's own address, so it doesn't work behind a load balancer.
 
 ### Temporarily disable a policy
 

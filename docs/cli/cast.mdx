@@ -26,12 +26,14 @@ rune cast ./runeset --render --set=key=value
 rune cast ./runeset --render --values=values.yaml
 ```
 
-:::note
+<Note>
+
 **Every cast is a tracked [release](/concepts/releases).** There is no
 fire-and-forget path. A loose `service.yaml` is treated as an *inline runeset* and
 gets a release named after the file (with a warning); pin it with `--release`.
 Operate releases afterward with [`rune release`](/cli/release).
-:::
+
+</Note>
 
 ## The cast pipeline
 
@@ -54,8 +56,35 @@ Release "runesight" → revision 3   (namespace: observability)
 ```
 
 A plan that prunes or adopts asks for confirmation before applying — type `yes`,
-or pass `--yes` (CI and `--detach` skip the prompt). Pure create/update proceeds
-automatically.
+or pass `--yes`. `--detach` skips the prompt for an adoption and refuses a
+prune; with no terminal, as in CI, the cast refuses without `--yes`. Pure create/update proceeds automatically.
+
+Since v0.0.1-dev.153, with both the CLI and the server upgraded, a cast applies
+only the plan it showed. If the release or a resource in the plan changes first,
+nothing is applied and the new plan is shown. `--yes` and `--detach` accept
+whatever the plan turns out to be. With `--adopt`, the plan names the release
+each resource is taken from, and the cast takes it from no other: if another
+release gets it first, the cast fails.
+
+## Remote sources
+
+Since v0.0.1-dev.153. Before that, casting a package from GitHub or a URL fails
+with `EOF` ([rune#477](https://github.com/runestack/rune/issues/477)).
+
+- **URL:** `https://host/app.runeset.tgz`, signed links with a query included;
+  `http://` is refused.
+  The username, password, query and fragment aren't recorded with the release, so
+  [`release rollback`](/cli/release#release-rollback) can't download a package
+  that needs them.
+- **GitHub:** `github.com/org/repo/path@ref`, public repositories only. Without
+  `@ref` it uses the branch `main`; if the default branch has another name, give
+  the ref.
+- **Limits:** a download can be up to 100 MiB, and stops after 30 seconds without
+  receiving anything or an hour in all. From GitHub, the 100 MiB and the 1 GB
+  below cover the whole repository, not only the runeset. Any package, a local one too, can
+  unpack to at most 1 GB and 10,000 files and directories, and can't have links
+  in `casts/` or `values/`. Rendering stops after 64 MiB of text, read and
+  written together; includes and YAML aliases multiply it.
 
 ## Flags
 
@@ -68,19 +97,22 @@ automatically.
 | `--detach`            | false        | Return once accepted; don't wait for rollout. Create/update-only. |
 | `--yes`               | false        | Skip the confirm prompt for plans that prune or adopt.        |
 | `--adopt`             | false        | Take over resources that are unmanaged or owned by another release. |
-| `--timeout <dur>`     | `5m`         | Rollout wait timeout for the **whole release**.               |
+| `--timeout <dur>`     | `15m`        | Rollout wait timeout for the **whole release**.               |
 | `-r, --recursive`     | false        | Recurse into directories.                                     |
-| `--force`             | false        | Force generation increment even with no diff.                |
+| `--atomic`            | false        | Roll back this cast's changes if it fails. A verify timeout also triggers rollback. See [Updating running services](#updating-running-services). |
+| `--force`             | false        | Accepted but has no effect today. See [Updating running services](#updating-running-services). |
 | `--tag <name>`        | —            | Tag this deployment for later reference.                      |
 | `--render`            | false        | Print rendered YAML and exit (works for inline casts too).    |
 | `--set k=v`           | —            | Override a value (repeatable).                                |
 | `-f, --values <file>` | —            | Extra values file (repeatable; last wins).                   |
 | `-o, --output`        | —            | `json` — emit the structured plan + result.                  |
 
-:::note
+<Note>
+
 `--release`, `--render`, `--set`, and `--values` are **universal** — they apply to
 loose castfiles (inline runesets), not just packaged runesets.
-:::
+
+</Note>
 
 ## Plan and dry-run
 
@@ -94,8 +126,26 @@ rune cast ./my-app --release=my-app-prod --values=prod.yaml --dry-run
 
 This is the same plan [`rune release diff`](/cli/release#release-diff) shows for an
 already-installed release; use `--dry-run` when you're casting from changed source
-or values. For purely static, offline validation (schema, templates, cycles) use
+or values. For purely static, offline validation (schema, cycles) use
 [`rune lint`](/cli/lint).
+
+## Permissions
+
+A cast needs the same verb on each resource that the direct API call would, checked in **that resource's namespace** (which can differ from the release's): `create` for a new resource, `update` for a changed or adopted one, `delete` for a pruned one. A cast that fails the check is denied before anything is written, with no pending revision. Every cast, not only `--dry-run`, also needs `get` on each resource it creates, updates, adopts or prunes, because the CLI plans before it applies (resources the release only references are skipped).
+
+The built-in `cast` role (the recommended CI scope) can create and update services, configmaps, secrets and volumes, but cannot delete anything. A cast with that token that would **prune** a resource, including one dropped from the castfile, is denied before anything is applied:
+
+```text
+permission denied: <subject> is not allowed to "delete" <kind> in namespace "<ns>"
+```
+
+`<kind>` is `services`, `secrets`, `configmaps` or `volumes`; together with the namespace it tells you which pruned resource tripped it. Either grant the token `delete` on that kind, or keep it as it is and run that one cast with an admin token (same `--release`, `-n` and values, plus `--yes`); CI works again after it. Deleting the resource by hand isn't enough: the next cast still plans to prune it. Adding `--adopt` doesn't get around it: adopting counts as an update, and pruning the adopted resource still needs `delete`. A hand-written narrow policy needs the per-kind verbs, volumes and `get` included. Resources that a service references in *other* namespaces need read verbs there too; see [Referencing another namespace](/operations/security#referencing-another-namespace).
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148. Before that, a cast token only needs `releases:create` and can adopt then prune resources it could not delete directly.
+
+</Note>
 
 ## Adoption
 
@@ -108,6 +158,73 @@ pre-release resources under management on first cast):
 rune cast ./my-app --release=my-app-prod --adopt
 ```
 
+Ownership is decided from the live resource, not from the release's own record. Every desired resource is looked up: absent means create, stamped by this release (name and namespace; a stamp written before the namespace was recorded matches on the name alone) means update, and anything else is an ownership conflict that needs `--adopt`, even if the release's record lists it. So a resource that was deleted and recreated by hand or by another release is not silently taken over on the next cast. A prune or uninstall that finds a resource now owned by someone else drops it from the release instead of deleting it. The check runs again inside the write itself, for services, secrets, configmaps and volumes: a resource that changed hands between the plan and the apply is refused unless the cast adopts it. A rollback (`--atomic`) likewise refuses a resource that changed hands after the cast wrote it, and reports the rollback as incomplete. A resource the release recorded that no longer exists is planned as a create, and needs the `create` verb.
+
+The ownership stamp lives on the resource. A secret or configmap whose stamp was erased by an update through `rune secret` or `rune configmap` before this change now shows as replaced: the next cast conflicts until you pass `--adopt`, and uninstall leaves it in place.
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, ownership came from the release's record, so a recreated resource was updated or pruned without `--adopt`, and two releases with the same name in different namespaces looked like one owner.
+
+</Note>
+
+## Pruning and rolling back
+
+A prune, a rollback and `rune release delete` check a resource's ownership stamp first and again inside the delete itself. A resource that another release took in between, or that a newer revision of this release restamped, is left alone. A prune that finds the resource already gone counts it as done, and a rollback doesn't recreate what a refused or empty prune never deleted, nor lift a teardown someone else started on a service.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, those races could delete a resource a newer revision had just taken, fail a cast whose resource had vanished, or restore an old copy over its new owner's.
+
+</Note>
+
+## Updating running services
+
+<Note title="Since v0.0.1-dev.148">
+
+Since v0.0.1-dev.148.
+
+</Note>
+
+Casting a changed service updates it in place: it keeps its identity, its generation counters and any virtual IP it has been given. Only a change to something an instance is built from (the image, env, ports, mounts, probes, security context and so on) replaces instances, and they are replaced under the service's [`updateStrategy`](/guides/scale-restart#rolling-updates), not all at once. Edits to scale, networking, ingress and similar settings apply without replacing anything. The full split is in [what replaces instances](/reference/service-spec#what-replaces-instances).
+
+- **Notes after the apply.** Some edits move the service's generation but change nothing that is already running: labels, `imagePull` and `imagePullAnonymous` (copied onto an instance when it is created), and a `claimTemplate` change (existing volumes are kept as they are, so a new size or class reaches only new replicas). `rune cast` prints a note for each after the release summary, and `-o json` includes them per change. They appear after the apply only, not on `--dry-run` or at the confirm prompt, and a failed or denied cast prints none.
+- **A service that is still being torn down is waited for.** `rune release uninstall app && rune cast app …` works: the cast waits up to 60 seconds for the old record to go, then creates the service. If the teardown is still running after that, the cast fails with a message like this, naming the cleanup steps still pending:
+
+  ```text
+  service/prod/api is being deleted and was not gone after 1m0s (cleanup still pending: instance-cleanup); cast again once teardown finishes, or if its cleanup is stuck, give it up with `rune delete service api -n prod --abandon-finalizers`
+  ```
+
+  See [`--abandon-finalizers`](/cli/delete#stuck-deletions). Only a teardown that started before the cast is waited for. A delete that starts while the cast is running is refused with the same message, without the "was not gone after …" part, and a service someone else creates under the name during the wait is never overwritten. With `--timeout` under 60 seconds the cast gives up at the timeout and says why.
+- **`--atomic` rolls back more than it changed.** The rollback puts the previous spec back and replaces instances that are older than it. Instances the failed cast never touched count as older, so a failure after replacing one of six instances rolls all six. The rollback is budgeted like any update, so availability holds, but expect more churn than the failure caused ([rune#263](https://github.com/runestack/rune/issues/263)). A rollback does not recreate a pruned `reclaimPolicy: delete` volume, because its storage is already gone; it reports that volume as not restored. Volumes with `reclaimPolicy: retain` are restored.
+- **`--force` does nothing yet.** The flag is parsed but never sent ([rune#260](https://github.com/runestack/rune/issues/260)). To roll a service whose image tag moved but whose spec did not, run [`rune restart`](/cli/restart-stop) on it (`imagePull` defaults to `always`, so the replacements pull the new image).
+
+<Note title="Since v0.0.1-dev.149">
+
+Since v0.0.1-dev.149. Before that, a cast onto a service still being torn down is refused outright, and a rollback can recreate the record of a pruned delete-policy volume.
+
+</Note>
+
+## Concurrent casts
+
+One cast or uninstall runs per release at a time. A second `rune cast` or `rune release delete` of the same release fails at once instead of queuing:
+
+```text
+another cast of prod/my-app-prod is in progress (revision 4, started 12s ago); retry when it finishes
+```
+
+(`an uninstall of …` when the holder is an uninstall.) With `--detach` the lock is held until the background apply finishes. A holder that outlives its time limit, 20 minutes for the cast plus 2 more for the rollback and failure record, is taken over, so a hung cast can't lock the release until `runed` restarts.
+
+## Server-side validation
+
+The server validates the whole cast payload before planning, so a bad spec is refused with an invalid-argument error and nothing is recorded, whatever client sent it. Label keys starting with `rune.` are reserved: a cast or API write can't add or change one. That check runs after planning but still before anything is written. A reserved label a service already carries can be sent again unchanged, so services labelled before the rule keep working, and a client may still remove one.
+
+<Note title="Since v0.0.1-dev.150">
+
+Since v0.0.1-dev.150. Before that, two casts of one release could both plan the same revision and overwrite each other's record, and the server trusted the payload as sent.
+
+</Note>
+
 ## Detach
 
 `--detach` returns as soon as the cast is accepted instead of waiting for rollout.
@@ -117,8 +234,7 @@ or inspect it first with `rune release diff`.
 
 ## Behavior
 
-- **Idempotent.** Re-casting the same spec into the same release is a no-op plan
-  (unless `--force`).
+- **Idempotent.** Re-casting the same spec into the same release is a no-op plan.
 - **Aggregate timeout.** `--timeout` bounds the whole release rollout, not each
   service.
 - **Deterministic apply.** Resources apply in a stable order, then prune runs last.
@@ -163,7 +279,7 @@ rune cast ./my-app --render --values=prod.yaml | diff - last-rendered.yaml
 ## See also
 
 - [Releases](/concepts/releases) — the stateful model behind every cast.
-- [`rune release`](/cli/release) — list, status, history, diff, rollback, uninstall.
+- [`rune release`](/cli/release) — list, status, history, diff, uninstall.
 - [Service spec](/reference/service-spec)
 - [Runesets](/concepts/runesets)
 - [`rune lint`](/cli/lint)

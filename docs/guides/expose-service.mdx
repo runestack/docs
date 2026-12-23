@@ -45,7 +45,7 @@ Ingress + ACME enabled (edge node) http=:80 https=:443
 acme orchestrator started
 ```
 
-If the ports fail to bind (`permission denied`), either run `runed` as root, give the binary the `cap_net_bind_service` capability, or run in `--dev-mode` for laptop testing.
+If the ports fail to bind (`permission denied`), either run `runed` as root, give the binary the `cap_net_bind_service` capability, or run in `--dev-mode` for laptop testing: it serves `:8080`, and reaches only services on port `8080` or `8443`.
 
 ## Step 2 — add `expose:` to your service
 
@@ -74,35 +74,73 @@ That's the entire developer-facing change. The orchestrator publishes endpoints,
 
 ## Step 3 — watch the certificate land
 
-```bash
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  pending   -
-
-# … 10–30 seconds later …
-
-$ rune get ingresses
-NAMESPACE  SERVICE  HOST             TLS   CERT      EXPIRES
-default    api      api.example.com  acme  ready     89d
-```
-
-For more detail (including the last error if a request failed):
+Certificate status isn't published yet ([rune#398](https://github.com/runestack/rune/issues/398)), so `rune get ingresses` lists the ingress but shows `-` for CERT and EXPIRES, and `rune get ingress api -n default -o yaml` carries no certificate state or last error:
 
 ```bash
-rune get ingress api -n default -o yaml
+$ rune get ingresses
+NAMESPACE  SERVICE  HOST             TLS   CERT  EXPIRES
+default    api      api.example.com  acme  -     -
 ```
 
-The orchestrator retries on failure with exponential backoff, capped at the `acme_renewal_window` (default: 30 days before expiry). Existing certificates keep serving traffic while a renewal is in flight, so a temporary issuance error never causes a public-facing outage.
+Watch the `runed` log instead. A successful order logs `acme cert issued` for the host, usually within 10–30 seconds; a failed one logs `acme issuance failed` with the error. Step 4 confirms it from the outside.
+
+A failed issuance is retried with exponential backoff, starting at 30 seconds and capped at one hour. A certificate that is already stored keeps serving while a renewal is retried, until it expires, so a temporary issuance error doesn't cause an outage.
+
+A certificate is only ordered after the node's certificate store has been read successfully. If the read returns an error, the request is marked failed and read again with backoff, rather than ordering a new certificate over one that may still be live and spending your Let's Encrypt rate limit. Unreleased (after v0.0.1-dev.151): renewals and retries read the store first too, so services that share a host renew it once between them, unless a save fails (below): the others find the new certificate and keep it. If the store can't be read at renewal, nothing is ordered until it can, and retries back off to an hour.
+
+<Note title="Since v0.0.1-dev.151">
+
+Since v0.0.1-dev.151. Before that, a store read error was taken as "no certificate" and triggered a fresh order.
+
+</Note>
+
+**If saving a new certificate fails.** The `runed` log says `acme cert store failed`. Rune keeps the issued certificate and key in memory and retries the save, instead of ordering another one: each order counts against Let's Encrypt's duplicate-certificate limit. The held certificate is dropped once it is stored, or if it has less than an hour left, in which case a new one is ordered. It is lost if `runed` restarts, and a new one is ordered then. Each service on a shared host holds its own, so each can order one.
+
+Since v0.0.1-dev.152, which covers everything from here to the end of this step, Rune can refuse to order over, or save, a certificate that doesn't load. A refusal holds every ACME service on the host, not just the one that asked; earlier versions never refuse.
+
+**Which refusal is it?** The `runed` warn log `acme issuance refused` carries the `host`, a `reason`, and a `recovery` field with the command to clear it. The `reason` tells the cases apart:
+
+- `issued cert for <host> cannot be used`: a **new** certificate from an order didn't parse or its key doesn't match. It is never saved over the stored one. A stored certificate keeps serving until it expires, and nothing renews it while the refusal stands, so clear it before then: renewal starts 30 days before expiry. No new order is placed until you clear it. The request goes to `Failed` and each backoff retry only checks again. The refusal is recorded with the stored certificate, so it survives a `runed` restart. If the store can be read but not written, it is held in memory only: a restart clears it and up to one more order per service on the host follows, so a crash loop can still reach the duplicate-certificate limit.
+- `stored cert for <host> cannot be used`: the **stored** pair doesn't parse or its key doesn't match, and Rune won't order over it either. That includes one a `runed` older than v0.0.1-dev.152 saved itself, so after upgrading such a host is refused. If `runed` has restarted since the pair was written, the host is down; otherwise the ingress serves its cached certificate until that expires. A stored record that is missing its certificate or key is the exception: Rune logs `acme cert record is empty; replacing it` and orders one new certificate.
+
+**Clear it.**
+
+```sh
+rune delete secret acme-cert-<hash> -n system
+```
+
+The delete also removes the certificate stored for the host. One new certificate is ordered on the next retry, within about an hour. First check whether the site still answers over HTTPS (`curl -sv -o /dev/null https://<host>/`). Whether to restart `runed` depends on that:
+
+- **Still serving** (the usual case after a refused new certificate, and a stored pair written while `runed` was running): don't restart after the delete, or it loses its cached certificate and has none until the new one arrives.
+- **Already down** (a host whose first certificate was refused, or a stored pair that `runed` restarted over): restart after the delete, and the order goes out at once instead of within the hour.
+
+For a refused new certificate, use the delete, or replace the record: `rune secret update acme-cert-<hash> -n system --from-file=tls.crt=<path> --from-file=tls.key=<path>` replaces it and clears the refusal; with 30 days or less left, Rune also orders one new certificate. `rune secret set` merges, so it keeps the refusal marker even if you set both keys. For a refused stored pair you can instead put a pair that loads into the record the same way.
+
+A manual-TLS secret whose `tls.crt` and `tls.key` don't load as a pair is not stored (see [Manual TLS](#manual-tls-byo-certificate)), so a bad rotation no longer causes this refusal. A mismatched pair that an earlier `runed` already stored still does; the delete clears it for good.
+
+**When a stored pair is checked.** At every renewal, where a pair written since the last order that doesn't match is refused instead of ordered over, and when Rune first tracks the request: at a `runed` start, when a service or host is first exposed, and when a service that started on manual TLS first switches to ACME. A switch from ACME to manual TLS and back within one `runed` run is not checked again. Rune still counts the request as issued, so it logs no refusal, and a delete alone orders nothing until renewal. In that case, delete and then restart `runed`, or store a matching pair. A pair written while `runed` runs is first checked at renewal, and nothing warns you before then. Store a matching pair, or delete the record without restarting if the site is up.
+
+**If the new order is refused too,** stop and read the `reason`. Each delete spends another order against Let's Encrypt's limit of five duplicate certificates a week.
+
+Two limits for now. No certificate status reaches `rune get ingress` yet (rune#398, above), so the `runed` log is the only place to look. And a certificate valid for less than 30 days still renews every hour, once per service; Let's Encrypt's default 90-day certificates aren't affected.
+
+<Note title="Since v0.0.1-dev.152">
+
+Since v0.0.1-dev.152. Before that, a renewal, and the retry of a failed order, ordered without reading the store: services sharing a host each renewed it, so six of them could use six orders and pass Let's Encrypt's limit of five duplicate certificates a week, and a mismatched pair written since the last order was ordered over.
+
+Also before that, a newly issued certificate that didn't parse was saved over the stored one, the ingress rejected it, and the request went to `Failed` and ordered another certificate on every backoff retry, with no restart needed. A failed save also ordered a new certificate on every retry, and a record missing its certificate or key was replaced without a warning. A stored certificate whose key didn't match was reused as `Issued` although the ingress couldn't load it, so the host had no working TLS; each failed handshake logged `http: TLS handshake error`, but no ACME line said why. If it was expired or due for renewal, one new order replaced it when the request was first tracked.
+
+</Note>
 
 ## Step 4 — verify
 
 ```bash
-curl -I https://api.example.com/healthz
-# HTTP/2 200
-# server: rune-ingress
+curl -sv -o /dev/null https://api.example.com/healthz
+# ...  SSL certificate verify ok.
+# < HTTP/2 200
 ```
 
-`Server: rune-ingress` confirms the request went through Rune's edge proxy. The TLS handshake will use the freshly issued certificate.
+A `200` with a verified certificate (`SSL certificate verify ok`, or `SSL certificate verified via OpenSSL` on newer curl; the issuer line shows the CA that signed it) confirms the request reached your service over the freshly issued certificate.
 
 ## Manual TLS (BYO certificate)
 
@@ -152,6 +190,22 @@ rune cast api-tls.yaml
 
 Rotate by updating the secret — the ingress controller observes the new `Secret.Version` on its next reconcile tick (default 2 s) and pushes the new cert into the loader. No service restart needed.
 
+**If the new `tls.crt` and `tls.key` don't match,** Rune doesn't store them. The host keeps serving the certificate it had, including after a `runed` restart (unless another manual-TLS service shares the host, see below); a host that never had one serves none. `runed` warns at once, then about every 5 minutes while the secret stays bad:
+
+```text
+manual TLS: secret's tls.crt and tls.key do not load as a pair; not stored, the host keeps any cert it had
+```
+
+Fix the secret and the next pass (about 2 s) picks it up. On a manual-only host the delete above orders nothing, so the host has no certificate until its secret holds a good pair. A secret that is deleted and recreated, or an `expose` pointed at another secret, is picked up too.
+
+If two manual-TLS services share a host and both secrets are good, the last one rotated is served, until a `runed` restart, which picks the last by namespace and service name. Use the same secret for both. Deleting one service gives the host back to the other's certificate.
+
+<Note title="Since v0.0.1-dev.152">
+
+Since v0.0.1-dev.152. Before that, a mismatched pair overwrote the stored certificate: in v0.0.1-dev.151 the host lost TLS at the next handshake, and in earlier versions at the next `runed` restart. The bad pair was also written again about every two seconds, so deleting the stored record didn't help. Updating the secret with a matching pair restored it within seconds. A recreated secret, or an `expose` pointed at another secret, with the same version number was ignored until a restart. With two manual services on one host, the one served could alternate every two seconds. Until you upgrade, check the pair matches before you update the secret.
+
+</Note>
+
 ## Origin hardening (lock the origin to your front door)
 
 A CDN-fronted origin is still reachable by **direct IP** — anyone who learns the node's address can bypass the CDN and its WAF / auth / rate-limiting. Checking the client IP in your app doesn't help: the app-visible IP comes from `X-Forwarded-For`, which the client controls, so it's trivially spoofable. Rune enforces both of the following **at the ingress listener**, against signals the client can't forge:
@@ -181,18 +235,47 @@ Both fields are independent and optional; either alone is useful, together they'
 
 Inbound connections are accepted only from the listed CIDRs, matched against the **real TCP peer** (not a header). An empty/absent list means no restriction (never deny-all); a connection from outside the list gets `403`. Entries must be CIDRs — a bare IP is rejected at `cast`, so use `203.0.113.4/32` for a single host.
 
-:::caution
+<Warning>
+
 `allowCidrs` is only meaningful when the ingress is the **direct TCP terminator**. If you put an L4 load balancer in front of the node, the peer the ingress sees is the LB, not the client — so the allowlist would match the wrong address. (PROXY-protocol support to recover the real client IP behind an LB is not yet available.)
-:::
+
+</Warning>
 
 ### `clientCert` — inbound mTLS
 
-When set, the ingress **requires and verifies a client certificate** during the TLS handshake for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Connections without a cert the CA trusts fail the handshake. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
+When set, the ingress **requires and verifies a client certificate** for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Every request is checked against the CA of its `Host`: one without a certificate that CA trusts gets `403`. Up to and including v0.0.1-dev.152 the handshake itself failed instead. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
+
+- **Send the same name in SNI as in `Host`.** A proxy that sends a different one normally gets `421`, even with a valid certificate. Set its upstream server name to the `Host`.
+- **Open connections notice changes.** After a CA rotation, or when a client certificate expires, an open connection gets one `403` and is closed; the client then reconnects.
+- **Shared hostnames.** From v0.0.1-dev.153, every route on a hostname needs a client certificate as soon as one of them sets `clientCert`: a plain route beside a `clientCert` route is checked against the combined CAs of all `clientCert` services on that host. `runed` logs one warning per host when this overlap first appears. Give a public route its own hostname. Each `clientCert` service is checked against its own CA, so one service's certificate doesn't open another service's route on the same host. Services that don't trust each other shouldn't share a hostname before dev.153.
+
+<Note title="Since v0.0.1-dev.152">
+
+The check on every request, and the two behaviours that come with it, are new in v0.0.1-dev.152. Upgrade if you use `clientCert`: v0.0.1-dev.112 to
+dev.151 have a
+[security advisory](https://github.com/runestack/rune/security/advisories/GHSA-q9xx-4899-jhmx).
+
+</Note>
 
 The control **fails closed** so a misconfiguration can't quietly leave the origin open:
 
 - **Plaintext HTTP is refused.** Client certs are only exchanged over TLS (`:443`), so the ingress returns `403` for any request to an mTLS host over plain `http://` (`:80`) — you can't reach the origin by dropping to HTTP.
 - **An unresolved CA refuses traffic.** If the `caSecret` is missing, lacks `ca.crt`, or contains no valid certificate, the ingress returns `503` for that host rather than serving it without verifying the client. So a typo'd `caSecret` protects the origin (and is visible as a `503` + a `clientCert: caSecret …` warning in the `runed` log), it doesn't expose it.
+
+<span id="clientcert-refusals"></span>
+
+From v0.0.1-dev.153 the ingress logs a warning for every refusal with a plain `reason=…`: no client certificate presented, certificate not trusted for this host, no client-CA pool loaded, or an SNI and `Host` that don't match. What the client sees:
+
+| Request | Answer |
+| --- | --- |
+| HTTPS without a certificate, or with one the CA doesn't trust | `403` |
+| Plain HTTP on port 80 | `403` |
+| The host's CA isn't loaded (secret missing or unreadable) | `503`; recreating the secret takes effect on the next reconcile, about 2 seconds, with no restart |
+| SNI that selects another host's CA | `421`: the client reconnects with the right SNI |
+
+Creating a service whose `expose.port` names no declared port is refused at `cast` from v0.0.1-dev.153. An `allowCidrs` whose entries all fail to parse denies every caller to that host.
+
+Verification cost is bounded per connection, so two things well outside a normal certificate are refused: a signing CA that is 33rd or later among same-named trusted CAs in the bundle, and a certificate with very many names under a CA that permits very many domains. If you have a bundle with many CAs of the same name, put the signing one earlier.
 
 ### Notes
 
@@ -205,7 +288,8 @@ The control **fails closed** so a misconfiguration can't quietly leave the origi
 - **DNS not propagated yet.** The ACME provider must reach your node. If `dig +short api.example.com` doesn't return your edge node's IP from a public DNS server, the challenge will fail. Wait, then the orchestrator will retry on its own.
 - **Port 80 blocked upstream.** HTTP-01 needs port 80 specifically. Cloud firewalls and security groups must allow inbound 80 *and* 443. (If only 443 is allowed, switch to manual TLS.)
 - **`acme.directory` left at default in CI.** Tests should point at a Pebble URL — Let's Encrypt's production endpoint has rate limits that you will hit.
-- **Multiple edge nodes.** Phase 1 ships single-node ingress. Multi-node leader election lands with Phase 2; for now run one edge node and front it with your cloud's L4 load balancer if you need HA.
+- **A service on port 80 or 443 isn't reachable from other services on an edge node.** The ingress owns those ports, so the service's VIP listener is skipped and a request to `http://<service>` from another service reaches the ingress, which answers `404 no route for host`. Publish the service on another port and call it there: `port: 8080, targetPort: 80`, then `http://<service>:8080`. If `expose.port` is the number 80, change it to 8080, or the cast is rejected; `port: http` needs no change. This assumes the container listens on 80. If it listens on, say, 3000, use `port: 3000` with no `targetPort`: with `expose:`, other values that differ from `port` may not route. The 404 is HTTP only. On 443 the TLS handshake fails instead. In `--dev-mode` the ingress owns 8080 and 8443, so pick another port. ([rune#420](https://github.com/runestack/rune/issues/420))
+- **Multiple edge nodes.** Ingress is single-node today; multi-node leader election is planned, not yet implemented. For now run one edge node and front it with your cloud's L4 load balancer if you need HA.
 
 ## Reference
 

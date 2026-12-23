@@ -19,9 +19,11 @@ observability:
 | `loki.url` | — | **Required.** Loki's HTTP endpoint. |
 | `loki.tenant_id` | `""` | Sent as `X-Scope-OrgID` on every request when set. |
 
-:::note
+<Note>
+
 `retention_days` does not apply to this backend — retention is configured in Loki itself (compactor `retention_period`), not in Rune.
-:::
+
+</Note>
 
 ## Three ways to bring a Loki
 
@@ -31,7 +33,7 @@ observability:
 
 ```sh
 git clone https://github.com/runestack/rune-examples
-rune cast rune-examples/loki/runeset --release loki --create-namespace
+rune cast rune-examples/loki/runeset --release loki -n observability --create-namespace
 ```
 
 Then the `url` is the in-cluster DNS name: `http://loki.observability.rune:3100`. The [runeset's README](https://github.com/runestack/rune-examples/tree/main/loki) covers values (retention, volume size, S3 storage).

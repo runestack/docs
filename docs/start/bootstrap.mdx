@@ -7,13 +7,29 @@ The very first call to a fresh `runed` is `rune admin bootstrap`. It mints a roo
 
 ## 1. Bootstrap the root token
 
-`AdminBootstrap` is the only RPC that doesn't require auth. It's also gated to `localhost` on the server side unless `auth.allow_remote_admin` is true. Run it on the server:
+`AdminBootstrap` is the only RPC that doesn't require auth. It's also gated to `localhost` on the server side: bootstrap always requires a loopback caller, and `auth.allow_remote_admin` doesn't lift that for it. Run it on the server:
 
 ```sh
+mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
 The token is written with mode `0600`. It's a one-time mint — calling bootstrap a second time on a server that already has tokens will fail.
+
+Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. See [Recover a lost token](#recover-a-lost-token).
+
+<span id="tls-bootstrap"></span>
+
+**With TLS on**, `bootstrap` times out (`context deadline exceeded`) until the
+CLI trusts the server's certificate
+([rune#560](https://github.com/runestack/rune/issues/560)). Run these before it:
+
+```sh
+rune context set admin --server localhost:7863 --token none
+rune context trust admin    # compare the fingerprint with the one in the server log
+```
+
+Then carry on with `bootstrap` and step 2.
 
 ## 2. Configure your CLI to use the root token
 
@@ -21,7 +37,7 @@ The token is written with mode `0600`. It's a one-time mint — calling bootstra
 rune login admin \
   --server localhost:7863 \
   --token-file ~/.rune/token \
-  --namespace default
+  --default-namespace default
 rune whoami
 ```
 
@@ -41,21 +57,21 @@ Built-in policies seeded at startup:
 Create a developer user and attach `readwrite`:
 
 ```sh
-rune admin user create alice --email alice@example.com
-rune admin policy attach readwrite --to-user alice
+rune admin user create --name alice --email alice@example.com
+rune admin policy attach --policy readwrite --subject alice
 ```
 
 ## 4. Issue a token for that user
 
 ```sh
-rune admin token create alice-laptop \
-  --subject-name alice \
-  --policies readwrite \
+rune admin token create \
+  --name alice-laptop \
+  --subject-id alice \
   --ttl 720h \
   --out-file ./alice.token
 ```
 
-`--ttl` is optional; omit for a non-expiring token. The token secret is printed once and written to the file. Store it like any other credential.
+`--subject-id` takes the user's name or ID. `--ttl` is optional; omit for a non-expiring token. The token secret is printed once and written to the file. Store it like any other credential.
 
 ## 5. Switch contexts
 
@@ -65,7 +81,7 @@ Alice can now log in:
 rune login dev \
   --server runed.example.com:7863 \
   --token-file ./alice.token \
-  --namespace default
+  --default-namespace default
 rune whoami
 ```
 
@@ -80,32 +96,141 @@ rune use-context dev
 
 Built-ins are wide. To restrict alice to a namespace:
 
-```yaml
-# alice-dev-policy.yaml
-name: alice-dev
-description: Read/write only in 'dev' namespace
-rules:
-  - resource: "*"
-    verbs: ["get", "list", "watch", "create", "update", "delete", "scale", "exec"]
-    namespace: "dev"
+```json
+{
+  "name": "alice-dev",
+  "description": "Read/write only in 'dev' namespace",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    {
+      "resource": "*",
+      "verbs": ["get", "list", "watch", "create", "update", "delete", "scale"],
+      "namespace": "dev"
+    }
+  ]
+}
 ```
+
+Save that as `alice-dev-policy.json`. The file must be JSON; YAML is rejected.
 
 ```sh
-rune admin policy create -f alice-dev-policy.yaml
-rune admin policy detach readwrite --from-user alice
-rune admin policy attach alice-dev --to-user alice
+rune admin policy create --file alice-dev-policy.json
+rune admin policy detach --policy readwrite --subject alice
+rune admin policy attach --policy alice-dev --subject alice
 ```
 
-Now alice can only act inside `dev`.
+Now alice can only act inside `dev`. `rune logs` and `rune exec` are refused, and `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
 
 ## 7. Revoke when needed
 
 ```sh
-rune admin token list
-rune admin token revoke <token-id>
+rune admin token list --json    # each token's "id"
+rune admin token revoke --id <token-id>
 ```
 
 Revocation is immediate — the next request with that token returns `Unauthenticated`.
+
+## Recover a lost token
+
+**First check that you've really lost it.** `rune login` saves the token in `~/.rune/config.yaml`. Run `rune whoami` on every machine and user account you've logged in from. If one of them still works with admin rights, create a new token and you're done:
+
+```sh
+rune admin token create --name recovered --subject-id root --out-file ./recovered.token
+```
+
+Use the `Name` that `whoami` shows as `--subject-id`. If another admin exists, they can create one for you the same way.
+
+If nothing works, the only way back is to start `runed` with an empty database and bootstrap again.
+
+<Warning title="This resets the server">
+
+You lose everything in Rune's database: services, releases, namespaces, secrets (including TLS certificates), configmaps, storage classes you created, users, policies, and Rune's record of volumes. The containers are removed, so your services are down until you cast them again. These steps don't delete volume data, but casting again can: see [before you cast](#before-you-cast). On a server you have only just installed, there is nothing to lose.
+
+</Warning>
+
+The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `data_dir`, the database is `<data_dir>/store`; volumes stay under `/var/lib/rune`. Run everything on the server.
+
+1. In `/etc/rune/runefile.toml`, remove every `[[docker.registries]]` entry that has `fromSecret`, with its `auth` table. The secret is about to go, and `runed` won't start while an entry points at a missing one. Keep a copy to add back afterwards.
+
+2. Stop `runed`, then stop and remove the containers it started. The new database won't know them:
+
+   ```sh
+   sudo systemctl stop runed
+   sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
+   sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
+   ```
+
+3. Unmount the volumes. They stay mounted when `runed` stops:
+
+   ```sh
+   findmnt -rn -o TARGET | grep '^/var/lib/rune/mounts/' | sort -r | xargs -r -n1 sudo umount
+   ```
+
+   Then check:
+
+   ```sh
+   findmnt -rn -o TARGET | grep '^/var/lib/rune/mounts/'
+   ```
+
+   **Stop here if this prints anything.** Something is still using that volume.
+
+4. Move the database aside and start `runed`:
+
+   ```sh
+   sudo mv /var/lib/rune/store "/var/lib/rune/store.old-$(date +%F-%H%M%S)"
+   sudo systemctl start runed
+   ```
+
+   Move only `store`. The rest of `/var/lib/rune` holds your `local` volumes and the key that encrypts secrets.
+
+5. Bootstrap and log in again:
+
+   ```sh
+   mkdir -p -m 700 ~/.rune
+   rune admin bootstrap --out-file ~/.rune/token
+   rune login admin --server localhost:7863 --token-file ~/.rune/token --default-namespace default
+   ```
+
+### Before you cast
+
+**Back up your volumes, and deal with init steps that format or seed them.** Up to and including v0.0.1-dev.152, an init step runs on a fresh volume by default, and the record that it already ran was in the old database, so it runs again on your existing data. From v0.0.1-dev.153 a `freshVolume` step is [skipped on a volume that holds data](/guides/init-steps#freshvolume-skips-a-volume-that-holds-data); a step with `runIf.type: always` still runs. On these volumes, either leave such a step out of the service for good, or have it check inside the container, before it changes anything, for a file your data already has:
+
+```yaml
+  initSteps:
+    - name: format
+      # image as before
+      command: sh
+      args:
+        - -c
+        - |
+          ls /data >/dev/null || exit 1     # the folder with that file; can't look: stop
+          [ -e /data/formatted ] && exit 0  # your data already has it
+          exec /app/format                  # what the step ran before
+      runIf:
+        type: always
+```
+
+Don't use `runIf.type: fileMissing` for this: up to and including v0.0.1-dev.152 it [can run the step on existing data](/guides/init-steps#filemissing-closed-folder), and from v0.0.1-dev.153 it may refuse to start the service.
+
+Keep it that way in the file itself. Removing or guarding the step for one cast isn't enough: cast the unguarded step later, from an old copy for instance, and it runs then.
+
+Then recreate your namespaces, storage classes, secrets, configmaps and users, and add the registry entries back. Create the storage classes before you cast: a volume cast without its class stays `Failed` until you run `rune volume retry-provision <name> -n <namespace>`.
+
+Cast your services with the same namespace (`-n`), service and volume names. A `local` volume then gets its old data. Cloud volumes are still at your provider. On DigitalOcean, Hetzner and Google Cloud, the same names pick the old volume up again. On AWS you may get the old volume or a new empty one, so check before you write to it.
+
+### Go back
+
+To undo the reset, remove any containers cast since, and put the old database back. That restores your services, secrets and users, not a lost token. Replace `DATE` with the rest of your `store.old-…` name (`ls /var/lib/rune`):
+
+```sh
+sudo systemctl stop runed
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker stop
+sudo docker ps -aq --filter label=rune.instance.id | xargs -r sudo docker rm -f
+sudo mv /var/lib/rune/store /var/lib/rune/store.new
+sudo mv -T /var/lib/rune/store.old-DATE /var/lib/rune/store && sudo systemctl start runed
+```
+
+Add the registry entries back first if you removed them. Once you're sure you won't go back, delete `store.old-…`: it holds the old secrets.
 
 ## What's next
 

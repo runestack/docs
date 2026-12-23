@@ -23,41 +23,67 @@ A request is allowed if **any rule** in **any of the subject's policies** matche
    namespace             └──────────────┘
 ```
 
-If auth is disabled (`auth.enabled: false` in the runefile) the whole chain is bypassed. Don't run that way in production.
+Authentication is always on; there is no runefile switch to bypass this chain.
 
 ## Policy schema
 
-```yaml
-name: editor-prod
-description: Edit services in 'prod' namespace only
-rules:
-  - resource: service
-    verbs: [get, list, watch, create, update, delete, scale, exec]
-    namespace: prod
-  - resource: secret
-    verbs: [get, list]
-    namespace: prod
+A policy file is JSON; YAML is rejected. Resource names are plural.
+
+```json
+{
+  "name": "editor-prod",
+  "description": "Deploy and run services in 'prod' only",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"], "namespace": "*" },
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "delete", "scale"], "namespace": "prod" },
+    { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "health", "verbs": ["get"], "namespace": "prod" },
+    { "resource": "releases", "verbs": ["get", "list", "create"], "namespace": "prod" },
+    { "resource": "secrets", "verbs": ["get", "list"], "namespace": "prod" }
+  ]
+}
 ```
 
-| Field       | Notes                                                                               |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `resource`  | Resource type (`service`, `instance`, `secret`, `configmap`, `namespace`, …) or `*`. |
-| `verbs`     | List of verbs or `["*"]`.                                                           |
-| `namespace` | Specific namespace or `*` or empty (treated as `*`).                                 |
+```sh
+rune admin policy create --file editor-prod.json
+```
 
-Verbs map to RPCs:
+Check the result with `rune admin policy get editor-prod`, which prints each
+rule and the namespaces it covers.
 
-| Verb     | Maps to                                  |
-| -------- | ---------------------------------------- |
-| `get`    | `Get*`                                   |
-| `list`   | `List*`                                  |
-| `watch`  | streaming `Watch*` / `StreamLogs`        |
-| `create` | `Create*`, `Cast*`                       |
-| `update` | `Update*`                                |
-| `delete` | `Delete*`                                |
-| `scale`  | `Scale*`, `Restart*`                     |
-| `exec`   | `Exec*`                                  |
-| `*`      | All of the above                         |
+Through v0.0.1-dev.152 that command prints nothing. Read the policy over the API
+instead, on the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
+
+```sh
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"editor-prod"}' localhost:7863 rune.api.AdminService/PolicyGet
+```
+
+`$TOKEN` must be an admin token. With TLS on and the self-signed certificate, copy the certificate with `sudo cat /var/lib/rune/tls/server.crt > server.crt`, then replace `-plaintext` with `-cacert server.crt`.
+
+A rule without a `namespace`, or with `*`, applies to every namespace. From v0.0.1-dev.153, `"namespace": ""` or `null` is refused, and so is any field a policy doesn't have, such as a misspelled `namepsace` ([details](/cli/admin#policy-files-are-strict)). The `auth`
+rule needs that: it is what lets the holder run `rune login` and `rune whoami`,
+and with `"namespace": "prod"` on it both are refused.
+
+| Field       | Notes |
+| ----------- | ----- |
+| `resource`  | `services`, `instances`, `releases`, `secrets`, `configmaps`, `volumes`, `snapshots`, `storageclasses`, `health`, `logs`, `exec`, `audit`, `auth`, or `*`. |
+| `verbs`     | List of verbs or `["*"]`. |
+| `namespace` | One namespace. Left out, or `*`, means every namespace. |
+
+| Verb           | Allows |
+| -------------- | ------ |
+| `get`          | reading one object; on `logs`, reading logs |
+| `list`         | listing |
+| `watch`        | streaming changes to `instances` |
+| `create`       | creating; on `releases`, `rune cast` |
+| `update`       | updating |
+| `delete`       | deleting |
+| `scale`        | `rune scale`, `rune stop`, `rune restart` |
+| `exec`         | `rune exec`, on resource `exec` |
+| `port-forward` | `rune port-forward`, on resource `services` |
+| `reveal`       | reading secret values |
+| `*`            | all of the above |
 
 ## Built-in policies
 
@@ -76,13 +102,13 @@ Seeded at first boot:
 Tokens are issued for a subject:
 
 ```sh
-rune admin token create alice-laptop \
-  --subject-name alice \
-  --policies readwrite \
-  --ttl 720h
+rune admin token create --name alice-laptop \
+  --subject-id alice \
+  --ttl 720h \
+  --out-file ./alice.token
 ```
 
-The plaintext secret is printed once. After that, only the SHA-256 hash is in the database.
+The plaintext secret is written to that file, or printed once without `--out-file`. After that, only the SHA-256 hash is in the database.
 
 | Property      | Notes                                                                                |
 | ------------- | ------------------------------------------------------------------------------------ |
@@ -96,7 +122,8 @@ The plaintext secret is printed once. After that, only the SHA-256 hash is in th
 Revoke immediately:
 
 ```sh
-rune admin token revoke <token-id>
+rune admin token list --json    # each token's "id"
+rune admin token revoke --id <token-id>
 ```
 
 ## Special cases
@@ -111,7 +138,12 @@ By default, all `admin/*` RPCs are gated to localhost on the server side. Toggle
 
 ### Streaming and namespaces
 
-Note: today, streaming RPCs (`logs`, `exec`, `watch`) bypass namespace-scoped policy rules — only `*` namespace rules apply to streams. Treat namespace-scoped policies as protection for write APIs, not stream APIs. This is tracked as a hardening item.
+Streaming calls are checked with no namespace, so a rule that names a `namespace` never allows them.
+
+- `rune logs`, `rune exec` and `rune port-forward`: grant them in a rule without a `namespace`, which then applies in every namespace.
+- The wait in `rune scale`, `rune stop` and `rune delete`: only `*` on `*` allows it, which is full admin. Never grant it for this. Add `--detach`; without it `delete` still deletes, then exits 1.
+
+This is tracked as a hardening item.
 
 ### Payload-shaped verbs
 
@@ -128,41 +160,46 @@ The built-in `readwrite` policy grants the standard CRUD verbs on every resource
 
 ### Read-only auditor
 
-```yaml
-name: auditor
-rules:
-  - resource: "*"
-    verbs: [get, list, watch]
-    namespace: "*"
+```json
+{
+  "name": "auditor",
+  "rules": [
+    { "resource": "*", "verbs": ["get", "list", "watch"] }
+  ]
+}
 ```
 
 ### Per-namespace deploy bot
 
-```yaml
-name: prod-deploy-bot
-rules:
-  - resource: service
-    verbs: [get, list, watch, create, update, scale]
-    namespace: prod
-  - resource: secret
-    verbs: [get, list]
-    namespace: prod
-  - resource: configmap
-    verbs: [get, list, create, update]
-    namespace: prod
+```json
+{
+  "name": "prod-deploy-bot",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list", "create", "update", "scale"], "namespace": "prod" },
+    { "resource": "instances", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "releases", "verbs": ["get", "list", "create"], "namespace": "prod" },
+    { "resource": "secrets", "verbs": ["get", "list"], "namespace": "prod" },
+    { "resource": "configmaps", "verbs": ["get", "list", "create", "update"], "namespace": "prod" }
+  ]
+}
 ```
 
 ### Exec-only on-call
 
-```yaml
-name: oncall-exec
-rules:
-  - resource: service
-    verbs: [get, list, watch, exec]
-    namespace: "*"
-  - resource: instance
-    verbs: [get, list, watch, exec]
-    namespace: "*"
+Covers every namespace, because `exec` and `logs` are [streams](#streaming-and-namespaces). Exec access to a service is access to its secrets: a command such as `printenv` shows the ones injected into it.
+
+```json
+{
+  "name": "oncall-exec",
+  "rules": [
+    { "resource": "auth", "verbs": ["get"] },
+    { "resource": "services", "verbs": ["get", "list"] },
+    { "resource": "instances", "verbs": ["get", "list", "watch"] },
+    { "resource": "logs", "verbs": ["get"] },
+    { "resource": "exec", "verbs": ["exec"] }
+  ]
+}
 ```
 
 ## Inspecting
@@ -171,6 +208,5 @@ rules:
 rune whoami                   # who am I and what policies do I have
 rune admin user list
 rune admin policy list
-rune admin policy get readwrite
 rune admin token list
 ```

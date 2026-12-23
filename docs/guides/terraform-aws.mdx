@@ -14,19 +14,13 @@ and [`terraform-hetzner-rune`](/guides/terraform-hetzner), and accepts
 almost identical inputs, so switching providers is mostly a module
 source swap.
 
-:::note[Two AWS paths]
-This guide covers the **module** (`runestack/rune/aws`), the recommended
-path that mirrors the DO/Hetzner modules. The older single-file
-[Deploy on AWS EC2](/guides/terraform-ec2) example (build-from-source,
-ports 8080/8081) still exists for reference but is superseded by this
-module.
-:::
+<Warning title="Pre-1.0">
 
-:::caution[Pre-1.0]
 The module is at `v0.0.1` and tracks Rune's pre-1.0 development. Pin the
 module version (`version = "0.0.1"`) and the Rune version
 (`rune_version = "v0.0.1-dev.46"`) until v1.0.
-:::
+
+</Warning>
 
 ## What you need
 
@@ -199,7 +193,7 @@ pull time. IMDSv2 is required on the instance.
 | `iam_instance_profile` | `""` | Use an existing instance profile instead of creating one. |
 | `rune_version` | `v0.0.1-dev.46` | Release tag passed to `install-server.sh`. Bump per Rune release. |
 | `ssh_allowed_cidrs` | `["0.0.0.0/0"]` | Tighten in production. |
-| `api_allowed_cidrs` | `["0.0.0.0/0"]` | Locks down the gRPC + HTTP API ports. |
+| `api_allowed_cidrs` | `["0.0.0.0/0"]` | Locks down the gRPC and dashboard ports. |
 | `bootstrap` | `false` | Run `rune admin bootstrap` automatically after cloud-init. |
 | `bootstrap_ssh_private_key` | `""` | Required (PEM, sensitive) when `bootstrap = true`. |
 | `name` | `""` | Override the instance name. Defaults to `rune-<environment>`. |
@@ -217,7 +211,7 @@ variable.
 | `public_dns` | Public DNS name (empty for private-only instances). |
 | `private_ip` | Private IPv4 of the instance. |
 | `grpc_endpoint` | `<ip>:7863` — paste into `rune login --server`. |
-| `http_endpoint` | `http://<ip>:7861` — REST API base URL. |
+| `http_endpoint` | `http://<ip>:7861`, the dashboard port. It is not an API, and without TLS it listens on loopback only. |
 | `security_group_id` | Module-created security group ID (empty when `create_security_group = false`). |
 | `iam_instance_profile_name` | Instance profile attached to the node (created or pre-existing). |
 | `eip_allocation_id` | Elastic IP allocation ID (empty when `allocate_eip = false`). |

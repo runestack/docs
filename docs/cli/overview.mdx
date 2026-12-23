@@ -27,7 +27,7 @@ Most subcommands also accept:
 | Group              | Commands                                                            |
 | ------------------ | ------------------------------------------------------------------- |
 | **Core**           | [`cast`](/cli/cast), [`get`](/cli/get), [`scale`](/cli/scale), [`restart` / `stop`](/cli/restart-stop) |
-| **Releases**       | [`release`](/cli/release) (`list`, `status`, `history`, `diff`, `rollback`, `delete`) |
+| **Releases**       | [`release`](/cli/release) (`list`, `status`, `history`, `diff`, `delete`; [`rollback`](/cli/release#release-rollback)) |
 | **Inspection**     | [`logs`](/cli/logs), [`exec`](/cli/exec), [`port-forward`](/cli/port-forward), [`health`](/cli/health), [`deps`](/cli/deps) |
 | **Dashboard**      | [`ui`](/cli/ui)                                                    |
 | **Resources**      | [`create`](/cli/create), [`delete`](/cli/delete)                  |
@@ -44,17 +44,17 @@ current-context: dev
 contexts:
   dev:
     server: localhost:7863
-    namespace: default
+    defaultNamespace: default
     token: <bearer-token>
   prod:
     server: runed.example.com:7863
-    namespace: prod
-    token-file: /etc/rune/prod.token
-    tls:
-      ca: /etc/rune/ca.crt
-      cert: /etc/rune/client.crt
-      key: /etc/rune/client.key
+    defaultNamespace: prod
+    token: <bearer-token>
+    tls: true
+    caFile: /etc/rune/ca.pem     # only for a private CA
 ```
+
+Every field is described under [`login` and `config`](/cli/login-config#config-file-layout).
 
 Switch contexts:
 
@@ -64,21 +64,21 @@ rune context list
 rune context view
 ```
 
-Edit a context:
+Edit a context. `context set` needs the server and a token every time:
 
 ```sh
-rune context set dev --namespace=staging
+rune context set dev --server=localhost:7863 --token-file=./tok --default-namespace=staging
 ```
 
 Or use the shortcut:
 
 ```sh
-rune login dev --server=localhost:7863 --token-file=./tok --namespace=default
+rune login dev --server=localhost:7863 --token-file=./tok --default-namespace=default
 ```
 
 ## Auth
 
-Every command that talks to the server includes an `Authorization: Bearer <token>` header. Tokens come from the active context — either inline `token:` or a `token-file:`.
+Every command that talks to the server includes an `Authorization: Bearer <token>` header. Tokens come from the `token:` field of the active context; `rune login --token-file` reads one from a file into it.
 
 If you see `Unauthenticated`, run `rune whoami` to check the token. If you see `PermissionDenied`, the token is valid but the policy doesn't allow that verb.
 

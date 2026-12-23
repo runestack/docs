@@ -1,6 +1,6 @@
 ---
 title: Pull from GitHub Container Registry (GHCR)
-lede: Authenticate Rune to ghcr.io so it can pull private images, using a GitHub personal access token or an existing docker login.
+lede: Authenticate Rune to ghcr.io so it can pull private images, using a GitHub personal access token.
 ---
 
 GHCR (`ghcr.io`) is a container registry hosted by GitHub. Public images
@@ -8,13 +8,10 @@ work with no setup — Rune pulls them like any other registry. **Private**
 images need credentials: a GitHub token with `read:packages`, registered
 with `runed` so the Docker runner can use it on every pull.
 
-This guide covers the two supported flows:
-
-1. **Direct (recommended)** — paste a GitHub PAT into a registry entry.
-2. **From an existing `docker login`** — reuse `~/.docker/config.json`.
-
-Both flows result in `ghcr.io` images pulling without `ImageUnreachable`
-on `rune cast`.
+This guide puts a GitHub token in a secret and points a registry entry at it.
+Handing `runed` a Docker `config.json` as a `dockerconfigjson` entry or secret
+doesn't work through v0.0.1-dev.152
+([rune#445](https://github.com/runestack/rune/issues/445)); use a token.
 
 ## 1. Mint a GitHub token
 
@@ -42,24 +39,31 @@ docker pull ghcr.io/<org>/<image>:<tag>
 If `docker pull` works, Rune will work — the same daemon performs both
 pulls.
 
-## 2a. Direct: register the token with `runed`
+## 2. Register the token with `runed`
 
-There are two equivalent ways to add a registry entry: at runtime via
-`rune admin registry add`, or statically in the runefile.
+You can add a registry entry with `rune admin registry add` or write it in
+the runefile. Both apply when `runed` starts.
 
-### Runtime (no restart)
+### With the CLI
 
 Run from the same host as `runed` (admin commands are localhost-only by
-default):
+default). Keep the token in a secret in the `system` namespace, so it isn't
+on a command line:
 
-```bash
-rune admin registry add \
-  --name ghcr \
-  --registry ghcr.io \
-  --type basic \
-  --username "$GITHUB_USER" \
-  --password "$GHCR_PAT"
+```sh
+(umask 077; printf %s "$GHCR_PAT" > ghcr.token)   # no trailing newline: the secret keeps the file's bytes
+rune create secret ghcr-credentials -n system \
+  --from-literal=username="$GITHUB_USER" \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+
+rune admin registry add --name ghcr \
+  --registry ghcr.io --from-secret ghcr-credentials
+sudo systemctl restart runed
 ```
+
+Create the secret first: `registry add` accepts a name that doesn't exist, and
+`runed` then refuses to start until you remove the entry from the runefile.
 
 Verify:
 
@@ -68,8 +72,12 @@ rune admin registry list
 rune admin registry test ghcr
 ```
 
-`test` performs a real auth handshake and returns `ok` or the registry
-error message verbatim.
+Treat `/etc/rune/runefile.toml` as a secret: keep it readable only by root and Rune's user, and don't share it or `rune admin registry list` output.
+
+`test` doesn't contact the registry
+for basic auth: a wrong token also returns `ok`
+([rune#446](https://github.com/runestack/rune/issues/446)). Cast a private image
+to check it.
 
 ### Static (in the runefile)
 
@@ -84,35 +92,15 @@ docker:
         password: ${GHCR_PAT}
 ```
 
-`runed` reads its config at startup, so changes here require a restart.
-Prefer the `rune admin registry` route once the cluster is running.
+`runed` reads its config at startup, so restart it after a change.
 
-:::caution[No `password-file` field]
+<Warning title="No password-file field">
+
 The runefile schema does **not** support `password-file:` — `password`
 must be inline (use `${ENV}` expansion to keep the literal token out of
 the file), or sourced from a Rune Secret via `auth.fromSecret: <name>`.
-:::
 
-## 2b. Reuse an existing `docker login`
-
-If the host already has working `docker login ghcr.io`, you can hand the
-contents of `~/.docker/config.json` to Rune verbatim instead of
-re-typing the credentials:
-
-```bash
-rune admin registry add \
-  --name ghcr-from-docker \
-  --registry ghcr.io \
-  --type dockerconfigjson \
-  --data dockerconfigjson="$(cat ~/.docker/config.json)"
-```
-
-This is useful when:
-
-- You manage GHCR auth via a CI step that runs `docker login` for you
-  (e.g. `docker/login-action` on a self-hosted runner).
-- You want to ship one credential blob that covers multiple registries
-  in a single file.
+</Warning>
 
 ## 3. Cast a private image
 
@@ -205,7 +193,8 @@ docker:
         type: none
 ```
 
-:::note[No automatic anonymous retry]
+<Note title="No automatic anonymous retry">
+
 Rune does not silently retry a rejected pull without credentials. A
 public image at the same reference could stand in for the intended
 private one, so the downgrade has to be declared — either by scoping the
@@ -213,7 +202,8 @@ pattern, by `type: none`, or by `imagePullAnonymous` on the service. A
 host-only pattern claims every image on that host, public repositories
 included: if the credential expires, those pulls fail with a hard
 `denied` rather than falling back to anonymous.
-:::
+
+</Note>
 
 ### Per-service opt-out: `imagePullAnonymous`
 
@@ -233,25 +223,32 @@ and no window in which an expired token can break it. Init steps and the
 
 ## 4. Rotate or revoke
 
-Rotate by issuing a new PAT, then:
+Rotate by issuing a new PAT, replacing the secret and restarting `runed`:
 
 ```bash
-rune admin registry update \
-  --name ghcr \
-  --registry ghcr.io \
-  --type basic \
-  --username "$GITHUB_USER" \
-  --password "$NEW_PAT"
+(umask 077; printf %s "$NEW_PAT" > ghcr.token)
+rune create secret ghcr-credentials -n system \
+  --from-literal=username="$GITHUB_USER" \
+  --from-file=password=./ghcr.token
+rm ghcr.token
+sudo systemctl restart runed
 ```
 
-Revoke at [github.com/settings/tokens](https://github.com/settings/tokens). Existing pulls in flight
-keep their credentials for the lifetime of that pull; new pulls fail
-immediately.
+Until the restart, pulls use the old token. If the entry holds the token itself
+rather than a secret, edit it in the runefile and restart.
+
+With `bootstrap: true`, change the token in the entry's `data` (or the variable
+it reads) too. Otherwise the restart writes the old one back over your secret,
+unless `manage: ignore` or `immutable: true` is set.
+
+Revoke at [github.com/settings/tokens](https://github.com/settings/tokens).
+GitHub then refuses new pulls with that token.
 
 To remove a registry entirely:
 
 ```bash
 rune admin registry remove ghcr
+sudo systemctl restart runed
 ```
 
 ## Per-service registry selection
@@ -261,11 +258,13 @@ service cannot supply its own — scope the pattern instead, and use
 [`imagePullAnonymous`](/reference/service-spec#imagepullanonymous) for
 the one per-service control there is.
 
-:::caution
+<Warning>
+
 `rune cast` accepts `registry:` and `imageRegistry:` keys on a service
 spec. Nothing reads them. They validate, so a spec carrying them looks
 fine and pulls exactly as if they were absent.
-:::
+
+</Warning>
 
 ## Troubleshooting
 
@@ -277,7 +276,7 @@ fine and pulls exactly as if they were absent.
 | `the credential configured for registry pattern "X" was rejected` | A credential was sent and refused. If `rune admin registry list` has no entry for `X`, it came from an ambient source and `X` is just the image host. | Renew it. If the image is **public**, scope `X` to your private repos or set `imagePullAnonymous: true`. |
 | A **public** image on GHCR fails with `denied` | A host-wide credential is being attached to it and has expired. | [Scope the pattern](#3b-scope-a-credential-to-a-repository-path) or mark the repository anonymous. |
 | `manifest unknown` | Image exists but tag doesn't, or org/name is wrong. | `docker pull` from the same host to confirm. |
-| Works locally, fails on the server | Runed wasn't restarted after a static config change, or the env var (`$GHCR_PAT`) isn't visible to runed. | Use `rune admin registry add` instead of editing the runefile, or restart runed with the env exported. |
+| Works locally, fails on the server | `runed` wasn't restarted after a registry or secret change, or the env var (`$GHCR_PAT`) isn't visible to it. | Restart `runed`, with the variable set for its service if the entry reads one. |
 
 ## See also
 
