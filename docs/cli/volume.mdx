@@ -122,6 +122,12 @@ must already exist unless `[storage.drivers.local-host] allowCreateMissing = tru
 | `-n, --namespace`   | `default` | Target namespace.                                                     |
 | `--force`           | `false`   | Delete even while an instance uses the volume (data-loss risk).       |
 
+<Note title="Since v0.0.1-dev.154: kept volumes">
+
+`rune volume list` and `get` show since when a volume is [kept](/cli/release#keep-volumes). Deleting a kept volume asks first, and without a terminal needs `--yes`; `--force` isn't enough. With `--abandon-storage` it only forgets the record and leaves the storage.
+
+</Note>
+
 Deleting unmounts the volume, so without `--force` it refuses while an instance that may be running uses it:
 
 ```text
