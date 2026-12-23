@@ -28,7 +28,9 @@ With no version, the target is the newest release whose assets are fully uploade
 
 **Every run asks** `Change server, then client to <version>? [y/N]` (or `server` or `client` alone). Without a terminal it stops with "not a terminal — re-run with --yes to confirm non-interactively", and then "aborted". Pass `--yes` in scripts.
 
-**Don't upgrade while a cast is running.** The restart cuts it off, and what it had already applied stays, also with `--atomic`. Its release stays `pending` ([rune#667](https://github.com/runestack/rune/issues/667)): cast again afterwards. `rune release list -A` shows `pending` in the STATUS column for a release that is being applied, or that an earlier cut-off left that way.
+## Don't upgrade while a cast is running
+
+The restart cuts it off, and what it had already applied stays, also with `--atomic`. Its release stays `pending` ([rune#667](https://github.com/runestack/rune/issues/667)): cast again afterwards. `rune release list -A` shows `pending` in the STATUS column for a release that is being applied, or that an earlier cut-off left that way.
 
 The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishes or rolls back on the host either way.
 
