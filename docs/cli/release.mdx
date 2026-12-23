@@ -259,17 +259,49 @@ rune release uninstall my-app-prod --purge --yes
 | Flag              | Default   | Notes                                                       |
 | ----------------- | --------- | ---------------------------------------------------------- |
 | `--yes`           | false     | **Required** — confirms the destructive operation.         |
-| `--keep-volumes`  | false     | Keep the release's `volume:` volumes, not `claimTemplate` ones. |
+| `--keep-volumes`  | false     | Keep the release's volumes. Refuses, and deletes nothing, if a service made volumes from a `claimTemplate` with `reclaimPolicy: delete`. |
 | `--purge`         | false     | Remove the release record entirely (forget the tombstone). |
 | `-n, --namespace` | from context | Namespace.                                              |
 
-<Warning>
+<span id="keep-volumes-refuses"></span>
 
-`--keep-volumes` keeps only the volumes the release defines with `volume:`. A
-`claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete`
-its data is destroyed
-([rune#532](https://github.com/runestack/rune/issues/532)). Make a backup before you delete, or
-[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
+<Warning title="--keep-volumes refuses if it can't keep every volume">
+
+`--keep-volumes` keeps the volumes the release defines with `volume:`. A
+`claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up),
+and with `delete` its data is destroyed. Up to and including v0.0.1-dev.152 the
+flag deleted those volumes all the same
+([rune#532](https://github.com/runestack/rune/issues/532)). From v0.0.1-dev.153
+it deletes nothing, prints the commands that save those volumes, and exits with
+an error:
+
+```text
+this command deleted nothing: --keep-volumes can't keep volumes that services made from a claimTemplate with reclaimPolicy: delete. If one of these services is being deleted already, its volumes may still go. To keep them, scale their services to 0, wait until the instances are gone, run the commands below, and try again.
+  rune volume detach data-kv-0 -n nq
+```
+
+It also refuses if the release is deleted already, because nothing can be kept
+then (with `--purge` it only removes the record). Either the CLI or the server on
+v0.0.1-dev.153 is enough to get the refusal; only with v0.0.1-dev.152 or older on
+both sides are the volumes still destroyed.
+
+**To keep them,** on any version:
+
+1. Scale their services to 0 and wait until the instances are gone.
+2. Run `rune volume detach <name> -n <namespace>` for each volume, as the message
+   prints them.
+3. Delete the release with `--keep-volumes`.
+
+The next cast uses the same volumes and their data. From then on they stay after
+every delete of the release; to remove one, use `rune volume delete`. Or
+[change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume)
+before you delete. Keeping all volumes with the flag alone is planned.
+
+With `--keep-volumes` the CLI needs the rights to read the release
+(`releases: get`) and to list volumes (`volumes: list`); add them to a policy of
+your own for deleting releases. If a delete with the flag is interrupted, repeat
+it with the flag: without it, the volumes the release declares itself are deleted
+if their `reclaimPolicy` says so.
 
 </Warning>
 
