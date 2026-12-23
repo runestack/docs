@@ -14,6 +14,21 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
 | Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-cli.sh) | Doesn't touch `runed`. |
 
+<Note title="Upgrading to v0.0.1-dev.153">
+
+Read "Check before you update" in the [release notes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.153) first. It fixes a critical hole in how secrets and configmaps are mounted ([GHSA-gx7f-hvxj-966q](https://github.com/runestack/rune/security/advisories/GHSA-gx7f-hvxj-966q)): update the server, not only the CLI, and the CLI at the same time, also in CI. What it asks you to check:
+
+- Do machines outside the server call your services, over a VPN, from the office network or through a port you forward yourself with `iptables` or `nftables`? Do containers that Rune didn't start (on a `macvlan` network, say) call them? [Services without a network policy](/guides/network-policy) no longer answer them, and a service with a rule only answers what the rule lists.
+- Do your network policies name a service in another namespace without saying so? [A peer without a namespace](/guides/network-policy) now means the policy's own.
+- Does a hostname have a service with [`clientCert`](/guides/expose-service) and one without? Both now need a certificate.
+- Do scripts run `rune release` commands without `-n`? They use the [context's namespace](/cli/release), not `default`.
+- Do you use [`fileMissing` init steps](/guides/init-steps#filemissing-closed-folder)? A service with one may not start again after its next restart; open one folder first. A `freshVolume` step no longer runs on a volume that already holds data.
+- Do you have real machines inside `cluster_cidr`? Containers can no longer reach them.
+
+This update can also replace containers, because the old version is the one being stopped: with 22 services that happened in about 1 of 4 updates, and those services were back within about a minute. After it, restart the services that mount secrets or configmaps and remove the old copies in the server's temp folder, as root: the steps are in the release notes under "Mounted secrets and configmaps". If you ever changed a registry with `rune admin registry`, check that no password was written into your runefile ("Registry passwords" in the release notes), and rotate the secrets that were mounted in services before the update.
+
+</Note>
+
 <Note title="Upgrading to v0.0.1-dev.152">
 
 Read [Behaviour changes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.152) first: `clientCert` needs matching SNI and `Host`, the `service` metric label changed, and `rune delete <name>` needs the server upgraded before the CLI. If you ran an older installer a second time on a server with volumes, see "After upgrading" there too.
@@ -155,11 +170,13 @@ rune version
 
 ## What actually pauses during the swap
 
+New connections to your services fail while `runed` is stopped and starting. **Updating from v0.0.1-dev.152** takes about 10 to 15 seconds, because the old `runed` waits up to 10 seconds for open connections as it stops. **From v0.0.1-dev.153 on** it takes about 1 to 3 seconds, and up to about 14 if an app keeps an idle connection to a service open ([rune#631](https://github.com/runestack/rune/issues/631)).
+
 `runed` is the API server, the orchestrator, the ingress proxy, the embedded DNS resolver, and (when configured) the ACME runner — all in one process. While it's stopped, four things are unavailable:
 
-| Surface | Behaviour during the ~5–15s window |
+| Surface | Behaviour while `runed` is down and starting |
 | --- | --- |
-| **gRPC control plane** | `rune` CLI calls fail (connection refused). No new services/instances can start. |
+| **gRPC control plane** | `rune` CLI calls fail (connection refused). No new services/instances can start. The API answers again within about 2 seconds of the start. |
 | **Ingress on :80/:443** | Listener is in-process. External HTTP/HTTPS traffic to ingress-exposed services drops. Already-established connections may stall. |
 | **Embedded DNS** | `*.rune` name resolution between containers breaks. Already-resolved connections stay up; new lookups fail. |
 | **Health probes** | Runner-driven probes don't fire. Services with tight `failureThreshold` × `intervalSeconds` may briefly flip to `Degraded` and recover when `runed` returns. |
@@ -213,6 +230,8 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
   `default`. Add `-n` to scripts that mean another.
 - [ ] **Upgrading to dev.153:** a script that runs `rune delete service` without
   `--force` or a piped `y` now [fails](/cli/delete#confirmation).
+- [ ] **Update the CLI along with the server**, also the one your CI uses: some checks run in the CLI, so an old CLI lets mistakes through that the new server's CLI refuses.
+- [ ] **Pick a quiet time.** Services are unreachable for a few seconds, up to about 15 ([what pauses](#what-actually-pauses-during-the-swap)).
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.
