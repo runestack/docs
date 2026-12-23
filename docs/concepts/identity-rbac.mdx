@@ -61,7 +61,7 @@ grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
 
 `$TOKEN` must be an admin token. With TLS on and the self-signed certificate, copy the certificate with `sudo cat /var/lib/rune/tls/server.crt > server.crt`, then replace `-plaintext` with `-cacert server.crt`.
 
-A rule without a `namespace`, or with `*`, applies to every namespace. The `auth`
+A rule without a `namespace`, or with `*`, applies to every namespace. From v0.0.1-dev.153, `"namespace": ""` or `null` is refused, and so is any field a policy doesn't have, such as a misspelled `namepsace` ([details](/cli/admin#policy-files-are-strict)). The `auth`
 rule needs that: it is what lets the holder run `rune login` and `rune whoami`,
 and with `"namespace": "prod"` on it both are refused.
 
