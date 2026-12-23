@@ -255,6 +255,8 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
   `--force` or a piped `y` now [fails](/cli/delete#confirmation).
 - [ ] **Update the CLI along with the server**, also the one your CI uses: some checks run in the CLI, so an old CLI lets mistakes through that the new server's CLI refuses.
 - [ ] **Pick a quiet time.** Services are unreachable for a few seconds, up to about 15 ([what pauses](#what-actually-pauses-during-the-swap)); with `rune upgrade` a rollback can take longer, up to minutes.
+- [ ] **Upgrading to dev.154:** update every CLI that casts these releases, CI included, before the first cast that follows your files, and check the `namespace` lines in them, which
+  earlier versions [ignored](/concepts/namespaces#upgrading-to-dev-154). An older CLI puts everything back in `-n` and deletes the resources where they were, volumes included.
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.

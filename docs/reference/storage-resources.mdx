@@ -105,7 +105,7 @@ volume:
 | Field              | Type      | Required    | Notes                                                                    |
 | ------------------ | --------- | ----------- | ------------------------------------------------------------------------ |
 | `name`             | string    | yes         | DNS-1123. Unique within the namespace.                                   |
-| `namespace`        | string    | no          | `rune cast` ignores it for now; pass `-n` ([rune#457](https://github.com/runestack/rune/issues/457)). |
+| `namespace`        | string    | no          | The resource's namespace. A different `-n` makes the cast refuse; without `-n` this one is used ([rules](/concepts/namespaces#which-namespace-a-resource-gets)). Up to v0.0.1-dev.153 of the CLI, ignored: `-n` decided. |
 | `storageClassName` | string    | conditional | Required unless a default class is set. Falls back to `runefile.[storage].defaultStorageClass`. |
 | `size`             | quantity  | yes         | E.g. `10Gi`, `500Mi`, `1G`. Kubernetes Quantity syntax: binary suffixes (`Ki`/`Mi`/`Gi`/...) are powers of two, SI suffixes (`K`/`M`/`G`/...) are decimal. **Unitless integers are bytes**, not gigabytes — write `10Gi`, not `10`. Driver may treat as informational (e.g. hostPath). |
 | `accessMode`       | enum      | yes         | `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany`. Driver-gated.          |
