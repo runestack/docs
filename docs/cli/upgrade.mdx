@@ -80,7 +80,7 @@ echo v0.0.1-dev.152 | sudo tee /etc/rune/allow-downgrade
 
 The CLI prints this command when the permit is missing. The permit counts for an hour and a downgrade uses it up. If the API doesn't answer, run `upgrade-server.sh --version <previous>` on the host instead ([Upgrades](/operations/upgrades)).
 
-**Going back to v0.0.1-dev.153 or older** turns `rune upgrade` off on that host: such a release doesn't have it. To come forward again, run the `upgrade-server.sh` command from [Requirements](#requirements) there. These releases also don't report whether the host kept them, so the command counts the downgrade as done after 3 minutes of staying up. For v0.0.1-dev.146 and older, a second `rune upgrade` in that time reports success too early, because those releases can't name their node.
+**Going back to v0.0.1-dev.153 or older** turns `rune upgrade` off on that host: such a release doesn't have it. To come forward again, run the `upgrade-server.sh` command from [Requirements](#requirements) there. These releases also don't report whether the host kept them, so the command counts the downgrade as done after 3 minutes of staying up. For v0.0.1-dev.146 and older, a second `rune upgrade` in that time reports success too early, because those releases can't name their node. For about half an hour after such a downgrade (28 minutes from its start), another `rune upgrade` to that version takes 3 minutes to answer, also when only the CLI is changed. The answer is right, only slow.
 
 ## Exit codes
 
