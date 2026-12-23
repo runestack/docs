@@ -140,7 +140,7 @@ A dry run exits non-zero, with the error the cast itself would print, when its p
 - `--detach` is used with a plan that prunes,
 - the cast would move resources to another namespace.
 
-With `-o json`, the JSON comes first and stays valid: `applyable` is `false` and `refused` has the reason, for example `"refused": "plan has unresolved ownership conflicts; pass --adopt to take ownership"`. A plan that only needs a confirmation, for example because it prunes, still exits 0; the cast then needs `--yes` in CI. Only the namespace refusal is older: up to v0.0.1-dev.153 a dry run exited 0 in the other three cases, and its text ended with "Re-run without --dry-run to apply". Scripts and CI jobs that ignored this now fail, also those that use `dry-run: true` in the GitHub Action.
+With `-o json`, the JSON comes first and stays valid: `applyable` is `false` and `refused` has the reason, for example `"refused": "plan has unresolved ownership conflicts; pass --adopt to take ownership"`. A plan that only needs a confirmation, for example because it prunes, still exits 0; the cast then needs `--yes` in CI. Up to v0.0.1-dev.153 a dry run exited 0 for an ownership conflict and for `--detach` with a prune, and its text ended with "Re-run without --dry-run to apply"; the refusals for volumes and for another namespace are new in v0.0.1-dev.154. Scripts and CI jobs that ignored this now fail, also those that use `dry-run: true` in the GitHub Action.
 
 **A passing dry run is no guarantee.** The plan only checks the right to read. A token without write rights, a resource the server doesn't accept, or a full disk still shows up only at the cast.
 
