@@ -157,8 +157,8 @@ Leave out `--env` if your workflow has no environment.
 
 ### Namespaces
 
-The `namespace` input is `-n`. Since v0.0.1-dev.154 the cast is refused if a file
-[names a different one](/concepts/namespaces#upgrading-to-dev-154).
+The `namespace` input is `-n`. With the CLI at v0.0.1-dev.154 the cast is refused if a file
+[names a different one](/concepts/namespaces#upgrading-to-dev-154). The Action installs the latest CLI and has no inputs for `--override-namespace` and `--move` yet. Until it has them, make `namespace:` in the files match the input, remove it from the files, or use `{{ context:namespace }}`; and pin `version:` until you have checked a cast with the new CLI.
 
 ### Removing a service
 

@@ -88,7 +88,7 @@ service:
 | Field          | Type    | Required | Notes                                      |
 | -------------- | ------- | -------- | ------------------------------------------ |
 | `name`         | string  | yes      | DNS-1123. Unique within the namespace.     |
-| `namespace`    | string  | no       | The resource's namespace. A different `-n` makes the cast refuse; without `-n` this one is used ([rules](/concepts/namespaces#which-namespace-a-resource-gets)). Up to v0.0.1-dev.153, ignored: `-n` decided. |
+| `namespace`    | string  | no       | The resource's namespace. A different `-n` makes the cast refuse; without `-n` this one is used ([rules](/concepts/namespaces#which-namespace-a-resource-gets)). Up to v0.0.1-dev.153 of the CLI, ignored: `-n` decided. |
 | `image`        | string  | conditional | Required for container services.        |
 | `process`      | object  | conditional | Intended for process services, but a castfile rejects it today ([rune#362](https://github.com/runestack/rune/issues/362)). See below.|
 | `scale`        | int     | yes      | Desired replicas. `0` to stop.             |

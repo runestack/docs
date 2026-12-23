@@ -125,7 +125,7 @@ service:
         # storageClassName omitted → resolves to the default class (local)
 ```
 
-The file names `prod`; `-n prod` agrees with it, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n` was needed:
+The file names `prod`, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n` was what placed the service:
 
 ```sh
 rune cast postgres.yaml -n prod
@@ -135,7 +135,7 @@ rune volume list -n prod
 # pgdata-postgres-2   local   Bound   10Gi   ReadWriteOnce
 ```
 
-If you cast this without `-n` on v0.0.1-dev.153 or earlier, the service runs in `default`. A newer CLI then stops and says that the cast would move resources to another namespace ([Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154)): cast with `-n default --override-namespace` to keep it where it is, or move the data first. A move creates a second, empty database.
+If you cast this without `-n` on v0.0.1-dev.153 or earlier, the service and its volumes are in `default`. Casting it with `-n prod` now starts a second `postgres` in `prod`, with a new, empty database, and leaves the first running. To keep updating the first, cast with `-n default --override-namespace`. To move it, cast without `-n` and with `--move`, which deletes the old service and its volumes: back up first ([Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154)).
 
 The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 `pgdata-postgres-1`. Scaling **down** does **not** reclaim the per-ordinal
@@ -1167,8 +1167,8 @@ volume:
   reclaimPolicy: retain
 ```
 
-1. Cast it with `-n`. `rune cast` ignores `namespace:` in the file, and without
-   `-n` it creates new, empty volumes in `default` and reports success. Give
+1. Cast it with `-n`, the namespace of the volumes. Up to v0.0.1-dev.153 `rune cast` ignored `namespace:` in the file, and without
+   `-n` it created new, empty volumes in `default` and reported success. Give
    `--release` a name no release has yet (`rune release list -n prod` shows the
    ones in use): a cast under an existing release's name removes what that
    release already runs, and `--yes` skips the question.

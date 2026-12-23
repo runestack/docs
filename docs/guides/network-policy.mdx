@@ -120,7 +120,7 @@ service:
         ports: [postgres]                # a port name from the destination's spec
 ```
 
-Cast it with `rune cast web.yaml`: the file names `prod`, so that is where `web` goes. `-n prod` agrees with it; another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file and needed `-n prod`.
+Cast it with `rune cast web.yaml -n prod`. The file names `prod`, and another `-n` is refused. Up to v0.0.1-dev.153, `rune cast` ignored `namespace:` in the file, so `-n prod` was what placed `web`. If you cast it without `-n` before, `web` is in `default`: see [Upgrading to dev.154](/concepts/namespaces#upgrading-to-dev-154).
 
 The same default-deny rule applies per direction: the moment `web` has any `egress:` rule, it may only reach what those rules allow. Egress and ingress are evaluated together and both must pass — `web` being allowed to call `api` does not exempt it from `api`'s own ingress rules.
 
