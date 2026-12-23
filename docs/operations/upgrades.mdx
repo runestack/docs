@@ -176,11 +176,11 @@ New connections to your services fail while `runed` is stopped and starting. **U
 **With `rune upgrade`,** the `runed` that stops is always one from v0.0.1-dev.154 or later, so the rules [below](#stop-connections) apply, not the numbers above. In our tests (each case once, rounded):
 
 - **Nothing open:** under half a second behind the ingress, about 1 second at a service address.
-- **A database session in use:** about 10 seconds, the full wait for open connections. A long response through the ingress was only measured together with one.
+- **A database session in use:** about 10 seconds, the full wait for open connections. An open request through the ingress can also hold the stop for up to 10 seconds, as [below](#stop-connections).
 - **The new version crashes soon after it starts and is rolled back:** about 3 seconds more, as a second pause.
 - **The new version fails to start at once and is rolled back:** 17 to 27 seconds in one piece. One that hangs or answers wrongly takes longer: the host waits up to 3 minutes.
 
-Instances kept running and no confirmed database write was lost. These are measurements on our test servers, not a promise. A `rune cast` that is running at that moment is cut off and what it had already applied stays: see [Don't upgrade while a cast is running](/cli/upgrade#don-t-upgrade-while-a-cast-is-running).
+Container instances kept running (services in process mode restart with the server) and no confirmed database write was lost. These are measurements on our test servers, not a promise. A `rune cast` that is running at that moment is cut off and what it had already applied stays: see [Don't upgrade while a cast is running](/cli/upgrade#don-t-upgrade-while-a-cast-is-running).
 
 `runed` is the API server, the orchestrator, the ingress proxy, the embedded DNS resolver, and (when configured) the ACME runner — all in one process. While it's stopped, four things are unavailable:
 
@@ -254,7 +254,7 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
 - [ ] **Upgrading to dev.153:** a script that runs `rune delete service` without
   `--force` or a piped `y` now [fails](/cli/delete#confirmation).
 - [ ] **Update the CLI along with the server**, also the one your CI uses: some checks run in the CLI, so an old CLI lets mistakes through that the new server's CLI refuses.
-- [ ] **Pick a quiet time.** Services are unreachable for a few seconds, up to about 15 ([what pauses](#what-actually-pauses-during-the-swap)).
+- [ ] **Pick a quiet time.** Services are unreachable for a few seconds, up to about 15 ([what pauses](#what-actually-pauses-during-the-swap)); with `rune upgrade` a rollback can take longer, up to minutes.
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.

@@ -28,18 +28,6 @@ With no version, the target is the newest release whose assets are fully uploade
 
 **Every run asks** `Change server, then client to <version>? [y/N]` (or `server` or `client` alone). Without a terminal it stops with "not a terminal — re-run with --yes to confirm non-interactively", and then "aborted". Pass `--yes` in scripts.
 
-## Don't upgrade while a cast is running
-
-The restart cuts it off, and what it had already applied stays, also with `--atomic`. Its release stays `pending` ([rune#667](https://github.com/runestack/rune/issues/667)): cast again afterwards. `rune release list -A` shows `pending` in the STATUS column for a release that is being applied, or that an earlier cut-off left that way.
-
-The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishes or rolls back on the host either way.
-
-<Warning title="Traffic pauses during the restart">
-
-Ingress and service-to-service traffic pause while the server restarts ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)). Container instances keep running; services in process mode restart with the server. If the new server doesn't answer, the host waits 3 minutes before it goes back to the old version; if it answers but isn't ready, up to 15 minutes. A server that keeps crashing goes back sooner.
-
-</Warning>
-
 ## Requirements
 
 - **A Linux server under systemd, and an admin token** (the `upgrade` permission on `server`, and the right to read events). Otherwise the server half is skipped and the CLI is still upgraded: see [Exit codes](#exit-codes).
@@ -55,12 +43,24 @@ Ingress and service-to-service traffic pause while the server restarts ([what pa
 
 With no reachable server context, `rune upgrade` upgrades the CLI only.
 
+## Don't upgrade while a cast is running
+
+The restart cuts it off, and what it had already applied stays, also with `--atomic`. Its release stays `pending` ([rune#667](https://github.com/runestack/rune/issues/667)): cast again afterwards. `rune release list -A` shows `pending` in the STATUS column for a release that is being applied, or that an earlier cut-off left that way.
+
+The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishes or rolls back on the host either way.
+
+<Warning title="Traffic pauses during the restart">
+
+Ingress and service-to-service traffic pause while the server restarts ([what pauses](/operations/upgrades#what-actually-pauses-during-the-swap)). Container instances keep running; services in process mode restart with the server. If the new server doesn't answer, the host waits 3 minutes before it goes back to the old version; if it answers but isn't ready, up to 15 minutes. A server that keeps crashing goes back sooner.
+
+</Warning>
+
 ## What happens
 
 1. The CLI resolves the target and its checksums and asks the server to upgrade itself. The new `rune` must run on this machine and print the target version before it replaces the old one.
 2. `runed` downloads the release; a root-owned systemd unit on the host checks it again against the release's `checksums.txt`, runs the new `runed`, swaps the binaries and restarts. If the new `runed` doesn't run, or an installer such as `upgrade-server.sh` is working on the host, it stops within seconds with nothing changed: "the new runed doesn't run here, so nothing was replaced: …", or "another upgrade, or an installer such as upgrade-server.sh, is working on this host right now; nothing was changed. Retry once it has finished".
 3. Once the new server is ready, the host watches it for a minute and goes back to the old binaries at once if `runed` restarts or answers wrongly; the CLI prints `server: <version> is running; the host watches it for a minute before it keeps it`. After a rollback it says that the old version is back and that what services wrote meanwhile is kept.
-4. The CLI watches for up to 13 minutes, and up to 28 while the new server answers but is still starting. It then replaces itself. If the host hasn't recorded its decision by then, it stops with "the host hasn't recorded whether it keeps it" and the pointer `journalctl -u runed-upgrade -n 30`.
+4. The CLI watches for up to 13 minutes, and up to 28 while the new server answers but is still starting. Once the host has kept the version, the CLI replaces itself. If there is no decision by then, it stops without replacing itself, with "the host hasn't recorded whether it keeps it" and the pointer `journalctl -u runed-upgrade -n 30`.
 
 If `runed` restarts while the upgrade is being staged, nothing changes: the CLI says "the server didn't stage `<version>`, so nothing changed" and gives `rune upgrade <version>` to retry. An upgrade cut short by a crash or a reboot is finished or undone at the next boot.
 
@@ -80,12 +80,12 @@ echo v0.0.1-dev.152 | sudo tee /etc/rune/allow-downgrade
 
 The CLI prints this command when the permit is missing. The permit counts for an hour and a downgrade uses it up. If the API doesn't answer, run `upgrade-server.sh --version <previous>` on the host instead ([Upgrades](/operations/upgrades)).
 
-**Going back to v0.0.1-dev.153 or older** turns `rune upgrade` off on that host: such a release doesn't have it. To come forward again, run the `upgrade-server.sh` command from [Requirements](#requirements) there. These releases also don't report whether the host kept them, so the command counts the downgrade as done after 3 minutes of staying up. For v0.0.1-dev.146 and older, a second `rune upgrade` in that time reports success too early, because those releases can't name their node. For about half an hour after such a downgrade (28 minutes from its start), another `rune upgrade` to that version takes 3 minutes to answer, also when only the CLI is changed. The answer is right, only slow.
+**Going back to v0.0.1-dev.153 or older** turns `rune upgrade` off on that host: such a release doesn't have it. To come forward again, run the `upgrade-server.sh` command from [Requirements](#requirements) there. These releases also don't report whether the host kept them, so the command counts the downgrade as done after 3 minutes of staying up. For v0.0.1-dev.146 and older, a second `rune upgrade` in that time reports success too early, because those releases can't name their node. For v0.0.1-dev.147 to dev.153, for 28 minutes after the downgrade started, another `rune upgrade` to that version takes 3 minutes to answer, also when only the CLI is changed; `--client` answers at once. The answer is right, only slow.
 
 ## Exit codes
 
 - **0:** done, or already up to date.
-- **0, with the server half skipped:** the CLI is upgraded and prints `server: not upgraded — <reason>`, then `The CLI is on <version> now; the server is still on <version>.` The reasons: the server isn't on Linux or not under systemd, the token lacks the `upgrade` permission or the right to read events, or no server could be reached. Only `--server` makes that an error. For CI, run `rune upgrade --server --yes` and then `rune upgrade --client --yes`.
+- **0, with the server half skipped:** the CLI is upgraded and prints `server: not upgraded — <reason>`, then `The CLI is on <version> now; the server is still on <version>.` The reasons: the server isn't on Linux or not under systemd, the token lacks the `upgrade` permission or the right to read events. Only `--server` makes that an error. If no server can be reached at all, it prints `No reachable server context — upgrading the CLI only.` instead, also exit 0. For CI, run `rune upgrade --server --yes` and then `rune upgrade --client --yes`.
 - **Not 0:** the host rolled back, gave up, didn't stage, or hasn't recorded a decision (each with its reason and a pointer to the host's journal); the helper or a permit is missing; the confirmation was refused.
 - **Not 0, with the CLI upgraded:** the server already answered as the target when the run began, but the CLI can't find out whether the host keeps it (no right to read events, an expired login, connection trouble). It names the reason: `the CLI is on <version> now. The server answers as <version> too, but whether it stays on it can't be told (it may have just been upgraded): <reason>`. If this happens while the CLI watches its own upgrade, the run ends before the CLI is replaced.
 
