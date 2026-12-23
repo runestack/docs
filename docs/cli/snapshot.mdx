@@ -77,7 +77,7 @@ rune snapshot restore pgdata-2025-11-15 \
 | `-o, --output`      | `table`   | `get` only.          |
 | `--abandon-storage` | false     | `delete` only. Since v0.0.1-dev.154. Remove only Rune's record, for a snapshot that the driver can never delete. The snapshot stays and may cost money. |
 
-`delete` returns at once with `Deleting snapshot …`; the snapshot goes in the background, so creating one of the same name right away can fail with "already exists". If the deletion fails, the record stays with the reason and `delete` tries again. See [Snapshots](/concepts/storage#snapshots) for what is left behind.
+`delete` returns at once with `Deleting snapshot …` (from v0.0.1-dev.154; a `Ready` snapshot was deleted in the background before too); the snapshot goes in the background, so creating one of the same name right away can fail with "already exists". If the deletion fails, the snapshot is `Failed` with `DeleteSnapshotFailed`: it still exists at the provider and can't be restored. Nothing retries by itself; run `delete` again. See [Snapshots](/concepts/storage#snapshots) for what is left behind.
 
 ### `create <volume>`
 
