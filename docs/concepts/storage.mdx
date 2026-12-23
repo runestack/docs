@@ -227,6 +227,21 @@ conformance suite live in
 [`pkg/storage/driver`](https://github.com/runestack/rune/tree/dev/pkg/storage/driver)
 in the Rune repo.
 
+<span id="several-servers-one-account"></span>
+
+## Several servers in one cloud account
+
+The cloud drivers name the disks they create `<prefix><namespace>-<name>`, with the default prefix `rune-`. If more than one Rune server uses the same cloud account and region (or project and zone), give each its own prefix in its runefile, so that their disks can't be mixed up. The key is `volumeNamePrefix` for `do-volume`, `hcloud-volume` and `aws-ebs`, and `diskNamePrefix` for `gce-pd`:
+
+```toml
+[storage.drivers.do-volume]
+volumeNamePrefix = "prod-eu-"
+```
+
+Restart `runed` for a change to apply. The prefix applies to volumes created afterwards; volumes that exist already keep working, because Rune finds them by their ID. Write the prefix down with your backups: on DigitalOcean, Hetzner Cloud and Google Cloud, a volume that is cast again after the server's records are lost is found by its name, so a server that is set up anew needs the same prefix to find its old disks.
+
+On AWS the prefix only sets the `Name` tag of the volume. Rune finds its EBS volumes by tags of its own, not by that name.
+
 <span id="cloud-disk-permission-denied"></span>
 
 ## Cloud disks fail with "Permission denied"
