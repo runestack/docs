@@ -134,6 +134,12 @@ The check marks the volume `Released` before it deletes the row. After that the 
 - `…changed while deleting; it is marked Released, run the delete again`: the row was written after it was marked.
 - `…is marked Released and unmounted but its row remains; run the delete again: <cause>`: the final delete failed.
 
+<Note title="If the storage can't be deleted">
+
+`rune volume delete` says `deleted` before the storage is gone, so a failure shows up only in `rune get events` and in the log. From v0.0.1-dev.154 `rune get events` has the error event `StorageLeftBehind` with the path; for the `local` driver the `runed` log also says whose files they are. Whoever runs the server has to delete that directory: a new volume with the same name would have the old files.
+
+</Note>
+
 <Note title="Since v0.0.1-dev.151">
 
 Since v0.0.1-dev.151. Before that, delete had no check and no `--force`: it unmounted the volume under running containers.

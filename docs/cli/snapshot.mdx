@@ -60,6 +60,22 @@ On a server installed with `install-server.sh`, a `local` snapshot of a volume w
 
 </Warning>
 
+<span id="local-owners"></span>
+
+### Files of another user on `local` storage
+
+<Note title="Since v0.0.1-dev.154">
+
+`runed` runs as its own user, and may be unable to read what a container wrote as another user, such as Postgres. From dev.154 the CLI says so, and what to do:
+
+- **`runed` can't read the files:** the snapshot fails with `runed may not read all files of volume <namespace>/<name>, as they belong to another user (uid 999). Back up a database with its own dump instead, such as pg_dump.`
+- **`runed` can read them:** the snapshot is `Ready`, with the reason `OwnersNotKept` and the message `the snapshot doesn't keep file owners: files of uid 1000 belong to runed's user (uid 998) after a restore. A container that doesn't run as root may first need an init step that changes the owner with chown.` `rune snapshot restore` and `rune volume restore` print it, and `rune get events` has it as a warning for the restored volume, also when a cast does the restore. A snapshot from before dev.154 has no message, and doesn't keep owners either.
+- **`fsUser` and `fsGroup` aren't enough** after such a restore: they set the owner of the mount root only, not of the files in it ([init steps](/guides/init-steps) can run `chown`).
+
+`runed` still can't read, copy or delete these files in general; for a database, use its own dump.
+
+</Note>
+
 `rune snapshot restore` is a thin alias of [`rune volume restore`](/cli/volume).
 
 ## Flags
