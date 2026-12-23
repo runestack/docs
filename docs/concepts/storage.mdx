@@ -231,7 +231,7 @@ in the Rune repo.
 
 ## Several servers in one cloud account
 
-The cloud drivers name the disks they create `<prefix><namespace>-<name>`, with the default prefix `rune-`. If more than one Rune server uses the same cloud account and region (or project and zone), give each its own prefix in its runefile, so that their disks can't be mixed up. The key is `volumeNamePrefix` for `do-volume`, `hcloud-volume` and `aws-ebs`, and `diskNamePrefix` for `gce-pd`:
+The cloud drivers name the disks they create `<prefix><namespace>-<name>`, with the default prefix `rune-`. On DigitalOcean, Hetzner Cloud and Google Cloud, give each server its own prefix in its runefile if more than one Rune server uses the same account and region (or project and zone), so that their disks can't be mixed up. The key is `volumeNamePrefix` for `do-volume` and `hcloud-volume`, and `diskNamePrefix` for `gce-pd`. AWS is different, see below. For example:
 
 ```toml
 [storage.drivers.do-volume]
