@@ -227,6 +227,21 @@ conformance suite live in
 [`pkg/storage/driver`](https://github.com/runestack/rune/tree/dev/pkg/storage/driver)
 in the Rune repo.
 
+<span id="several-servers-one-account"></span>
+
+## Several servers in one cloud account
+
+The cloud drivers name the disks they create `<prefix><namespace>-<name>`, with the default prefix `rune-`. On DigitalOcean, Hetzner Cloud and Google Cloud, give each server its own prefix in its runefile if more than one Rune server uses the same account and region (or project and zone), so that their disks can't be mixed up. The key is `volumeNamePrefix` for `do-volume` and `hcloud-volume`, and `diskNamePrefix` for `gce-pd`. AWS is different, see below. For example:
+
+```toml
+[storage.drivers.do-volume]
+volumeNamePrefix = "prod-eu-"
+```
+
+Restart `runed` for a change to apply. The prefix applies to volumes created afterwards; volumes that exist already keep working, because Rune finds them by their ID. For `do-volume`, `hcloud-volume` and `gce-pd`, write the prefix down with your backups: a volume that is cast again after the server's records are lost is found by its name, so a server that is set up anew needs the same prefix to find its old disks.
+
+**On AWS** the prefix only sets the `Name` tag of the volume, and doesn't separate servers. Rune finds an EBS volume by its own tags, `rune.io/volume-id` and `rune.io/namespace`, in the region of the storage class. Two servers in one account and region with the same namespace, service and volume name mean the same disk, so give each Rune server its own AWS account or region. After a server is set up anew, a volume that a service makes from its `claimTemplate` is found again by its name. A volume declared on its own is not found, and a new, empty disk is created for it.
+
 <span id="cloud-disk-permission-denied"></span>
 
 ## Cloud disks fail with "Permission denied"
