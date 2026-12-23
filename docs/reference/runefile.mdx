@@ -345,6 +345,16 @@ The cluster networking layer. See [Concepts: Networking](/concepts/networking) f
 | `cluster_cidr`  | `10.96.0.0/16`   | Service VIP pool. **Set once at first start** — bootstrapped into the store.            |
 | `dev_mode`      | `false`          | Bind service listeners on `127.0.0.1` instead of real VIPs, and shift the ingress to `:8080`/`:8443`. Required on macOS / Docker Desktop. **Implies `node.role: edge`** unless you explicitly set a different role. A service can't reach another service in this mode ([dev mode](/concepts/networking#dev-mode)). |
 
+<span id="machines-inside-cluster-cidr"></span>
+
+**Machines inside `cluster_cidr`.** Since v0.0.1-dev.153, containers can't reach a machine whose address lies in `cluster_cidr` but isn't on the node (a VPN or peered network that uses the range). If you have such machines, use a range that none of your networks use. Machines in the range also can't use ports that Docker publishes itself (`docker run -p`) on the node, and machines that route through the node lose that range. `cluster_cidr` is set once, at first start. On a server that runs already, give containers a way to those machines: an exception for their part of the range, in place before or after the update:
+
+```sh
+sudo ip rule add pref 1000 to 10.96.50.0/24 lookup main
+```
+
+Add it to your network configuration too, or it's gone after a reboot, and make sure none of your services has an address in that part. Don't add a plain route instead of the `ip rule`: `runed` refuses to start when a route overlaps the service range. A Docker network that overlaps `cluster_cidr` and is created while `runed` runs loses its way out and its published ports: give it another range. SSH to the node, the ingress and the node's own connections work as before. If the node sends all its traffic through a VPN that comes up after `runed`, see "Containers can't reach other machines inside the service range" in the [release notes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.153).
+
 ### `telemetry`
 
 | Field           | Default          | Notes                                                                                  |

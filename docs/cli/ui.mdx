@@ -45,9 +45,11 @@ The dashboard is served by `runed`'s HTTP listener (default `:7861`), separate f
 2. It binds a random `127.0.0.1:<port>` locally and forwards it through that stream.
 3. It mints the handoff against `http://127.0.0.1:<port>` and opens the browser there.
 
-Because the browser origin is loopback, the strict default CSP and `require_tls` are satisfied and nothing is exposed on the network. The tunnel rides the same RBAC as any [`port-forward`](/cli/port-forward) — the `port-forward` verb on `services`.
+Because the browser origin is loopback, the strict default CSP and `require_tls` are satisfied and nothing is exposed on the network. **Limit ([rune#635](https://github.com/runestack/rune/issues/635)):** on a server with `server.tls` on, `rune ui` doesn't work yet. The tunnel speaks plain HTTP to a port that only takes HTTPS, and `--url https://…` doesn't use the context's pin or `caFile`, so a self-signed certificate is refused (`x509: certificate signed by unknown authority`).
 
-Use `--url` when the dashboard is already directly reachable over TLS: you get the real, bookmarkable URL and the command exits immediately instead of holding a tunnel open.
+The tunnel rides the same RBAC as any [`port-forward`](/cli/port-forward) — the `port-forward` verb on `services`.
+
+From a context that uses TLS, `--url` with `http://` to another host than loopback is refused, and a dashboard that redirects is never followed with the session token. Use `--url` when the dashboard is already directly reachable over TLS: you get the real, bookmarkable URL and the command exits immediately instead of holding a tunnel open.
 
 ## Prerequisites
 
