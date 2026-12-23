@@ -103,7 +103,7 @@ service:
             namespace: default
           - service: worker
             namespace: jobs
-          - cidr: 10.0.0.0/8       # office network
+          - cidr: 10.8.0.0/24      # a subnet that connects to the service directly
         ports: [http]
 ```
 

@@ -98,7 +98,7 @@ service:   default/api
 policy:    default/api
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.0.0.0/8] ports=[http]
+  [0] peers=[service=default/web service=jobs/worker cidr=10.8.0.0/24] ports=[http]
 ```
 
 `service ... no policy (open)` means the service has no `networkPolicy` block yet. As soon as one is present, the relevant direction flips to default-deny. See [default-deny semantics](/guides/network-policy/#default-deny-opt-in-per-service).
