@@ -44,6 +44,8 @@ rune upgrade <previous>
 
 If the API doesn't answer, run `upgrade-server.sh --version <previous>` on the host instead ([Upgrades](/operations/upgrades)).
 
+**Don't upgrade while a cast is running.** The restart cuts it off, and what it had already applied stays, also with `--atomic`; the release stays `pending`, so cast it again afterwards ([rune#667](https://github.com/runestack/rune/issues/667)). Check first: `rune release list -A` shows `pending` in the STATUS column for a release that is still being applied.
+
 The connection drops while `runed` restarts. Ctrl-C is safe: the upgrade finishes or rolls back on the host either way.
 
 <Warning title="Traffic pauses during the restart">
