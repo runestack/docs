@@ -273,18 +273,23 @@ rune release uninstall my-app-prod --purge --yes
 
 <Note title="Since v0.0.1-dev.154: --keep-volumes keeps every volume">
 
-`--keep-volumes` keeps all volumes of the release, also those its services made from a `claimTemplate`.
+`--keep-volumes` keeps all volumes of the release with their data, also those its services made from a `claimTemplate`. Up to v0.0.1-dev.153 it refused for some of them: see below.
 
-- A kept volume stays until a cast that uses it is deployed, or until you delete it by name with `rune volume delete`. Deleting a service, a failed cast or a rollback doesn't remove it.
-- `rune volume list` and `get` show since when it is kept, and the command prints each kept volume with its size.
-- **A cast asks before it takes over kept volumes**: the plan names them. In CI, pass `--yes`, also with `--detach`. The token needs the right to update volumes (`volumes: update`). Once the cast is deployed, the `reclaimPolicy` from your files applies again; a `claimTemplate` never turns `retain` into `delete`. To change that, declare the volume in a file, or delete it with `rune volume delete`.
-- If a new volume finds storage from before, for example after `--abandon-storage`, a failed cast no longer destroys that data: a volume from a `claimTemplate` gets `retain`, a declared one stays kept, also with `reclaimPolicy: delete`, until you delete it with `rune volume delete` or set `retain`.
-- **Cloud disks can stay behind.** If creating a disk was interrupted and tried again, Rune may take the new disk for an old one and keep it. It costs money until you delete the volume by name; `rune volume list` shows which ones are kept.
-- Update the CLI together with the server: with an older CLI, the server refuses a cast that takes over kept volumes, also with `--yes`. With a server older than v0.0.1-dev.154, `--keep-volumes` refuses as below.
+A kept volume stays when you delete a service, when a cast fails and on a rollback. `rune volume list` and `get` show since when it is kept. The mark ends when you delete the volume with `rune volume delete`, or when a cast is deployed that declares the volume or whose service makes it from a `claimTemplate`. A cast whose service only mounts it by name (`claim:`) doesn't end it.
 
-**Which delete removes a volume.** A volume that a service made from a `claimTemplate`, and that a release declares since (for example with `--adopt`, under the name `data-db-0`), goes with the release, no longer with the service: `rune delete service db` leaves it, `rune release delete` of the release that declares it deletes it. This is so with or without `--keep-volumes`. If a script deletes the service to get rid of that data, delete the release or run `rune volume delete`.
+| You run | What happens to a volume |
+| ------- | ------------------------ |
+| `rune release delete --keep-volumes` | Every volume of the release stays, marked as kept. |
+| `rune release delete` | The volumes go as their `reclaimPolicy` says, also one that a service made from a `claimTemplate` and that the release declares since (for example after `--adopt`). It refuses if a service outside the release needs one: use `--keep-volumes`, or delete that service first. |
+| `rune delete service` | Its `claimTemplate` volumes go as their `reclaimPolicy` says, except one that another service needs (also if that service is paused, failed or scaled to 0), one that a release declares since, and a kept one. If a script deletes the service to get rid of the data, delete the release, or run `rune volume delete`. |
 
-**A volume another service needs.** `rune release delete` refuses if a service that isn't part of the release needs one of its volumes. Use `--keep-volumes`, or delete that service first.
+**Casting over kept volumes.** The plan names the kept volumes that the cast declares or makes from a `claimTemplate`, and asks. In CI pass `--yes`, also with `--detach`; the token needs `volumes: update`. When the cast is deployed, the `reclaimPolicy` of your files applies again. A `claimTemplate` never turns `retain` into `delete`: to get `delete`, declare the volume in a file.
+
+**Storage found by a new volume.** If a new volume finds storage from before, for example after `rune volume delete --abandon-storage`, a failed cast doesn't destroy it. A volume from a `claimTemplate` gets `retain`. A declared volume stays kept, also with `reclaimPolicy: delete`, until you delete it with `rune volume delete` or set `retain`.
+
+**Cloud disks can stay behind.** If creating a disk was interrupted and then repeated, Rune may take the new disk for an old one and keep it. A volume from a `claimTemplate` is then on `retain`: `rune volume delete` leaves the disk, and it goes on costing money. Delete the disk at your provider as well, with the handle that `rune volume get` prints. Only a declared volume with `reclaimPolicy: delete` is destroyed. Once a deployed cast ends the mark, `rune volume list` no longer shows the volume as kept, so note the disk before.
+
+**Versions.** Update the CLI together with the server. A v0.0.1-dev.153 CLI refuses `--keep-volumes` for those volumes even on a newer server, and an older CLI can't confirm a cast over kept volumes, also with `--yes`. A newer CLI with an older server prints "this server is too old to keep volumes that services made from a claimTemplate with reclaimPolicy: delete" and the steps below. With `--keep-volumes` the CLI needs the right `releases: get`, and an interrupted delete is repeated with the flag.
 
 </Note>
 

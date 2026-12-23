@@ -57,7 +57,7 @@ Release "runesight" → revision 3   (namespace: observability)
 
 A plan that prunes or adopts asks for confirmation before applying — type `yes`,
 or pass `--yes`. `--detach` skips the prompt for an adoption and refuses a
-prune; with no terminal, as in CI, the cast refuses without `--yes`. Pure create/update proceeds automatically. A plan that takes over [kept volumes](/cli/release#keep-volumes) asks too, and needs `--yes` without a terminal.
+prune; with no terminal, as in CI, the cast refuses without `--yes`. Pure create/update proceeds automatically. A plan that declares [kept volumes](/cli/release#keep-volumes) again, or makes them from a `claimTemplate`, asks too, and needs `--yes` without a terminal.
 
 Since v0.0.1-dev.153, with both the CLI and the server upgraded, a cast applies
 only the plan it showed. If the release or a resource in the plan changes first,
@@ -174,7 +174,9 @@ Since v0.0.1-dev.149. Before that, ownership came from the release's record, so 
 
 <Note title="Since v0.0.1-dev.154">
 
-- **A cast no longer deletes a volume that is still used.** If you took a `volume:` out of your files while a service still uses it, `rune cast` used to delete it, data included. Now, if one of those services has the volume from its `claimTemplate`, the volume stays and goes with that service again (with `retain` if the `claimTemplate` says so); the plan says so, and the token needs `volumes: update`. If a service only uses it, also one of another release or one scaled to 0, the cast is refused and names the service; `--yes` doesn't override that:
+- **A cast no longer deletes a volume that is still needed.** If you took a `volume:` out of your files, `rune cast` used to delete it, with its data if its `reclaimPolicy` said `delete`, even while a service needed it. Now:
+  - If a service of the same cast makes the volume from its `claimTemplate`, the volume stays and goes with that service again (with `retain` if the `claimTemplate` says so). The plan says so, and the token needs `volumes: update`.
+  - If any other service needs it, also one of another release or one scaled to 0, the cast is refused and names the service. `--yes` doesn't override that:
 
   ```text
   Plan has conflicts:

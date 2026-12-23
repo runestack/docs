@@ -269,6 +269,8 @@ local: restore "/var/lib/rune/volumes/.snapshots/nk/s1" -> "/var/lib/rune/volume
 - **Keep the data:** cast without the parameter, run `rune volume delete` for the failed volume (the data stays), then `rune restart` the service. Don't use `--atomic` for that cast: it can fail while the volume does, and the rollback then puts the parameter back.
 - **Take the snapshot:** move the volume's directory away, then run `rune volume retry-provision`.
 
+`TargetHasData` also appears for the data of a deleted volume of the same name that still waits for its deletion. That resolves itself.
+
 Services that are running aren't affected by the update: restarts, casts and new replicas work as before.
 
 </Note>
@@ -1150,6 +1152,12 @@ keeps it anyway). On a normal install the `local` driver also may not be able to
 remove files that belong to another user, such as Postgres's, so check the disk if the data
 has to be gone. Volumes a service names with `claim:` are left alone.
 
+<Note title="Since v0.0.1-dev.154: three kinds stay">
+
+Deleting a service no longer removes a volume it made if another service [needs it](/cli/delete), if a release has declared it since, or if it is [kept](/cli/release#keep-volumes). Delete the release, or run `rune volume delete`, to get rid of those.
+
+</Note>
+
 A volume copies `claimTemplate.reclaimPolicy` when it's created, so changing the
 template later doesn't change existing volumes.
 `rune get volume <name> -n <namespace> -o yaml` shows the policy a volume has.
@@ -1217,6 +1225,8 @@ volume:
    the way you did before. Otherwise the next volume it creates is on `delete`.
    Rune may warn that every replica will be recreated; this change alone doesn't
    replace them.
+
+   From v0.0.1-dev.154 this cast, which comes after `--keep-volumes --purge`, asks because the volumes are kept: pass `--yes` in CI. The CLI must be v0.0.1-dev.154 too, and the token needs `volumes: update`.
 
 To go the other way, write `reclaimPolicy: delete` in the file and check for
 `delete` in step 2. The next delete of the service or release then destroys the
