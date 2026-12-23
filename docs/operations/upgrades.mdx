@@ -170,7 +170,7 @@ rune version
 
 ## What actually pauses during the swap
 
-New connections to your services fail while `runed` is stopped and starting. **Updating from v0.0.1-dev.152** takes about 10 to 15 seconds, because the old `runed` waits up to 10 seconds for open connections as it stops. **From v0.0.1-dev.153 on** it takes about 1 to 3 seconds, and up to about 14 if an app keeps an idle connection to a service open ([rune#631](https://github.com/runestack/rune/issues/631)).
+New connections to your services fail while `runed` is stopped and starting. **Updating from v0.0.1-dev.152** takes about 10 to 15 seconds, because the old `runed` waits up to 10 seconds for open connections as it stops. **From v0.0.1-dev.153 on** it takes about 1 to 3 seconds, and up to about 14 if an app keeps an idle connection to a service open ([rune#631](https://github.com/runestack/rune/issues/631)). **From v0.0.1-dev.154 on** an idle connection no longer adds to it: see [below](#stop-connections).
 
 `runed` is the API server, the orchestrator, the ingress proxy, the embedded DNS resolver, and (when configured) the ACME runner — all in one process. While it's stopped, four things are unavailable:
 
@@ -186,6 +186,19 @@ New connections to your services fail while `runed` is stopped and starting. **U
 <Note title="Since v0.0.1-dev.150">
 
 Since v0.0.1-dev.150. Before that, `runed` unmounted and detached volumes on every stop, including the one in an upgrade.
+
+</Note>
+
+<span id="stop-connections"></span>
+
+<Note title="Connections through a service address, from v0.0.1-dev.154">
+
+When `runed` stops, a connection through a service address that has carried no data for 4 seconds is reset, so an idle connection, such as one in a database pool, no longer holds up the stop. Make sure clients reconnect: most connection pools do.
+
+- **A busy connection still gets up to 10 seconds** to finish, so a stop can take that long.
+- **A silence of more than 4 seconds is cut,** for example an answer that pauses that long, or a WebSocket that has been quiet. A WebSocket through the ingress is closed with code 1006; the client should reconnect. A client that is waiting for an answer to its own request, such as a slow query, keeps the whole 10 seconds.
+- **Requests through the ingress** aren't affected: it stops first and finishes the ones it has.
+- **Linux only.** On other systems the stop waits for every connection, as before.
 
 </Note>
 
