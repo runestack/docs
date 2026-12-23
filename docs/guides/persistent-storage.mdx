@@ -338,6 +338,8 @@ default in `runed --dev-mode`); otherwise the volume fails with "does not exist"
 
 ## When a cloud disk gets formatted
 
+`blkid: error: /dev/…: Permission denied` is a different problem: `runed` may not open the disk on a server installed with `install-server.sh`. See [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
+
 The cloud drivers (`do-volume`, `hcloud-volume`, `aws-ebs` and `gce-pd`) attach a block device and format it with `mkfs` the first time it is used. Rune formats **only when the disk provably holds nothing**: the device is probed directly (not through the udev database, which can be empty just after a hot-attach), and its first and last megabyte must read as zeros. A disk with a filesystem is mounted as it is.
 
 Anything else is refused and the mount fails, with an error that names the device and the reason. Rune refuses:

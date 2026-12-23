@@ -92,6 +92,14 @@ TLS has no `--tls-*` flags on `rune login` or `rune context set`: it lives in th
 
 If you change a context's server, both the pin and `caFile` are cleared (with a note, if either was set) and TLS stays on. `rune login <ctx> --server <new>` verifies the new server over TLS with no pin, which fails against a self-signed certificate and saves nothing. Use `rune login <ctx> --server <new> --token-file … --no-verify` (or `rune context set`), then `rune context trust <ctx>`.
 
+<span id="tls-contexts-always-dial-tls"></span>
+
+**A context that uses TLS always dials TLS.** That is a context with `tls: true`, a `caFingerprint`, a `caFile` or a `grpcs://` server. The token never goes out in clear from it, also when you override the server with `--api-server` to another host. A pin belongs to its own host: another host is dialled over TLS without a pin, and you pin it with `rune context trust`. The one exception is an explicit `grpc://` address to `localhost` (for an SSH tunnel), which stays plaintext on ordinary commands. `rune login` has no exception: a login to a TLS context uses TLS, loopback included.
+
+The config file is kept at `0600`: saving a token tightens one that was left group- or world-readable. A file owned by another user is left as it is.
+
+`rune logout` clears the tokens of the current context and keeps its server and namespace. It is local: it doesn't revoke them at the server.
+
 <Note title="Since v0.0.1-dev.149">
 
 Since v0.0.1-dev.149.
