@@ -45,7 +45,7 @@ Ingress and service-to-service traffic pause while the server restarts ([what pa
 
 - **A Linux server running under systemd.** On any other server `rune upgrade` skips the server half and upgrades the CLI only.
 - **An admin token**, in fact the `upgrade` permission on `server`. Without it the server half is skipped and the CLI is still upgraded.
-- **The upgrade helper units on the host.** Hosts installed before `rune upgrade` existed don't have them, and neither does a server too old to have the call at all. The CLI then stops, without changing itself either: "The CLI wasn't changed either. To upgrade only the CLI: rune upgrade --client <target>". It prints the command to run once on the host:
+- **The upgrade helper units on the host.** Hosts installed before `rune upgrade` existed don't have them, and neither does a server too old to have the call at all. The CLI then stops, without changing itself either: it says "The CLI wasn't changed either" and gives `rune upgrade --client <target>` for upgrading only the CLI. It prints the command to run once on the host:
 
   ```sh
   curl -fsSL https://raw.githubusercontent.com/runestack/rune/<target>/scripts/upgrade-server.sh | sudo bash -s -- --version <target>
