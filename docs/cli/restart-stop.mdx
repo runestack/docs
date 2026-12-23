@@ -66,6 +66,16 @@ Fix the cause the message points to, then `rune restart` again; it re-arms both.
 
 An instance that re-stalls on the *new* generation is a different case: it counts as a failed replacement, so the wait runs to its timeout instead of exiting early.
 
+### When `--timeout` runs out
+
+The error says why it gave up. From v0.0.1-dev.154, if the CLI's last check of the server failed, it says that and why; before, it said only that it timed out:
+
+```text
+timed out after 10m0s waiting for restart to complete; the last check failed: <the error> — run `rune get instances -n default` or `rune describe service api -n default` to investigate
+```
+
+Otherwise it lists the replacement instances that aren't `Running`. The restart itself may still be going on: `rune get instances` shows it.
+
 ## `rune stop`
 
 Scales to 0 but keeps the spec. Restore later with `rune scale <name> N` or `rune cast`.
