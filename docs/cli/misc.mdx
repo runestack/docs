@@ -104,7 +104,7 @@ api        Running    3/3    …/api:1.4.2           14d
 worker     Running    5/5    …/worker:0.9          14d
 ```
 
-Rows are ordered so what needs attention floats up: `Failed → Stopping →
+Rows are ordered so what needs attention floats up: `Failed → Stopping / Deleting →
 Deploying → Pending → Running`. The `SCALE` column reads **`ready/desired`** (the
 Kubernetes convention), so transitions are obvious:
 
@@ -115,7 +115,14 @@ Kubernetes convention), so transitions are obvious:
 | Drain done                  | `Pending`   | `0/0` | No instances; service spec still present.          |
 | Start / restart in flight   | `Deploying` | `0/1` | New instance booting; not yet ready.               |
 | Healthy after start         | `Running`   | `1/1` |                                                    |
+| Being deleted               | `Deleting`  | `0/1` | `rune delete` is working; instances still stopping. |
 | Probe / image / OOM failure | `Failed`    | `0/1` | Reason + message shown inline; no second command.  |
+
+<Note title="Since v0.0.1-dev.154: Deleting">
+
+A service that is being deleted shows as `Deleting`, in `rune get services`, `rune status` and `rune describe`. `rune status` counts it in its own `DELETING` column (`DEL` without colors) and as `summary.deleting` in the JSON. Up to v0.0.1-dev.153 it showed as `Pending`, the same as a service that is being created, and a service with more instances than its scale asks for showed as `Pending` instead of `Stopping`; an older CLI still does. A field selector takes `status=Deleting` or `status=Deleted`. The dashboard still shows it as `Idle`.
+
+</Note>
 
 ### Structured output
 
@@ -143,7 +150,7 @@ absent (focused view, non-admin caller, or a quiet cluster):
       "namespace": "prod",
       "summary": {
         "total": 12, "running": 11, "deploying": 1,
-        "stopping": 0, "pending": 0, "failed": 0,
+        "stopping": 0, "deleting": 0, "pending": 0, "failed": 0,
         "instances": 28,
         "instanceStates": { "running": 27, "starting": 1, "failed": 0, "stalled": 0, "terminating": 0 },
         "secrets": 9, "configmaps": 7
@@ -185,7 +192,7 @@ absent (focused view, non-admin caller, or a quiet cluster):
 - Glyphs (`✓ ⊙ ⏸ ⚠ ·`) auto-degrade to ASCII tokens (`OK DEPL STOP FAIL PEND`) when colors are off (`NO_COLOR=1`, non-TTY stdout, Windows without ConEmu/WT).
 - One `ListServices` + one `ListInstances` per namespace — no N+1. The global default keeps each namespace to summary counts, so output size scales with namespace count, not service count.
 - `Stopping` is set server-side whenever the desired scale is below the current instance count; works the same for `rune stop` and the drain phase of `rune restart`.
-- Service statuses are `Running`, `Deploying`, `Stopping`, `Pending`, `Failed` — a service with some unhealthy replicas stays `Running`/`Pending`; the `ready/desired` count is what signals partial readiness.
+- Service statuses are `Running`, `Deploying`, `Stopping`, `Deleting`, `Pending`, `Failed` — a service with some unhealthy replicas stays `Running`/`Pending`; the `ready/desired` count is what signals partial readiness.
 - Recent activity reads the persisted event log; it's silently empty if the event service is unavailable. `Node:` / `Network:` / `Registries:` are single-node and admin-gated as noted above.
 
 ## `rune version`
