@@ -46,7 +46,7 @@ Pin to the same version on both sides for production.
 The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host. It refuses to run if your only configuration file is in `/var/lib/rune`, and prints the commands that move it.
 
 ```sh
-VER=v0.0.1-dev.152
+VER=v0.0.1-dev.153
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -74,7 +74,7 @@ The on-disk `/etc/systemd/system/runed.service` is written by `install-server.sh
 The `runed` binary itself emits its canonical unit via `runed print-systemd`, and `upgrade-server.sh --refresh-unit` uses that to swap in a current unit during the upgrade.
 
 ```sh
-VER=v0.0.1-dev.152
+VER=v0.0.1-dev.153
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER" --refresh-unit
 ```
@@ -116,7 +116,7 @@ The unit `install-server.sh` writes gives `runed` its capabilities through `Ambi
 If you want to know every step or you're building a custom upgrade flow:
 
 ```sh
-VER=v0.0.1-dev.152
+VER=v0.0.1-dev.153
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -147,7 +147,7 @@ sudo systemctl status runed --no-pager | cat
 ## Upgrade the CLI only
 
 ```sh
-VER=v0.0.1-dev.152
+VER=v0.0.1-dev.153
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
   | sudo bash -s -- --version "$VER"
 rune version
@@ -186,7 +186,7 @@ The correct flow with the TF module:
 
 ```sh
 # 1. SSH to the droplet and upgrade in place:
-VER=v0.0.1-dev.152
+VER=v0.0.1-dev.153
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 
