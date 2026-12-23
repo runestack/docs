@@ -1,31 +1,35 @@
 ---
 title: Installation
-lede: Install the rune CLI or the runed server with one command each. Name the version you want.
+lede: Install a Rune server with one command, or only the rune CLI. Name the version you want for CI.
 ---
 
-Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). Both install from a prebuilt release, with an installer script fetched from that release's tag. Find the latest tag on the [releases page](https://github.com/runestack/rune/releases); the examples use `v0.0.1-dev.153`.
-
-## CLI — your machine
-
-Installs just the `rune` CLI. With `sudo` it goes in `/usr/local/bin`:
-
-```sh
-VER=v0.0.1-dev.153
-curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
-  | sudo bash -s -- --version "$VER"
-```
-
-Without `sudo` it goes in `~/.local/bin`, and the installer tells you if that isn't on your `PATH`. Verify:
-
-```sh
-rune version
-```
+Rune ships as two binaries: `rune` (the CLI) and `runed` (the server). To run Rune you need a server, and the server install brings the CLI along. To use a server that exists already you need only the CLI, on your own machine.
 
 <span id="server-install"></span>
 
 ## Server — a host
 
-Installs both binaries plus Docker (if missing) and a systemd unit, then enables `runed`. Requires root:
+On a fresh Linux machine, as a user that may use `sudo`:
+
+```sh
+curl -fsSL https://install.runestack.io | sudo sh
+```
+
+It installs both binaries plus Docker (if missing) and a systemd unit, then enables `runed`. It always installs the newest release; the release notes are on the [releases page](https://github.com/runestack/rune/releases).
+
+**Only need the CLI?** Install it on your own machine. It goes in `~/.local/bin`, and the installer tells you if that isn't on your `PATH`. With `sudo sh` it goes in `/usr/local/bin`:
+
+```sh
+curl -fsSL https://install-cli.runestack.io | sh
+```
+
+Verify:
+
+```sh
+rune version
+```
+
+**A fixed version**, for CI or to match another machine: take the script of that release. Tags are on the releases page; the examples use `v0.0.1-dev.153`.
 
 ```sh
 VER=v0.0.1-dev.153
@@ -33,14 +37,22 @@ curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/instal
   | sudo bash -s -- --version "$VER"
 ```
 
-What it does:
+For the CLI only, use `install-cli.sh` the same way:
+
+```sh
+VER=v0.0.1-dev.153
+curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
+  | sudo bash -s -- --version "$VER"
+```
+
+### What the server install does
 
 1. Installs `rune` and `runed` to `/usr/local/bin`.
 2. Installs Docker if not already present.
 3. Creates the `rune` system user and `/var/lib/rune` for state (BadgerDB + KEK).
 4. Writes `/etc/rune/runefile.toml` and installs and enables `runed.service`.
 
-For an edge node also pass `--edge`, and `--acme-email you@example.com` for your Let's Encrypt contact.
+For an edge node also pass `--edge`, and `--acme-email you@example.com` for your Let's Encrypt contact: `curl -fsSL https://install.runestack.io | sudo sh -s -- --edge --acme-email you@example.com`.
 
 On an edge node a service on port 80 or 443 needs a different `port`; see [Common gotchas](/guides/expose-service#common-gotchas).
 
