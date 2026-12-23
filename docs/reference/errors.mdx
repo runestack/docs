@@ -151,7 +151,7 @@ a rejected credential leaves the instance blocked until you renew it. See
 
 ### `blkid: error: /dev/…: Permission denied`
 
-A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Give `runed` the `disk` group, then `rune restart <service> -n <namespace>` each service that uses a cloud volume: [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
+A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Up to v0.0.1-dev.153, give `runed` the `disk` group; from v0.0.1-dev.154 it isn't needed, and a service that gave up needs `rune restart <service> -n <namespace>` once. See [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
 
 <span id="restoreinterrupted"></span>
 
