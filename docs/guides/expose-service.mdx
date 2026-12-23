@@ -283,6 +283,18 @@ Verification cost is bounded per connection, so two things well outside a normal
 - **Lockout risk:** a wrong CIDR list or a bad `caSecret` blocks *all* traffic to the host, including your CDN. `cast` validates both (CIDRs parse; `caSecret` is required), but double-check the values before relying on them.
 - **Health checks are unaffected** — liveness/readiness probes dial the container directly, not through the ingress, so neither control can break readiness.
 
+<span id="several-instances"></span>
+
+## Several instances: each request picks one
+
+<Note title="Since v0.0.1-dev.154">
+
+The ingress checks every request and sends it to an instance of its own, chosen the way a connection to the service's address is chosen, on every port. Up to v0.0.1-dev.153, ports 80 and 443 always went to the first healthy instance, and other ports could keep one connection on one instance. Two requests of one visitor can therefore reach different instances.
+
+**An app with several instances that keeps sessions in memory needs to keep them elsewhere**: a shared store (a database, Redis), or signed cookies, or run a single instance (`scale: 1`). A refused request, for example by a [network policy](/guides/network-policy), gets `503` with the body `service unavailable`, as a service without instances does; it was `502`. The ingress never sends requests for services through a proxy named in `HTTP_PROXY`.
+
+</Note>
+
 ## Common gotchas
 
 - **DNS not propagated yet.** The ACME provider must reach your node. If `dig +short api.example.com` doesn't return your edge node's IP from a public DNS server, the challenge will fail. Wait, then the orchestrator will retry on its own.
