@@ -1,6 +1,6 @@
 ---
 title: rune release
-lede: Operate stateful runeset releases — list, status, history, diff, and uninstall.
+lede: Operate stateful runeset releases — list, status, history, diff, cancel, and uninstall.
 ---
 
 Aliases: `releases`.
@@ -250,6 +250,46 @@ grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
 `valuesJson` holds the values files and `--set` flags merged. It may contain
 secrets.
 
+<span id="release-cancel"></span>
+
+## `release cancel`
+
+<Note title="Since v0.0.1-dev.154">
+
+Stops a cast that is in progress, wherever it was started, for example a `rune cast --detach` whose service never gets ready. Until then such a cast holds its release (see [concurrent casts](/cli/cast#concurrent-casts)), and both `rune release delete` and a corrected cast are refused.
+
+```sh
+rune release cancel my-app-prod -n prod
+```
+
+```text
+Cancelled revision 3 of prod/my-app-prod. What it had already applied stays. Cast again, or go back with `rune release rollback my-app-prod -n prod --to 2`.
+```
+
+The last sentence depends on the release:
+
+- **Never deployed before:** it offers `rune release delete my-app-prod -n prod`, which removes everything the release owns, including services it took over with `--adopt` and data on volumes with `reclaimPolicy: delete`; `--keep-volumes` keeps the data.
+- **The last deployed revision can't be rolled back to,** for example because it was cast from a directory: cast that version again.
+- **Uninstalled before, or the CLI can't tell:** only "Cast again."
+
+| Flag | Default | Notes |
+| ---- | ------- | ----- |
+| `-n, --namespace` | from context | Namespace. |
+| `--revision <n>` | the one in progress | Cancel only the cast of this revision. The "another cast is in progress" error of `cast` and `release delete` prints the command with it. |
+
+- **What stays.** The release is recorded as `failed`, unless the cast had changed nothing yet: then it stays as it was. With `--atomic`, the cast rolls back first and the command waits for that ("Its changes were rolled back."); pressing Ctrl-C meanwhile doesn't stop the rollback. Without `--atomic`, what the cast already applied stays, as after Ctrl-C on a cast.
+- **A cast that waits** in another terminal ends with "cancelled by `rune release cancel`". The release doesn't record that it was cancelled, only `failed`; the `runed` log says who did it.
+- **A cast that is still being checked** and has changed nothing yet isn't cancelled: the command says to try again in a moment. If the cast hadn't recorded anything yet, the message says "It had changed nothing yet."
+- **It only stops the cast it found**, never one that takes the release right after.
+- **It needs the permissions of that cast**, in every namespace the cast writes to. A refusal doesn't name those namespaces.
+- **Exit code.** Non-zero, with a message, if nothing is in progress (`no cast of prod/my-app-prod is in progress`), if it is an uninstall (that can't be cancelled), if the cast ended first, if `--revision` isn't the one running (`revision 99 of nc/nrel is not in progress, revision 2 is`), and if the rollback is incomplete or still going on when the command stops waiting. In the last case the cancel took effect.
+- **Waiting.** The command waits up to 5 minutes. A cast that hangs in a step can take longer; it still stops, and the message says how to check.
+- **On a full disk** the release is free at once, but shows as `pending` until its result can be written, and `rune release delete` is refused until there is space again: free space on the server first. A rollback has to wait for space: the command then ends early with "its rollback waits for disk space" and how long the rollback goes on trying; if there is space within that time, it finishes by itself.
+
+A server older than v0.0.1-dev.154 doesn't have the command ("the server is too old to cancel a cast").
+
+</Note>
+
 ## `release delete`
 
 Alias: `uninstall`. Removes every resource the release owns, in reverse dependency
@@ -265,13 +305,37 @@ rune release uninstall my-app-prod --purge --yes
 | Flag              | Default   | Notes                                                       |
 | ----------------- | --------- | ---------------------------------------------------------- |
 | `--yes`           | false     | **Required** — confirms the destructive operation.         |
-| `--keep-volumes`  | false     | Keep the release's volumes. Refuses, and deletes nothing, if a service made volumes from a `claimTemplate` with `reclaimPolicy: delete`. |
+| `--keep-volumes`  | false     | Keep every volume of the release, also those a service made from a `claimTemplate`. Up to v0.0.1-dev.153 it refused if one of them had `reclaimPolicy: delete`. |
 | `--purge`         | false     | Remove the release record entirely (forget the tombstone). |
 | `-n, --namespace` | from context | Namespace.                                              |
 
+<span id="keep-volumes"></span>
+
+<Note title="Since v0.0.1-dev.154: --keep-volumes keeps every volume">
+
+`--keep-volumes` keeps all volumes of the release with their data, also those its services made from a `claimTemplate`. Up to v0.0.1-dev.153 it refused for some of them: see below.
+
+A kept volume stays when you delete a service, when a cast fails and on a rollback. `rune volume list` and `get` show since when it is kept. The mark ends when you delete the volume with `rune volume delete`, or when a cast is deployed that declares the volume or whose service makes it from a `claimTemplate`. A cast whose service only mounts it by name (`claim:`) doesn't end it, and neither does one that declares a volume that found storage from before (see below).
+
+| You run | What happens to a volume |
+| ------- | ------------------------ |
+| `rune release delete --keep-volumes` | Every volume of the release stays, marked as kept. |
+| `rune release delete` | The volumes go as their `reclaimPolicy` says. That includes one that a service made from a `claimTemplate` and that the release declares since (for example after `--adopt`). Kept ones stay. It refuses if a service outside the release needs one: use `--keep-volumes`, or delete that service first. |
+| `rune delete service` | Its `claimTemplate` volumes go as their `reclaimPolicy` says, except one that another service needs (also if that service is paused, failed or scaled to 0), one that a release declares since, and a kept one. If a script deletes the service to get rid of the data, delete the release, or run `rune volume delete`. |
+
+**Casting over kept volumes.** The plan names the kept volumes that the cast declares or makes from a `claimTemplate`, and asks. In CI pass `--yes`, also with `--detach`; the token needs `volumes: update`. When the cast is deployed, the `reclaimPolicy` of your files applies again. A `claimTemplate` never turns `retain` into `delete`: to get `delete`, declare the volume in a file.
+
+**Storage found by a new volume.** If a new volume finds storage from before, for example after `rune volume delete --abandon-storage`, a failed cast doesn't destroy it. A volume from a `claimTemplate` gets `retain`. A declared volume stays kept, also with `reclaimPolicy: delete`, until you delete it with `rune volume delete` or set `retain`.
+
+**Cloud disks can stay behind.** If creating a disk was interrupted and then repeated, Rune may take the new disk for an old one and keep it. A volume from a `claimTemplate` is then on `retain`: `rune volume delete` leaves the disk, and it goes on costing money. Delete the disk at your provider as well, with the handle that `rune volume get` prints. Check first with `rune get volume <name> -n <namespace>` that no volume of that name exists again: it can have taken over the disk with its data. Only a declared volume with `reclaimPolicy: delete` is destroyed. Once a deployed cast ends the mark, `rune volume list` no longer shows the volume as kept, so note the disk before.
+
+**Versions.** Update the CLI together with the server. A v0.0.1-dev.153 CLI refuses `--keep-volumes` for those volumes even on a newer server, and an older CLI can't confirm a cast over kept volumes, also with `--yes`. A newer CLI with an older server prints "this server is too old to keep volumes that services made from a claimTemplate with reclaimPolicy: delete" and the steps below. With `--keep-volumes` the CLI needs the right `releases: get`, and against a server older than v0.0.1-dev.154 also `volumes: list`. Repeat an interrupted delete with the flag. On a release that is deleted already, `--keep-volumes` keeps what is still being deleted and exits with an error that names those volumes.
+
+</Note>
+
 <span id="keep-volumes-refuses"></span>
 
-<Warning title="--keep-volumes refuses if it can't keep every volume">
+<Warning title="Up to v0.0.1-dev.153: --keep-volumes refuses if it can't keep every volume">
 
 `--keep-volumes` keeps the volumes the release defines with `volume:`. A
 `claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up),

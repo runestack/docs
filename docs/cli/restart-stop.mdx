@@ -29,6 +29,23 @@ Pass `-n <ns>` explicitly, or you will target `default/<service>`.
 
 </Warning>
 
+### If the scale changes during a restart
+
+<Note title="Since v0.0.1-dev.154">
+
+The wait follows the service's current scale; it is the CLI that waits, so this needs the CLI at v0.0.1-dev.154. Up to v0.0.1-dev.153 it counted replacements for the scale the restart started with, and ran its full `--timeout` if the scale changed meanwhile.
+
+- **Scaled to another number:** the wait counts that many and says so once: `⚠ rs2 was scaled to 3 while it restarted; waiting for 3`.
+- **Stopped (scaled to 0):** the restart ends with an error and a non-zero exit code:
+
+  ```text
+  restart of rs2 ended: the service was stopped while it restarted — run `rune restart rs2 -n nz` to start it
+  ```
+
+`rune restart` on a stopped service starts it again at its last non-zero scale.
+
+</Note>
+
 ### Recovering instances stuck in create
 
 An instance that never got a container — an unpullable image or a rejected registry credential exhausting every create attempt — ends up frozen in `Stalled`. The reconciler deliberately stops retrying it automatically.

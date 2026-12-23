@@ -22,7 +22,7 @@ volumes cannot be snapshotted, for example).
 | `rune snapshot list`             | List snapshots in a namespace.                     |
 | `rune snapshot get <name>`       | Show one snapshot.                                 |
 | `rune snapshot create <volume>`  | Snapshot an existing volume.                       |
-| `rune snapshot delete <name>`    | Delete a snapshot (two-phase via the driver).      |
+| `rune snapshot delete <name>`    | Delete a snapshot (two-phase via the driver, in the background). |
 | `rune snapshot restore <name>`   | Provision a new volume from a snapshot.            |
 
 ## Examples
@@ -79,6 +79,9 @@ On a server installed with `install-server.sh`, a `local` snapshot of a volume w
 | ------------------- | --------- | -------------------- |
 | `-n, --namespace`   | `default` | Target namespace.    |
 | `-o, --output`      | `table`   | `get` only.          |
+| `--abandon-storage` | false     | `delete` only. Since v0.0.1-dev.154. Remove only Rune's record, for a snapshot that the driver can never delete. The snapshot stays and may cost money. |
+
+`delete` returns at once with `Deleting snapshot …` (from v0.0.1-dev.154; a `Ready` snapshot was deleted in the background before too); the snapshot goes in the background, so creating one of the same name right away can fail with "already exists". If the deletion fails, the snapshot is `Failed` with `DeleteSnapshotFailed`: it still exists at the provider and can't be restored. Nothing retries by itself; run `delete` again. See [Snapshots](/concepts/storage#snapshots) for what is left behind.
 
 ### `create <volume>`
 

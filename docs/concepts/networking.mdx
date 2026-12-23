@@ -163,6 +163,8 @@ The node's dataplane agent registers these metrics with the Prometheus registry 
 | `rune_policy_source_unidentified_total{service,namespace}`              | Connections whose source resolved to no service, so egress rules weren't applied |
 | `rune_policy_local_instances`                                           | Container-IP rows on this node; sanity check                               |
 
+`result` of `rune_proxy_connections_total` is one of `ok`, `dial_failed` (the connection to the instance failed), `dial_cancelled` (from v0.0.1-dev.154: the client left first, which used to count as `dial_failed`), `no_endpoints`, `no_local_endpoint` and `stale_watch`. A request that the ingress saves with its [second try at another instance](/guides/expose-service#common-gotchas) still counts one `dial_failed`.
+
 On these metrics `service` is the service's name, with `namespace` alongside. When a service is deleted, its `rune_policy_rules`, `rune_policy_last_seq`, `rune_proxy_endpoint_health` and `rune_proxy_listeners_open` series are deleted with it. The counters and `rune_proxy_connections_active` stay, so `rate()` carries on if the service is recreated under the same name. The dataplane's own log lines, such as `connection dropped by network policy`, still carry the service's ID as `service_id`.
 
 <Note title="Since v0.0.1-dev.152">

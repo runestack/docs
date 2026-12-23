@@ -102,7 +102,7 @@ Honoring per-volume **reclaim policy** in the prune path (`retain` → release
 instead of destroy) is in progress. Today, to retain volume data on teardown, use
 `rune release delete --keep-volumes`, which skips the release's `volume:`
 volumes. For `claimTemplate` volumes with `reclaimPolicy: delete` it
-[refuses and deletes nothing](/cli/release#keep-volumes-refuses).
+[refuses and deletes nothing](/cli/release#keep-volumes-refuses) up to v0.0.1-dev.153; from v0.0.1-dev.154 it [keeps them too](/cli/release#keep-volumes).
 
 </Note>
 
@@ -143,8 +143,8 @@ visible in `release list --all` and can be reinstalled; `--purge`
 forgets it entirely. `--keep-volumes` keeps the volumes the
 release defines with `volume:`. A `claimTemplate` volume follows
 [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up): with `delete`,
-the command from v0.0.1-dev.153 on [refuses and deletes nothing](/cli/release#keep-volumes-refuses)
-and prints how to keep those volumes (older versions destroy their data). You can also
+the command in v0.0.1-dev.153 [refuses and deletes nothing](/cli/release#keep-volumes-refuses)
+and prints how to keep those volumes (older versions destroy their data); from v0.0.1-dev.154 [it keeps them](/cli/release#keep-volumes). You can also
 [change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume).
 
 ### Drift detection (planned)

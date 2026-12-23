@@ -147,11 +147,35 @@ for *any* cause, transient or not. The agent keeps retrying regardless, so
 a rejected credential leaves the instance blocked until you renew it. See
 [Persistent storage](/guides/persistent-storage#when-an-instance-is-blocked-on-storage).
 
+<span id="targethasdata"></span>
+
+### `TargetHasData`
+
+A volume restored from a snapshot fails, from v0.0.1-dev.154, because its directory already holds data (`local` driver). Nothing was replaced. See [Restore over existing data](/guides/persistent-storage#restore-over-existing-data): keep the data, or move it away and run `rune volume retry-provision`.
+
 <span id="blkid-permission-denied"></span>
 
 ### `blkid: error: /dev/…: Permission denied`
 
-A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Give `runed` the `disk` group, then `rune restart <service> -n <namespace>` each service that uses a cloud volume: [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
+A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Up to v0.0.1-dev.153, give `runed` the `disk` group; from v0.0.1-dev.154 it isn't needed, and a service that gave up needs `rune restart <service> -n <namespace>` once. See [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
+
+<span id="disk-refused"></span>
+
+### `…refusing to mount it for services`, `… is in use by …`, `… has partitions mounted at …`
+
+From v0.0.1-dev.154, `runed` refuses a cloud disk before it opens or formats it, and the instance doesn't start. `its disk <device> is mounted at <path>, which holds the host's or runed's own files; refusing to mount it for services` means the storage class points at the disk of `/` or of `runed`'s data directory. `<device> is in use by <holders>` (LVM, RAID) and `<device> has partitions mounted at <paths>` mean the same for a device that something else holds or whose partitions are mounted. Nothing is written. Check that the device path of the storage class or volume is the disk you meant.
+
+<span id="restoreinterrupted"></span>
+
+### `RestoreInterrupted`
+
+A volume that is restored from a snapshot is `Failed` with this reason, since v0.0.1-dev.154, if `runed` stopped during the restore and the driver is `aws-ebs`, `do-volume` or `gce-pd`. The message says:
+
+```text
+the restore of snapshot <snapshot> was interrupted. The cloud provider may already have a disk from that attempt: <the disk>. The restore can't use it, so delete it there first, but only if it was created after <the volume's creation time>: an older one isn't from this restore and may have data that you need. Then run `rune volume retry-provision <name> -n <namespace>`
+```
+
+Find the disk with the name or tags in the message, delete it at your provider only if it is newer than the time given, then run `rune volume retry-provision`. See [Volumes that were unfinished](/guides/persistent-storage#when-provisioning-fails).
 
 ### `restart cannot proceed: <instance> (Stalled) never got a container`
 
