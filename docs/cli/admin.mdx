@@ -121,7 +121,8 @@ Policy file (JSON; YAML is rejected):
 
 <span id="policy-files-are-strict"></span>
 
-From v0.0.1-dev.153 the file is read strictly. `rune admin policy create` refuses, naming the problem:
+From v0.0.1-dev.153 the file is read strictly. `rune admin policy create` refuses, naming the problem. **Update the CLI too, also in CI:** the check runs in the CLI and in the dashboard's JSON API, and an older CLI still takes a misspelled field, so a typo like `namepsace` can still widen a grant to all namespaces.
+
 
 - an unknown or misspelled field, such as `namepsace`: a policy file accepts only `name`, `description` and `rules` (each rule: `resource`, `verbs`, `namespace`). That includes `comment`, `$schema`, `apiVersion` and `kind`, and capitalised keys such as `Name` or `Rules`;
 - anything after the first JSON object;

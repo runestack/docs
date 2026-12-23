@@ -243,11 +243,11 @@ Inbound connections are accepted only from the listed CIDRs, matched against the
 
 ### `clientCert` — inbound mTLS
 
-When set, the ingress **requires and verifies a client certificate** for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Connections without a cert the CA trusts fail the handshake, and every request is checked again against the CA of its `Host`. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
+When set, the ingress **requires and verifies a client certificate** for that host, against the CA bundle in `caSecret` (a Secret with a `ca.crt` data key; same three ref shapes as `tls.secret`). Every request is checked against the CA of its `Host`: one without a certificate that CA trusts gets `403`. Up to and including v0.0.1-dev.152 the handshake itself failed instead. This is the **primary** lockdown control — but only as strong as the CA is specific to you: a CDN's *shared* origin-pull CA proves "some account on that CDN," not yours. Use an **account-specific** CA (e.g. Cloudflare's per-zone Authenticated Origin Pulls certificate) for a real lock. Rotate the CA by updating the Secret — the new bundle takes effect on the next reconcile; removing `clientCert` disables mTLS for the host.
 
 - **Send the same name in SNI as in `Host`.** A proxy that sends a different one normally gets `421`, even with a valid certificate. Set its upstream server name to the `Host`.
 - **Open connections notice changes.** After a CA rotation, or when a client certificate expires, an open connection gets one `403` and is closed; the client then reconnects.
-- **Shared hostnames.** For now, services that don't trust each other shouldn't share a hostname.
+- **Shared hostnames.** From v0.0.1-dev.153, every route on a hostname needs a client certificate as soon as one of them sets `clientCert`: a plain route beside a `clientCert` route is checked against the combined CAs of all `clientCert` services on that host. `runed` logs one warning per host when this overlap first appears. Give a public route its own hostname. Each `clientCert` service is checked against its own CA, so one service's certificate doesn't open another service's route on the same host. Services that don't trust each other shouldn't share a hostname before dev.153.
 
 <Note title="Since v0.0.1-dev.152">
 
@@ -261,6 +261,21 @@ The control **fails closed** so a misconfiguration can't quietly leave the origi
 
 - **Plaintext HTTP is refused.** Client certs are only exchanged over TLS (`:443`), so the ingress returns `403` for any request to an mTLS host over plain `http://` (`:80`) — you can't reach the origin by dropping to HTTP.
 - **An unresolved CA refuses traffic.** If the `caSecret` is missing, lacks `ca.crt`, or contains no valid certificate, the ingress returns `503` for that host rather than serving it without verifying the client. So a typo'd `caSecret` protects the origin (and is visible as a `503` + a `clientCert: caSecret …` warning in the `runed` log), it doesn't expose it.
+
+<span id="clientcert-refusals"></span>
+
+From v0.0.1-dev.153 the ingress logs a warning for every refusal with a plain `reason=…`: no client certificate presented, certificate not trusted for this host, no client-CA pool loaded, or an SNI and `Host` that don't match. What the client sees:
+
+| Request | Answer |
+| --- | --- |
+| HTTPS without a certificate, or with one the CA doesn't trust | `403` |
+| Plain HTTP on port 80 | `403` |
+| The host's CA isn't loaded (secret missing or unreadable) | `503`; recreating the secret takes effect on the next reconcile, about 2 seconds, with no restart |
+| SNI that selects another host's CA | `421`: the client reconnects with the right SNI |
+
+Creating a service whose `expose.port` names no declared port is refused at `cast` from v0.0.1-dev.153. An `allowCidrs` whose entries all fail to parse denies every caller to that host.
+
+Verification cost is bounded per connection, so two things well outside a normal certificate are refused: a signing CA that is 33rd or later among same-named trusted CAs in the bundle, and a certificate with very many names under a CA that permits very many domains. If you have a bundle with many CAs of the same name, put the signing one earlier.
 
 ### Notes
 

@@ -93,16 +93,31 @@ The two failure modes:
 
 <span id="failed-liveness-checks-and-volumes"></span>
 
-<Warning title="A failed liveness check can start two replacements">
+<Warning title="Fixed in v0.0.1-dev.153: a failed liveness check starts one replacement">
 
 Up to and including v0.0.1-dev.152, a failed liveness check can start two
 replacements for one instance
 ([rune#506](https://github.com/runestack/rune/issues/506)). With a
-`claimTemplate` volume, both can write to the same data. A fix is planned for the
-next release.
+`claimTemplate` volume, both can write to the same data. From v0.0.1-dev.153 it
+starts exactly one. The same holds when an update or a restart can't stop the old
+container.
 
-Until you have it, set a very high `failureThreshold` on the liveness probe and
-`rune cast` the service:
+If copies of a service share a volume or a host port, the replacement starts only
+once the old container has stopped. If Docker can neither stop nor remove the
+container, Rune starts no replacement and keeps trying: the instance shows as
+`Pending`, `rune get events` shows `StopFailed`, and updates and scaling up of
+that service wait.
+
+A check that keeps failing is followed by longer pauses between restarts, from
+10 seconds up to 5 minutes. The count starts again after 10 minutes without a
+restart.
+
+**Did you raise `failureThreshold` or remove the liveness check because of the
+old behaviour?** Set your old value again, or remove the line if you had none
+(the default is `3`), once the server runs v0.0.1-dev.153.
+
+**On v0.0.1-dev.152 or older,** set a very high `failureThreshold` on the
+liveness probe and `rune cast` the service:
 
 ```yaml
 health:
@@ -114,8 +129,7 @@ health:
 
 This change alone replaces no instance, though Rune may warn that every replica
 will be recreated. Rune then no longer restarts a process that hangs: do it with
-`rune restart <service> -n <namespace>`. After you update, set your old value
-again, or remove the line if you had none (the default is `3`).
+`rune restart <service> -n <namespace>`.
 
 Casting a file without the line undoes the setting, so keep it in the file you
 cast, also in CI. No CLI command or dashboard action drops it; only direct calls

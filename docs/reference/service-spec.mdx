@@ -182,8 +182,8 @@ health:
 ```
 
 Up to and including v0.0.1-dev.152, a failed liveness check can start two
-replacements. With a `claimTemplate` volume,
-[raise `failureThreshold`](/guides/health#failed-liveness-checks-and-volumes) until you update.
+replacements, fixed in v0.0.1-dev.153. With a `claimTemplate` volume, until you update,
+[raise `failureThreshold`](/guides/health#failed-liveness-checks-and-volumes).
 
 See [Health checks](/guides/health).
 
@@ -412,8 +412,10 @@ initSteps:
 Up to and including v0.0.1-dev.152, a `fileMissing` step runs again, although
 the file is there, if `runed` isn't allowed to read the folder, such as
 Postgres' data folder on a normal install
-([rune#557](https://github.com/runestack/rune/issues/557)).
-[What to do instead](/guides/init-steps#filemissing-closed-folder).
+([rune#557](https://github.com/runestack/rune/issues/557)). From v0.0.1-dev.153
+it skips the step if it has a record that the volume was initialized, and
+otherwise doesn't start the instance and says why.
+[What to do](/guides/init-steps#filemissing-closed-folder).
 
 </Warning>
 

@@ -139,7 +139,7 @@ rune cast ./my-app --render \
   --values=production.values.yaml
 ```
 
-`--render` prints the final YAML and exits without applying — your "diff before deploy" loop. (`rune lint` works on plain cast files, not runeset directories; for a runeset, `--render` and `--dry-run` are the validation path.)
+`--render` prints the final YAML and exits without applying — your "diff before deploy" loop. From v0.0.1-dev.153, [`rune lint ./my-app`](/cli/lint#runesets) checks what it renders to.
 
 ## Install
 
@@ -173,17 +173,19 @@ rune release list                       # all releases + revision + status
 rune release status my-app-prod         # owned resources, references, revision
 rune release history my-app-prod        # every revision
 rune release diff my-app-prod           # what a re-cast would change
+rune release rollback my-app-prod       # cast the previous version again
 rune release delete my-app-prod --yes   # uninstall everything it owns
 ```
 
-<Warning title="Don't use release rollback">
+<Warning title="Upgrade the CLI before you roll back">
 
-Up to and including v0.0.1-dev.152, `rune release rollback` can delete the
-release's services or deploy the wrong contents, with or without `--to`, and
-still report success ([rune#468](https://github.com/runestack/rune/issues/468)). To go back,
-[cast the old version again](/cli/release#release-rollback).
+[`rune release rollback`](/cli/release#release-rollback) needs a CLI from
+v0.0.1-dev.153 or later. An older one can delete the release's services or deploy
+the wrong contents ([rune#468](https://github.com/runestack/rune/issues/468)).
 
 </Warning>
+
+If it refuses, cast the old version again:
 
 ```sh
 rune cast my-app-1.0.0.runeset.tgz --release my-app-prod --set greeting=one --dry-run
@@ -193,7 +195,7 @@ Use the `--release`, `-n`, `--set` and values files you used the first time, and
 read the plan before you run it without `--dry-run`. This needs the old package,
 so pack each version to its own file: `rune pack ./my-app -o my-app-1.2.0.runeset.tgz`.
 
-Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to keep the volumes the release defines with `volume:`. A `claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up), and with `delete` its data is destroyed even then, so make a backup first or [change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume). By default a soft `uninstalled` tombstone is kept so the release can be reinstalled; `--purge` forgets it.
+Uninstall removes only what the release owns, in reverse dependency order — shared `StorageClass` and `Namespace` resources are referenced, not owned, so they survive. Pass `--keep-volumes` to keep the volumes the release defines with `volume:`. A `claimTemplate` volume follows [its own `reclaimPolicy`](/guides/persistent-storage#cleaning-up): with `delete`, the command refuses and deletes nothing from v0.0.1-dev.153 on, and [prints how to keep those volumes](/cli/release#keep-volumes-refuses); older versions destroy their data. You can also [change the volume to `retain`](/guides/persistent-storage#keep-the-data-of-a-delete-volume). By default a soft `uninstalled` tombstone is kept so the release can be reinstalled; `--purge` forgets it.
 
 ## Package and distribute
 

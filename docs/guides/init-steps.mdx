@@ -69,9 +69,41 @@ $ rune cast tb.yaml
 Every step has an implicit `runIf`. The default is `freshVolume`, which
 covers the database-formatting case: the step executes only when at
 least one of the volumes mounted into the step is brand new for this
-service. Once the step succeeds, the controller stamps each parent
-volume with `initializedFor[<service>] = <timestamp>` so subsequent
-restarts skip it.
+service **and was empty when initialization began**. Once the step succeeds,
+the controller stamps each parent volume with
+`initializedFor[<service>] = <timestamp>` so subsequent restarts skip it.
+
+<span id="freshvolume-skips-a-volume-that-holds-data"></span>
+
+<Warning title="A volume that holds data never runs a freshVolume step (v0.0.1-dev.153)">
+
+Up to and including v0.0.1-dev.152, a `freshVolume` step ran again, and could
+erase everything, after you deleted a service and cast it again with its volume
+kept, restored the volume from a snapshot, or pointed the service at a volume
+filled in advance. From v0.0.1-dev.153 it is skipped there. `rune cast` says so,
+and `rune get events` shows `InitStepSkipped` with the reason:
+
+```text
+⚠ service/fresh: init step "format" didn't run on fresh-0: volume nq/data-fresh-0 already holds data, and the step could erase data there. To run the step, empty it first
+```
+
+- **To run the step anyway,** empty the volume first. Or use
+  `runIf: {type: fileMissing, path: …}` with a file in a folder that `runed` can
+  read, or `always` if the step may safely run at every start.
+- **A volume that was only half initialized** when you upgraded looks like real
+  data, so the step is skipped. If nothing in it is needed, stop the service,
+  empty the volume and start the service again.
+- **Several `freshVolume` steps on one volume:** up to dev.152 only the first
+  ran. On a new volume they all run now.
+- **Going back to dev.152** brings the old behaviour back. Don't delete and cast a
+  service that has `freshVolume` steps there if you need its data. dev.152 also
+  skips a `freshVolume` step that dev.153 skipped, or refused to start the
+  service for, even after you empty the volume. And it runs a `fileMissing` step
+  again if its file is in a closed folder: don't go back while a service says
+  "can't tell whether …". If such a step could erase data, change it first: use
+  `always`, and let the step check for itself and end early if the data is there.
+
+</Warning>
 
 The full predicate set:
 
@@ -114,8 +146,42 @@ is there, at any start, if `runed` isn't allowed to read the folder
 folder to everyone else. A step that formats or loads data then does it again, on
 live data.
 
-Don't point `fileMissing` at such a folder. Let the step check inside the
-container before it changes anything (the image needs a shell):
+**From v0.0.1-dev.153,** only a file that doesn't exist counts as missing. If
+`runed` can't look, it skips the step when it has a record that the volume was
+initialized for this service. Without a record it doesn't start the instance, and
+says why:
+
+```text
+init step "seed" failed: can't tell whether /var/lib/postgresql/data/pgdata/PG_VERSION exists in volume nq/data-pgx-0, and the step could erase data there if it does: runed isn't allowed to read /var/lib/rune/volumes/nq/data-pgx-0/pgdata. Let its group read it for the next attempt: chgrp rune /var/lib/rune/volumes/nq/data-pgx-0/pgdata && chmod g+rx /var/lib/rune/volumes/nq/data-pgx-0/pgdata. If it is Stalled by then, run: rune restart pgx -n nq. Don't go back to an older version of runed before that: it would run the step
+```
+
+The message is in `rune get events` (`InitStepFailed`) and in the `runed` log; the
+service itself only shows `Restarting`. `runed` opens a closed volume root by
+itself, so the message only comes for a folder inside the volume. Do what it says: let the group `rune` read the folder, and Rune tries again by
+itself. Run `rune restart <service> -n <namespace>` if the instance is already
+`Stalled`. Don't use `chmod o+rx`: Postgres can refuse to start if everybody may
+read its data folder.
+
+There is no record, and so the message, when:
+
+- you delete a database and cast it again with its volume kept, and its volume is
+  `ReadWriteMany`, it mounts a `subPath`, or the `fileMissing` file is in the
+  database's own folder;
+- the step closed the folder and then failed on a new service, or two
+  `fileMissing` steps look for the same file and the first one closes the folder
+  (if the first only makes the folder, use `always` for it);
+- an existing service gets dev.153 and its step's file is in a closed folder:
+  dev.152 only made a record when a step of that same service ran, so it's
+  missing if the file was there when the service was first cast, on a volume
+  filled in advance, kept from a deleted service or restored from a snapshot. You
+  can open the folder before you upgrade.
+
+If the message names a symbolic link instead, use a `runIf.path` that doesn't go
+through it.
+
+On dev.152 or older, and wherever you don't want to open the folder, don't point
+`fileMissing` at it. Let the step check inside the container before it changes
+anything (the image needs a shell). This works on every version:
 
 ```yaml
 initSteps:
