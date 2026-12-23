@@ -254,7 +254,7 @@ blkid: error: /dev/sdb: Permission denied
 
 Nothing is written, so no data is at risk. Local volumes aren't affected, nor are servers whose unit runs `runed` as root, such as those from the published Terraform modules.
 
-**From v0.0.1-dev.154 this no longer happens:** `runed` takes over the one device it opens, for the check, the format and the mount, and gives it back afterwards, so the `disk` group isn't needed. After you have updated the server, run `rune restart <service> -n <namespace>` once for each service whose volume failed to mount: an instance that has been failing for about 12 minutes (six attempts) has stopped trying and doesn't start again by itself. If you added the `disk` group as below, you can take it out again after the update: delete `/etc/systemd/system/runed.service.d/disk.conf`, then `sudo systemctl daemon-reload` and `sudo systemctl restart runed`.
+**From v0.0.1-dev.154 this no longer happens:** `runed` takes over the one device it opens, for the check and the format, and gives it back afterwards, so the `disk` group isn't needed. After you have updated the server, run `rune restart <service> -n <namespace>` once for each service whose volume failed to mount: an instance that has been failing for about 12 minutes (six attempts) has stopped trying and doesn't start again by itself. If you added the `disk` group as below, you can take it out again after the update: delete `/etc/systemd/system/runed.service.d/disk.conf`, then `sudo systemctl daemon-reload` and `sudo systemctl restart runed`.
 
 Up to v0.0.1-dev.153, give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
 
