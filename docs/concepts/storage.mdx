@@ -195,6 +195,22 @@ Snapshots have their own state machine: `Pending → Creating → Ready` (or
 `Failed`). Deletion is two-phase (`Deleting` → row removed) so the driver
 can clean up the underlying snapshot first.
 
+<Note title="From v0.0.1-dev.154">
+
+A snapshot is `Ready` only when it is complete. With the `local` driver, the copy is made under a temporary name and gets its real name when it is whole; a failed one, also on a full disk, is removed, and one that `runed` stopped in the middle of is removed at the next start. Up to v0.0.1-dev.153 a failed snapshot could leave its files, and the next one of the same name was copied over them and became `Ready`.
+
+- **Deleting runs in the background.** `rune snapshot delete` prints `Deleting snapshot …`, and the snapshot is gone a moment later. A script that creates a new snapshot of the same name right away can get "already exists".
+- **A failed deletion stays visible.** The snapshot keeps its record with the reason, and running `rune snapshot delete` again tries again. Up to dev.153 the second try dropped the record.
+- **A snapshot that can never be deleted**, for example because the credentials of its storage class are gone: `rune snapshot delete <name> --abandon-storage` removes only Rune's record. The snapshot itself stays at the provider and may go on costing money; the command prints what is left. It needs a dev.154 server: with an older one the CLI refuses and deletes nothing.
+
+**Limits.**
+
+- A `Ready` snapshot that an older version made under the name of a failed one isn't checked and may be a mix of two: take a new one under a new name. Deleting a failed `local` snapshot also leaves other files that are under its name, from an older version or from a snapshot whose record was lost; `runed` logs the path, and the next good snapshot of that name replaces them.
+- If `runed` is killed after a snapshot is complete but before that is saved, the record stays in `Creating`, and deleting it leaves the snapshot. With the `local` driver, `runed` logs where the files are. With a cloud driver nothing says so, and the snapshot may cost money. A snapshot that was pending or being taken when `runed` stopped can stay stuck.
+- DigitalOcean also answers "not found" for a snapshot of another account or team. If the token of the storage class now belongs to another team, a delete drops the record, and the snapshot stays there and costs money.
+
+</Note>
+
 Restore creates a **new** volume populated from the snapshot:
 
 ```sh
