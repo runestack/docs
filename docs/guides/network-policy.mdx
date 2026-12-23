@@ -25,7 +25,7 @@ service:
             namespace: default
           - service: worker
             namespace: jobs            # cross-namespace
-          - cidr: 10.0.0.0/8           # office subnet (any source)
+          - cidr: 10.8.0.0/24          # a subnet that connects to the service directly
         ports:
           - http
 ```
@@ -52,12 +52,12 @@ In practice:
 
 ```yaml
 # Service A: gates api. Now api is default-deny on ingress;
-# only web and the office CIDR can hit it.
+# only web and 10.8.0.0/24 can hit it.
 service:
   name: api
   networkPolicy:
     ingress:
-      - from: [{ service: web, namespace: default }, { cidr: 10.0.0.0/8 }]
+      - from: [{ service: web, namespace: default }, { cidr: 10.8.0.0/24 }]
 
 # Service B: gates worker too.
 # api stays default-deny because its own policy still exists.
@@ -117,7 +117,7 @@ service:   default/api
 policy:    default/api
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.0.0.0/8] ports=[http]
+  [0] peers=[service=default/web service=jobs/worker cidr=10.8.0.0/24] ports=[http]
 ```
 
 This is the same compiled form the in-process evaluator uses, rendered deterministically so it's diff-friendly across CI runs.
@@ -201,6 +201,8 @@ After casting, the database's VIP is unreachable from anything except `api` and 
 
 ### "Office IPs plus other services"
 
+Visitors who come through `expose` and callers inside Rune are chosen in two places:
+
 ```yaml
 service:
   name: admin
@@ -208,15 +210,24 @@ service:
   ports:
     - name: http
       port: 8080
+  expose:
+    port: http
+    host: admin.example.com
+    allowCidrs:                        # visitors
+      - 203.0.113.0/24                 # office
+      - 10.8.0.0/24                    # VPN
   networkPolicy:
     ingress:
       - from:
-          - cidr: 203.0.113.0/24       # corporate egress
-          - cidr: 10.0.0.0/8           # VPN subnet
+          - cidr: 10.96.0.0/16         # the ingress and programs on the node; your cluster_cidr
           - service: bastion
             namespace: default
         ports: [http]
 ```
+
+The ingress connects to the service from an address in `cluster_cidr`, so a `cidr` rule can't
+tell one visitor from another. Use [`expose.allowCidrs`](/guides/expose-service) for that. It
+needs to see the visitor's own address, so it doesn't work behind a load balancer.
 
 ### Temporarily disable a policy
 
