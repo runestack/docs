@@ -144,6 +144,10 @@ The names `pgdata-postgres-{0,1,2}` are stable: replica 1 always rebinds to
 volumes — they stay `Available` so a future scale-up reattaches the same
 data. Deleting the service is different: see [Cleaning up](#cleaning-up).
 
+From v0.0.1-dev.153, scaling down removes the highest-numbered replicas first,
+healthy or not, so make sure replica 0 is healthy before you scale to 1. If it
+is failing, the healthy ones are removed and only it stays.
+
 ## 4. Snapshot a volume
 
 <Warning title="A local snapshot of a running database isn't a backup">

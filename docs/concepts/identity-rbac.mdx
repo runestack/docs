@@ -48,7 +48,11 @@ A policy file is JSON; YAML is rejected. Resource names are plural.
 rune admin policy create --file editor-prod.json
 ```
 
-Check the result, on the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
+Check the result with `rune admin policy get editor-prod`, which prints each
+rule and the namespaces it covers.
+
+Through v0.0.1-dev.152 that command prints nothing. Read the policy over the API
+instead, on the server host ([more on grpcurl](/reference/api#call-it-with-grpcurl)):
 
 ```sh
 grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
