@@ -169,23 +169,22 @@ A `Snapshot` is a point-in-time copy of one volume:
 
 Unlike volumes, snapshots are not castable: make one with `rune snapshot create`.
 
-A `local` snapshot of a running database isn't a backup, and on a normal install
-one of Postgres fails ([rune#540](https://github.com/runestack/rune/issues/540)). [Use the database's own tool](/guides/persistent-storage#4-snapshot-a-volume).
+**A `local` snapshot of a database isn't a backup.** On a server installed with `install-server.sh`, a snapshot of a volume whose files belong to another user, such as Postgres's, fails with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540), since v0.0.1-dev.152); and if `runed` may read the files, they belong to `runed`'s user after a restore, so the container may not be able to write them. Use the database's own dump, such as `pg_dump` ([how](/guides/persistent-storage#back-up-and-restore-postgres)). Cloud disks don't have the permission problem.
 
 ```sh
-rune snapshot create pgdata-postgres-0 --name pgdata-2025-11-15 -n prod
-rune snapshot get pgdata-2025-11-15 -n prod -o yaml
+rune snapshot create web-data --name web-data-2025-11-15 -n prod
+rune snapshot get web-data-2025-11-15 -n prod -o yaml
 ```
 
 The second command prints the stored object (here for the `local` driver):
 
 ```yaml
 id: 42161983-4684-4492-a992-14577a0df36c
-name: pgdata-2025-11-15
+name: web-data-2025-11-15
 namespace: prod
-sourceVolume: pgdata-postgres-0
+sourceVolume: web-data
 driver: local
-handle: /var/lib/rune/volumes/.snapshots/prod/pgdata-2025-11-15
+handle: /var/lib/rune/volumes/.snapshots/prod/web-data-2025-11-15
 phase: Ready
 createdAt: 2025-11-15T14:39:12Z
 updatedAt: 2025-11-15T14:39:12Z
@@ -199,7 +198,7 @@ Restore creates a **new** volume populated from the snapshot:
 
 ```sh
 rune volume restore web-data-restored \
-  --from-snapshot pgdata-2025-11-15 \
+  --from-snapshot web-data-2025-11-15 \
   --storage-class local
 ```
 

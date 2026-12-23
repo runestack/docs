@@ -150,25 +150,29 @@ is failing, the healthy ones are removed and only it stays.
 
 ## 4. Snapshot a volume
 
-<Warning title="A local snapshot of a running database isn't a backup">
+<Warning title="A local snapshot of a database isn't a backup">
 
-The `local` driver copies the files while the database is writing, so a restored
-copy may not start. Use the database's own tool, such as `pg_dump`, or scale the
-service to 0 first.
+On a server installed with `install-server.sh`, `runed` runs as the user `rune`
+and can't read files that belong to another user, such as a Postgres data
+directory. A `local` snapshot of such a volume ends in `Failed` with "permission
+denied" ([rune#540](https://github.com/runestack/rune/issues/540), since
+v0.0.1-dev.152), also at scale 0. If `runed` may read the files, the snapshot
+works, but after a restore the files belong to `runed`'s user, and the container
+may not be able to write them. The `local` driver also copies the files while
+the database is writing, so a restored copy may not start.
 
-On a normal install, Postgres has only `pg_dump` for now: `runed` can't read its
-data directory, so the snapshot ends in `Failed` with "permission denied" even
-at 0 ([rune#540](https://github.com/runestack/rune/issues/540)). See
-[Back up and restore Postgres](#back-up-and-restore-postgres).
+For a database on `local` storage, use the database's own dump, such as
+`pg_dump`: see [Back up and restore Postgres](#back-up-and-restore-postgres).
+Cloud disks don't have the permission problem.
 
 </Warning>
 
 ```sh
-rune snapshot create pgdata-postgres-0 \
-  --name pgdata-2025-11-15 \
+rune snapshot create web-data \
+  --name web-data-2025-11-15 \
   -n prod
 
-rune snapshot get pgdata-2025-11-15 -n prod
+rune snapshot get web-data-2025-11-15 -n prod
 # STATUS: Ready
 ```
 
@@ -224,8 +228,8 @@ works, a new one doesn't.
 ## 5. Restore into a new volume
 
 ```sh
-rune volume restore pgdata-restore \
-  --from-snapshot pgdata-2025-11-15 \
+rune volume restore web-data-restored \
+  --from-snapshot web-data-2025-11-15 \
   --snapshot-namespace prod \
   --storage-class local \
   -n prod
@@ -236,22 +240,22 @@ sidecar or one-shot job to verify:
 
 ```yaml
 service:
-  name: pg-verify
+  name: verify
   namespace: prod
-  image: postgres:16
+  image: alpine:3.20
   scale: 1
   command: sleep
   args: ["infinity"]
   volumes:
     - name: data
-      mountPath: /var/lib/postgresql/data
+      mountPath: /data
       claim:
-        name: pgdata-restore
+        name: web-data-restored
 ```
 
 ```sh
-rune cast pg-verify.yaml -n prod
-rune exec pg-verify -n prod ls /var/lib/postgresql/data
+rune cast verify.yaml -n prod
+rune exec verify -n prod ls /data
 ```
 
 ## Where volumes mount on the host
@@ -1118,8 +1122,8 @@ Caveats:
 ## Cleaning up
 
 ```sh
-rune snapshot delete pgdata-2025-11-15 -n prod
-rune volume delete pgdata-restore -n prod
+rune snapshot delete web-data-2025-11-15 -n prod
+rune volume delete web-data-restored -n prod
 rune delete service postgres -n prod             # per-replica volumes go too
 ```
 

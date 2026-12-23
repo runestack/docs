@@ -34,27 +34,31 @@ rune snapshot list -n prod
 # Across all namespaces
 rune snap list -A
 
-# A local snapshot of a running database is not a backup, and one of
-# Postgres fails even at scale 0 (rune#540): use pg_dump
 # Take an ad-hoc snapshot — name auto-generated
-rune snapshot create pgdata-postgres-0 -n prod
+rune snapshot create web-data -n prod
 
 # Take a named snapshot
-rune snapshot create pgdata-postgres-0 \
-  --name pgdata-2025-11-15 \
+rune snapshot create web-data \
+  --name web-data-2025-11-15 \
   -n prod
 
 # Inspect
-rune snapshot get pgdata-2025-11-15 -n prod -o yaml
+rune snapshot get web-data-2025-11-15 -n prod -o yaml
 
 # Delete
-rune snapshot delete pgdata-2025-11-15 -n prod
+rune snapshot delete web-data-2025-11-15 -n prod
 
 # Restore into a new volume row
-rune snapshot restore pgdata-2025-11-15 \
-  --as pgdata-restore \
+rune snapshot restore web-data-2025-11-15 \
+  --as web-data-restored \
   -n prod
 ```
+
+<Warning title="Not a backup for a database on local storage">
+
+On a server installed with `install-server.sh`, a `local` snapshot of a volume whose files belong to another user, such as Postgres's, fails with "permission denied" ([rune#540](https://github.com/runestack/rune/issues/540), since v0.0.1-dev.152). If `runed` may read the files, the snapshot works, but after a restore they belong to `runed`'s user and the container may not be able to write them. Use the database's own dump, such as `pg_dump` ([how](/guides/persistent-storage#back-up-and-restore-postgres)). Cloud disks don't have the permission problem.
+
+</Warning>
 
 `rune snapshot restore` is a thin alias of [`rune volume restore`](/cli/volume).
 
