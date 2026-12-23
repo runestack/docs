@@ -35,7 +35,7 @@ Like Loki, this is **bring-your-own**: ClickHouse Cloud, existing infrastructure
 ```sh
 git clone https://github.com/runestack/rune-examples
 rune cast rune-examples/clickhouse/runeset --release clickhouse \
-  --create-namespace --set clickhouse.password=$PASSWORD
+  -n observability --create-namespace --set clickhouse.password=$PASSWORD
 ```
 
 Then the DSN host is the in-cluster DNS name: `clickhouse.observability.rune:9000`.

@@ -64,7 +64,7 @@ Since v0.0.1-dev.151.
 
 ## Behavior
 
-Deletion is staged through finalizers and worker tasks (see [pkg/orchestrator/finalizers](https://github.com/runestack/rune/tree/master/pkg/orchestrator/finalizers)). For services, that means:
+Deletion is staged through finalizers and worker tasks (see [pkg/types/deletion.go](https://github.com/runestack/rune/blob/dev/pkg/types/deletion.go)). For services, that means:
 
 1. Mark spec for deletion.
 2. Scale to 0.

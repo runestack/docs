@@ -18,7 +18,7 @@ rune lint /etc/rune/runefile.toml
 rune lint ./manifests --recursive
 
 # JSON for CI
-rune lint examples/config/rune.yaml --format json
+rune lint examples/config/runefile.yaml --format json
 
 # Auto-fix simple issues
 rune lint manifests/ --recursive --fix
@@ -47,15 +47,20 @@ rune lint ./runesets --recursive     # every runeset under it
 
 ## What it validates
 
-- **Schema** — every required field present, types correct, enums valid.
-- **DNS-1123 names** — services, secrets, configmaps, namespaces.
-- **Resource references** — `secretMounts.secretName` points to something defined or already in the cluster.
-- **Cron expressions** (planned) on jobs.
-- **CORS policies** — at least one allowed origin if specified.
-- **Dependency cycles** — detected and rejected.
+- **Schema** — missing required fields, wrong types, invalid values, resource
+  quantities, service port numbers, and many misspelled field names.
+- **References within a spec** — such as `expose.port` naming a declared port.
+- **Network policies** — every rule needs peers, and every peer a `service`,
+  `namespace`, `serviceSelector` or `cidr`.
+- **Dependency cycles** — among the services in one file.
 - **Runefile fields** — see below.
 
-It tells the difference between a runefile and a service spec by content, not filename.
+It tells a runefile from a service spec by content, apart from the file names
+listed below.
+
+`lint` needs no server, so it doesn't check that the secrets, configmaps and
+services a spec refers to exist. Nor does it check names, or that a network
+policy's CIDRs and ports parse: one Rune can't read matches nothing.
 
 ### Linting a runefile
 

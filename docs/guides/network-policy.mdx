@@ -21,13 +21,16 @@ service:
   networkPolicy:
     ingress:
       - from:
-          - service: web               # same namespace
+          - service: web
+            namespace: default
           - service: worker
             namespace: jobs            # cross-namespace
-          - cidr: 10.0.0.0/8           # office subnet (any source)
+          - cidr: 10.8.0.0/24          # a subnet that connects to the service directly
         ports:
           - http
 ```
+
+Always write the namespace of a service peer.
 
 Apply it with `rune cast` like any other resource:
 
@@ -49,12 +52,12 @@ In practice:
 
 ```yaml
 # Service A: gates api. Now api is default-deny on ingress;
-# only web and the office CIDR can hit it.
+# only web and 10.8.0.0/24 can hit it.
 service:
   name: api
   networkPolicy:
     ingress:
-      - from: [{ service: web }, { cidr: 10.0.0.0/8 }]
+      - from: [{ service: web, namespace: default }, { cidr: 10.8.0.0/24 }]
 
 # Service B: gates worker too.
 # api stays default-deny because its own policy still exists.
@@ -63,7 +66,7 @@ service:
   name: worker
   networkPolicy:
     ingress:
-      - from: [{ service: api }]
+      - from: [{ service: api, namespace: default }]
 ```
 
 ## Egress — restricting what a service may call
@@ -74,14 +77,19 @@ service:
 service:
   name: web
   namespace: prod
+  image: ghcr.io/example/web:1.0.0
   networkPolicy:
     egress:
       - to:
-          - service: api                 # same namespace
+          - service: api
+            namespace: prod
           - service: db
             namespace: infra
         ports: [postgres]                # a port name from the destination's spec
 ```
+
+Cast it with `rune cast web.yaml -n prod`: `rune cast` ignores `namespace:` in
+the file for now ([rune#457](https://github.com/runestack/rune/issues/457)).
 
 The same default-deny rule applies per direction: the moment `web` has any `egress:` rule, it may only reach what those rules allow. Egress and ingress are evaluated together and both must pass — `web` being allowed to call `api` does not exempt it from `api`'s own ingress rules.
 
@@ -109,7 +117,7 @@ service:   default/api
 policy:    default/api
 default-deny ingress=true egress=false
 ingress rules:
-  [0] peers=[service=default/web service=jobs/worker cidr=10.0.0.0/8] ports=[http]
+  [0] peers=[service=default/web service=jobs/worker cidr=10.8.0.0/24] ports=[http]
 ```
 
 This is the same compiled form the in-process evaluator uses, rendered deterministically so it's diff-friendly across CI runs.
@@ -161,7 +169,7 @@ The policy engine is single-node. Three limits are worth understanding before yo
    *Until then:* treat `egress:` as "which of my services may talk to which", and use a firewall outside Rune if you need to stop a workload reaching the internet. Kernel-level filtering is tracked in [#194](https://github.com/runestack/rune/issues/194); the process-runtime gap in [#197](https://github.com/runestack/rune/issues/197). `rune get netpolicy` will tell you when a service's egress rules are not being enforced.
 
 2. **Service-name selectors are same-node only.**
-   `from: { service: web }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires a multi-node identity backbone, which is planned but not yet implemented.
+   `from: { service: web, namespace: default }` matches `web` instances scheduled on the *same node* as the target. Cross-node identity (tying a container IP back to its owning service across the cluster) requires a multi-node identity backbone, which is planned but not yet implemented.
    *Until then:* use CIDR selectors for cross-node matches, or run the talking and target services co-scheduled.
 
 3. **No L7 rules.** Policies match on source IP / source service / destination port. There is no path, header, or method matching. If you need that, terminate at the [ingress controller](/guides/expose-service) and apply policy at the application layer.
@@ -183,13 +191,17 @@ service:
     ingress:
       - from:
           - service: api
+            namespace: default
           - service: worker
+            namespace: default
         ports: [postgres]
 ```
 
 After casting, the database's VIP is unreachable from anything except `api` and `worker`. External CIDRs would need an explicit `cidr:` source. (A caller that already knows a Postgres container's own IP can still reach it directly — see the limits above.)
 
 ### "Office IPs plus other services"
+
+Visitors who come through `expose` and callers inside Rune are chosen in two places:
 
 ```yaml
 service:
@@ -198,14 +210,24 @@ service:
   ports:
     - name: http
       port: 8080
+  expose:
+    port: http
+    host: admin.example.com
+    allowCidrs:                        # visitors
+      - 203.0.113.0/24                 # office
+      - 10.8.0.0/24                    # VPN
   networkPolicy:
     ingress:
       - from:
-          - cidr: 203.0.113.0/24       # corporate egress
-          - cidr: 10.0.0.0/8           # VPN subnet
+          - cidr: 10.96.0.0/16         # the ingress and programs on the node; your cluster_cidr
           - service: bastion
+            namespace: default
         ports: [http]
 ```
+
+The ingress connects to the service from an address in `cluster_cidr`, so a `cidr` rule can't
+tell one visitor from another. Use [`expose.allowCidrs`](/guides/expose-service) for that. It
+needs to see the visitor's own address, so it doesn't work behind a load balancer.
 
 ### Temporarily disable a policy
 

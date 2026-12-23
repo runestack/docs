@@ -82,7 +82,7 @@ With `enabled: true` and neither file set, `runed` generates a self-signed P-256
 
 If TLS is enabled but the certificate can't be loaded (a missing, unreadable or mismatched file), `runed` refuses to start; it never falls back to plaintext.
 
-The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls).
+The startup log prints the certificate's SPKI fingerprint (`fingerprint=sha256:…`). Clients pin it with `rune context trust`; see [Security](/operations/security#connecting-the-cli-over-tls). On a new server, do that [before `rune admin bootstrap`](/start/bootstrap#tls-bootstrap).
 
 <Note title="Since v0.0.1-dev.149">
 
@@ -330,7 +330,7 @@ For first-boot bootstrapping (e.g. from the [Terraform module](https://github.co
 | `fromSecret` | Name of the Rune Secret holding the credentials, read when `runed` starts.                                   |
 | `bootstrap`  | If `true`, `runed` writes the secret from `data` when it starts (see `manage`).                  |
 | `manage`     | `create` (default) and `update` both overwrite the secret with `data` on every start; `ignore` only creates a missing one. `immutable: true` also stops the overwrite. |
-| `immutable`  | If `true`, the seeded secret rejects subsequent writes via the API.                              |
+| `immutable`  | If `true`, `runed` creates the secret when it's missing (also after you delete it) but never overwrites it. It can still be changed or deleted, for example with `rune secret set`. |
 | `data`       | Bootstrap seed map (env-expanded against runed's process env). **Ignored at runtime resolution** — only consumed when `bootstrap = true`. |
 
 Manage entries with [`rune admin registry`](/cli/admin#rune-admin-registry); restart `runed` for a change to apply.
