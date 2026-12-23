@@ -215,7 +215,7 @@
       }
     ]
   },
-  "editUrl": "https://github.com/runestack/rune/edit/master/docs",
+  "editUrl": "https://github.com/runestack/docs/edit/main",
   "ai": {
     "enabled": true,
     "mode": "proxy",
