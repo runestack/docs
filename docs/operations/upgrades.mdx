@@ -14,6 +14,21 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
 | Just the CLI on a developer machine | [`scripts/install-cli.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-cli.sh) | Doesn't touch `runed`. |
 
+<Note title="Upgrading to v0.0.1-dev.153">
+
+Read "Check before you update" in the [release notes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.153) first. It fixes a critical hole in how secrets and configmaps are mounted ([GHSA-gx7f-hvxj-966q](https://github.com/runestack/rune/security/advisories/GHSA-gx7f-hvxj-966q)): update the server, not only the CLI, and the CLI at the same time, also in CI. What it asks you to check:
+
+- Do machines outside the server, over a VPN or from the office network, call your services? [Services without a network policy](/guides/network-policy) no longer answer them.
+- Do your network policies name a service in another namespace without saying so? [A peer without a namespace](/guides/network-policy) now means the policy's own.
+- Does a hostname have a service with [`clientCert`](/guides/expose-service) and one without? Both now need a certificate.
+- Do scripts run `rune release` commands without `-n`? They use the [context's namespace](/cli/release), not `default`.
+- Do you use [`fileMissing` init steps](/guides/init-steps#filemissing-closed-folder)? A service with one may not start again after its next restart; open one folder first.
+- Do you have real machines inside `cluster_cidr`? Containers can no longer reach them.
+
+This update can also replace containers, because the old version is the one being stopped: with 22 services that happened in about 1 of 4 updates, and those services were back within about a minute. After it, restart the services that mount secrets or configmaps and remove the old copies in the server's temp folder, as root: the steps are in the release notes under "Mounted secrets and configmaps". The release notes list one more thing to check afterwards.
+
+</Note>
+
 <Note title="Upgrading to v0.0.1-dev.152">
 
 Read [Behaviour changes](https://github.com/runestack/rune/releases/tag/v0.0.1-dev.152) first: `clientCert` needs matching SNI and `Host`, the `service` metric label changed, and `rune delete <name>` needs the server upgraded before the CLI. If you ran an older installer a second time on a server with volumes, see "After upgrading" there too.
@@ -155,11 +170,13 @@ rune version
 
 ## What actually pauses during the swap
 
+Plan for up to about 10 to 15 seconds in which new connections to your services fail, and about 30 while long downloads are running; v0.0.1-dev.153's release notes measured this on a server with 22 services. On a small server a restart of `runed` interrupted a service address and the API for about a second.
+
 `runed` is the API server, the orchestrator, the ingress proxy, the embedded DNS resolver, and (when configured) the ACME runner — all in one process. While it's stopped, four things are unavailable:
 
-| Surface | Behaviour during the ~5–15s window |
+| Surface | Behaviour while `runed` is down and starting |
 | --- | --- |
-| **gRPC control plane** | `rune` CLI calls fail (connection refused). No new services/instances can start. |
+| **gRPC control plane** | `rune` CLI calls fail (connection refused). No new services/instances can start. The API answers again within about 2 seconds of the start. |
 | **Ingress on :80/:443** | Listener is in-process. External HTTP/HTTPS traffic to ingress-exposed services drops. Already-established connections may stall. |
 | **Embedded DNS** | `*.rune` name resolution between containers breaks. Already-resolved connections stay up; new lookups fail. |
 | **Health probes** | Runner-driven probes don't fire. Services with tight `failureThreshold` × `intervalSeconds` may briefly flip to `Degraded` and recover when `runed` returns. |
@@ -208,6 +225,8 @@ This bypasses `ignore_changes` and recreates the droplet. **Expect data loss** o
 
 - [ ] **Backup** the data dir (default `/var/lib/rune`) and the KEK separately.
 - [ ] **Read the release notes** — breaking changes are flagged.
+- [ ] **Update the CLI along with the server**, also the one your CI uses: some checks run in the CLI, so an old CLI lets mistakes through that the new server's CLI refuses.
+- [ ] **Pick a quiet time.** Services are unreachable for up to about 10 to 15 seconds ([what pauses](#what-actually-pauses-during-the-swap)).
 - [ ] **Run on a staging host first** if your environment supports it.
 - [ ] **Confirm reachability** of all your image registries from the host.
 - [ ] **Note the current version** (`rune version`) so you have a target if rollback is needed.
