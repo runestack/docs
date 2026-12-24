@@ -142,6 +142,12 @@ The check marks the volume `Released` before it deletes the row. After that the 
 - `…changed while deleting; it is marked Released, run the delete again`: the row was written after it was marked.
 - `…is marked Released and unmounted but its row remains; run the delete again: <cause>`: the final delete failed.
 
+<Note title="If the storage can't be deleted">
+
+`rune volume delete` says `deleted` before the storage is gone, so a failure shows up only in `rune get events` and in the log. From v0.0.1-dev.154 `rune get events` has the error event `StorageLeftBehind` with the path. The event says `the volume is deleted, but its storage is still there: <path>`. Never just delete that directory: first run `rune get volume <name> -n <namespace>`. If it finds a volume, leave the directory alone, as it is that volume's storage now. Only if it finds none, delete the directory by hand; otherwise a new volume with this name will have the old files. The event comes for every driver. For a cloud disk it carries the provider's ID instead of a path. A new volume with the same name and namespace can take over that disk with its data (on AWS not always), so the same check comes first. If there is no such volume, delete the disk at the provider: until then it costs money. For the `local` driver, `runed` can't delete files that belong to another user, and its log says so with the uid.
+
+</Note>
+
 <Note title="Since v0.0.1-dev.151">
 
 Since v0.0.1-dev.151. Before that, delete had no check and no `--force`: it unmounted the volume under running containers.

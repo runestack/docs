@@ -197,7 +197,8 @@ It is the `runed` that stops that decides, so this applies when you update *from
 
 - **A busy connection still gets up to 10 seconds** to finish, so a stop can take that long.
 - **A silence of more than 4 seconds is cut,** for example an answer that pauses that long, or a WebSocket that has been quiet. No WebSocket through the ingress survives the stop: a quiet one is closed after 4 seconds, the others after 10, and the client sees code 1006 and has to reconnect. A client that is waiting for an answer to its own request, such as a slow query, keeps the whole 10 seconds.
-- **Requests through the ingress** aren't affected: it stops first and finishes the ones it has.
+- **Requests through the ingress** have to finish within the same 10 seconds. The ingress stops first and gives a request about half of the time that is left; the rest is for the connections through service addresses. A request that needs longer than about 10 seconds gets a `502`, or a cut answer if it had begun; one of up to 7 or 8 seconds still finishes, uploads too. Up to v0.0.1-dev.153, a slow request could stretch the stop to 30 seconds, past `runed`'s own limit. An answer that has begun and then pauses for more than 4 seconds can be cut after about 5, and so can a large download to a slow client.
+- **HTTP and HTTPS stop accepting new connections at once.** Up to v0.0.1-dev.153 HTTPS went on accepting, so a load balancer's health check now fails from the start of the stop.
 - **Linux only.** On other systems the stop waits for every connection, as before.
 
 </Note>
