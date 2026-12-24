@@ -71,6 +71,8 @@ and with `"namespace": "prod"` on it both are refused.
 | `verbs`     | List of verbs or `["*"]`. |
 | `namespace` | One namespace. Left out, or `*`, means every namespace. |
 
+**Namespaces.** From the release after v0.0.1-dev.154, reading namespaces (`rune get namespaces`, and the namespace list of `rune status`) needs the verb (`get`, `list` or `watch`) on `*` in all namespaces. A policy that only names `namespaces` isn't enough, and creating or deleting a namespace needs full rights (`*` on `*`).
+
 | Verb           | Allows |
 | -------------- | ------ |
 | `get`          | reading one object; on `logs`, reading logs |
