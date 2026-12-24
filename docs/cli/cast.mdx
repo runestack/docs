@@ -90,7 +90,9 @@ with `EOF` ([rune#477](https://github.com/runestack/rune/issues/477)).
 
 | Flag                  | Default      | Notes                                                          |
 | --------------------- | ------------ | -------------------------------------------------------------- |
-| `-n, --namespace`     | from context | Target / home namespace for the release.                      |
+| `-n, --namespace`     | `namespace` in `runeset.yaml`, then the context's default, then `default` | Namespace for the release and for resources that don't [name one](/concepts/namespaces#which-namespace-a-resource-gets). Refused if a file names another. |
+| `--override-namespace` | false       | Since v0.0.1-dev.154. Put every resource in the `-n` namespace, whatever the files say. Needs `-n`. |
+| `--move`              | false        | Since v0.0.1-dev.154. Let resources move to another namespace: the old ones are deleted, and their data isn't moved. |
 | `--create-namespace`  | false        | Create the namespace if it doesn't exist (referenced, never owned). |
 | `--release <name>`    | derived      | Release identity. Defaults to the runeset/file basename.       |
 | `--dry-run`           | false        | Compute and print the plan; apply nothing. See [below](#plan-and-dry-run). |

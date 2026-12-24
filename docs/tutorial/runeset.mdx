@@ -28,7 +28,7 @@ description: "Myapp — public web + API"
 namespace: myapp
 ```
 
-`rune cast` ignores this `namespace` for now ([rune#457](https://github.com/runestack/rune/issues/457)), and `runeset.yaml` itself is not templated. Pass `-n dev` / `-n prod` at cast time so each environment lands in its own namespace from the same files.
+This `namespace` is the default for resources that don't name one, when you don't pass `-n` ([which namespace a resource gets](/concepts/namespaces#which-namespace-a-resource-gets)). `runeset.yaml` itself is not templated, so pass `-n dev` / `-n prod` at cast time: it wins over this default, and each environment lands in its own namespace from the same files. Up to v0.0.1-dev.153 this `namespace` was ignored.
 
 ## 2. A service cast — `casts/web.yaml`
 
