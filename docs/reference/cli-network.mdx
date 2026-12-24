@@ -34,6 +34,8 @@ rune get ingresses [-n <namespace>] [-A] [-o table|json|yaml]
 | `-A, --all-namespaces` | List across all namespaces.                                                           |
 | `-o, --output`      | `table` (default), `json`, or `yaml`.                                                    |
 
+On a server without the edge role (since v0.0.1-dev.154), the host is followed by `(not served)` and the JSON has `"unserved": true`: see [Expose a service](/guides/expose-service#no-edge-role).
+
 **Sample output:**
 
 ```text
