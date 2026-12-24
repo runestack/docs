@@ -37,6 +37,10 @@ When you pass a single argument, Rune tries service first, then falls back to in
 | `--checks`        | false   | Include detailed probe results.          |
 | `--api-server`    | context | One-off API server override.             |
 
+## Who may read it
+
+The health of a service or an instance needs a right to its namespace. From v0.0.1-dev.154 the health of `node`, `runner`, `store`, `gpu` and `api-server` needs a right to all namespaces, whichever namespace the request names, and so does a request without a type. A token with rights to one namespace gets "permission denied" from `rune health node`. Monitoring needs a policy with `"namespace": "*"` for `health` ([policy files](/cli/admin#policy-files-are-strict)).
+
 ## What it shows
 
 Without `--checks`, you get a summary:

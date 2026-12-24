@@ -29,10 +29,10 @@ Verify:
 rune version
 ```
 
-**A fixed version**, for CI or to match another machine: take the script of that release. Tags are on the releases page; the examples use `v0.0.1-dev.153`.
+**A fixed version**, for CI or to match another machine: take the script of that release. Tags are on the releases page; the examples use `v0.0.1-dev.154`.
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-server.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -40,7 +40,7 @@ curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/instal
 For the CLI only, use `install-cli.sh` the same way:
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -92,7 +92,7 @@ go install github.com/runestack/rune/cmd/runed@latest
 rune version
 ```
 
-The CLI installer can build `dev` from source too: `curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.153/scripts/install-cli.sh | sudo bash -s -- --from-source`.
+The CLI installer can build `dev` from source too: `curl -fsSL https://raw.githubusercontent.com/runestack/rune/v0.0.1-dev.154/scripts/install-cli.sh | sudo bash -s -- --from-source`.
 
 The `Makefile` targets:
 
@@ -109,7 +109,7 @@ The `Makefile` targets:
 Grab a release tarball directly (replace `VER` with a [release tag](https://github.com/runestack/rune/releases)):
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -126,7 +126,7 @@ sudo tar --no-same-owner -C /usr/local/bin -xzf /tmp/rune.tgz rune runed  # root
 Set `VER` to the release you are upgrading to. On a machine with only the CLI, run the CLI installer again:
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -134,7 +134,7 @@ curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/instal
 On a server, use the upgrade script. It replaces `rune` and `runed`, restarts `runed`, and puts the old binaries back if it doesn't stay up:
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 ```
