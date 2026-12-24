@@ -54,12 +54,19 @@ The JSON form returns one object per row, with a `cert` object once certificate 
   {
     "namespace": "default",
     "service": "api",
+    "serviceId": "a7e8468c-d380-4c1d-8ef3-b688e20136b9",
     "host": "api.example.com",
     "port": "http",
     "tlsMode": "acme"
   }
 ]
 ```
+
+<Note title="Since v0.0.1-dev.154: names, not IDs">
+
+The `SERVICE` column, the detail view and the "is not exposed" error show the service's name. In `-o json` and `-o yaml`, `service` is the name and the new `serviceId` is the ID. Up to v0.0.1-dev.153 all of these showed the ID, and `service` in JSON and YAML was the ID: **a script that used `service` as an ID has to read `serviceId`** (from v0.0.1-dev.154 on). The CLI decides what is printed, so this needs the CLI at v0.0.1-dev.154.
+
+</Note>
 
 ### `rune get ingress <service>`
 

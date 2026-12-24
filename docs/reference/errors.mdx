@@ -159,6 +159,18 @@ A volume restored from a snapshot fails, from v0.0.1-dev.154, because its direct
 
 A writable cloud volume doesn't mount and the instance doesn't start: on a server set up with `install-server.sh`, `runed` runs as `rune` and may not open the disk. Nothing is written. Give `runed` the `disk` group, then `rune restart <service> -n <namespace>` each service that uses a cloud volume: [Cloud disks fail with "Permission denied"](/concepts/storage#cloud-disk-permission-denied).
 
+<span id="restoreinterrupted"></span>
+
+### `RestoreInterrupted`
+
+A volume that is restored from a snapshot is `Failed` with this reason, since v0.0.1-dev.154, if `runed` stopped during the restore and the driver is `aws-ebs`, `do-volume` or `gce-pd`. The message says:
+
+```text
+the restore of snapshot <snapshot> was interrupted. The cloud provider may already have a disk from that attempt: <the disk>. The restore can't use it, so delete it there first, but only if it was created after <the volume's creation time>: an older one isn't from this restore and may have data that you need. Then run `rune volume retry-provision <name> -n <namespace>`
+```
+
+Find the disk with the name or tags in the message, delete it at your provider only if it is newer than the time given, then run `rune volume retry-provision`. See [Volumes that were unfinished](/guides/persistent-storage#when-provisioning-fails).
+
 ### `restart cannot proceed: <instance> (Stalled) never got a container`
 
 The instance holding the slot exhausted its create attempts and the
