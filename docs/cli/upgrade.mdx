@@ -3,17 +3,11 @@ title: rune upgrade
 lede: Upgrade Rune itself — the connected server, then this CLI — from one command.
 ---
 
-<Note title="Unreleased">
-
-Ships in the first release after v0.0.1-dev.153 that contains it, probably v0.0.1-dev.154.
-
-</Note>
-
-`rune upgrade` updates Rune, not your services (to update a service, [cast](/cli/cast) it). It upgrades the server you are connected to, waits until the host has kept the new version, and only then replaces the CLI's own binary, so a failed server upgrade never leaves a newer CLI talking to an older server.
+From v0.0.1-dev.154, `rune upgrade` updates Rune, not your services (to update a service, [cast](/cli/cast) it). It upgrades the server you are connected to, waits until the host has kept the new version, and only then replaces the CLI's own binary, so a failed server upgrade never leaves a newer CLI talking to an older server.
 
 ```sh
 rune upgrade                  # newest release, server then CLI
-rune upgrade v0.0.1-dev.155   # a specific release (`latest` means the newest)
+rune upgrade v0.0.1-dev.154   # a specific release (`latest` means the newest)
 rune upgrade --client         # this CLI only
 rune upgrade --server         # the connected server only
 ```

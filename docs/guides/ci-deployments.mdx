@@ -162,7 +162,7 @@ The `namespace` input is `-n`: the namespace of the release, and of resources th
 - leave `namespace` out of the files, or write `namespace: "{{ context:namespace }}"`, to deploy the same files to several namespaces; or
 - set `override-namespace: true` to put every resource in `namespace`, as before. Existing releases then stay where they are.
 
-`move: true` lets resources move to another namespace: the old ones are deleted, volumes included, and their data isn't moved. Both inputs need the Action release that has them (rune-cast-action v1, with [PR 3](https://github.com/runestack/rune-cast-action/pull/3)) and the CLI at v0.0.1-dev.154.
+`move: true` lets resources move to another namespace: the old ones are deleted, volumes included, and their data isn't moved. Both inputs need rune-cast-action v1.2.0 or later (`@v1` includes it) and the CLI at v0.0.1-dev.154.
 
 If you don't set `namespace`, the one in `runeset.yaml` counts too. A release that is already in `default` makes the cast fail and say how to keep it there.
 

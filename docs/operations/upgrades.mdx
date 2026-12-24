@@ -9,7 +9,7 @@ Rune ships single binaries — upgrades are mostly "swap and restart." This page
 
 | Scenario | Path | Notes |
 | --- | --- | --- |
-| Routine `runed` + CLI bump on a systemd host that has the upgrade helper units (from the first release that has `rune upgrade`) | [`rune upgrade`](/cli/upgrade) | In-band: verifies the digest, swaps, restarts, rolls back on failure, then updates your CLI. Needs an admin token. Also refreshes `runed.service` if you haven't edited it; an edited one stays, and the CLI says so. |
+| Routine `runed` + CLI bump on a systemd host that has the upgrade helper units (from v0.0.1-dev.154) | [`rune upgrade`](/cli/upgrade) | In-band: verifies the digest, swaps, restarts, rolls back on failure, then updates your CLI. Needs an admin token. Also refreshes `runed.service` if you haven't edited it; an edited one stays, and the CLI says so. |
 | Routine `runed` version bump on an existing host | [`scripts/upgrade-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/upgrade-server.sh) | Swaps binaries, keeps file capabilities in step with the unit (see [file capabilities](#the-file-capability-trap)), restarts, rolls back on failure. **Doesn't** touch the systemd unit, runefile, or data dir. |
 | First-time install | [`scripts/install-server.sh`](https://github.com/runestack/rune/blob/dev/scripts/install-server.sh) | Greenfield path. Re-running it on an existing host leaves the unit and runefile as they are and restarts `runed`; to refresh a stale unit see [Refreshing the systemd unit](#refreshing-the-systemd-unit). It also repairs an older install that crash-loops, or an older `--edge` install without service addresses. |
 | Provisioned via `terraform-digitalocean-rune` / `terraform-hetzner-rune` (or similar) | `upgrade-server.sh` over SSH, **not** `terraform apply` with a bumped `rune_version` | See the [Terraform-managed deployments](#terraform-managed-deployments) section. |
@@ -62,7 +62,7 @@ Pin to the same version on both sides for production.
 The recommended in-place upgrade path is `scripts/upgrade-server.sh`. Run it as root on the host. It refuses to run if your only configuration file is in `/var/lib/rune`, and prints the commands that move it.
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 ```
@@ -90,7 +90,7 @@ The on-disk `/etc/systemd/system/runed.service` is written by `install-server.sh
 The `runed` binary itself emits its canonical unit via `runed print-systemd`, and `upgrade-server.sh --refresh-unit` uses that to swap in a current unit during the upgrade.
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER" --refresh-unit
 ```
@@ -132,7 +132,7 @@ The unit `install-server.sh` writes gives `runed` its capabilities through `Ambi
 If you want to know every step or you're building a custom upgrade flow:
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 ARCH=$(uname -m); case "$ARCH" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -163,7 +163,7 @@ sudo systemctl status runed --no-pager | cat
 ## Upgrade the CLI only
 
 ```sh
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/install-cli.sh" \
   | sudo bash -s -- --version "$VER"
 rune version
@@ -227,7 +227,7 @@ The correct flow with the TF module:
 
 ```sh
 # 1. SSH to the droplet and upgrade in place:
-VER=v0.0.1-dev.153
+VER=v0.0.1-dev.154
 curl -fsSL "https://raw.githubusercontent.com/runestack/rune/$VER/scripts/upgrade-server.sh" \
   | sudo bash -s -- --version "$VER"
 
