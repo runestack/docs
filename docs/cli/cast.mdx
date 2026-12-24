@@ -57,7 +57,7 @@ Release "runesight" → revision 3   (namespace: observability)
 
 A plan that prunes or adopts asks for confirmation before applying — type `yes`,
 or pass `--yes`. `--detach` skips the prompt for an adoption and refuses a
-prune; with no terminal, as in CI, the cast refuses without `--yes`. Pure create/update proceeds automatically.
+prune; with no terminal, as in CI, the cast refuses without `--yes`. Pure create/update proceeds automatically. A plan that declares [kept volumes](/cli/release#keep-volumes) again, or makes them from a `claimTemplate`, asks too, and needs `--yes` without a terminal.
 
 Since v0.0.1-dev.153, with both the CLI and the server upgraded, a cast applies
 only the plan it showed. If the release or a resource in the plan changes first,
@@ -165,6 +165,26 @@ The ownership stamp lives on the resource. A secret or configmap whose stamp was
 <Note title="Since v0.0.1-dev.149">
 
 Since v0.0.1-dev.149. Before that, ownership came from the release's record, so a recreated resource was updated or pruned without `--adopt`, and two releases with the same name in different namespaces looked like one owner.
+
+</Note>
+
+<span id="volumes-in-a-cast"></span>
+
+## Volumes in a cast
+
+<Note title="Since v0.0.1-dev.154">
+
+- **A cast no longer deletes a volume that is still needed.** If you took a `volume:` out of your files, `rune cast` used to delete it, with its data if its `reclaimPolicy` said `delete`, even while a service needed it. Now:
+  - If a service of the same cast makes the volume from its `claimTemplate`, the volume stays and goes with that service again (with `retain` if the `claimTemplate` says so). The plan says so, and the token needs `volumes: update`.
+  - If any other service needs it, also one of another release or one scaled to 0, the cast is refused and names the service. `--yes` doesn't override that:
+
+  ```text
+  Plan has conflicts:
+    - volume/shared: the release no longer declares this volume, so its data could be deleted, but service nk/user still needs it; declare it again, or first move it to a release of its own: cast a file with only the volume, with --adopt and another --release
+  ```
+
+  Declare the volume again, or first cast it as a release of its own with `--adopt`. A cast or `rune release delete` in a cleanup script that went through before can be refused now.
+- **A failed cast leaves nothing behind for good.** If a cast failed before it removed what you had taken out of your files, the next cast, or a delete of the release, removes it; `rune release get` lists it until then. The next cast can therefore delete something, also a volume with its data: the plan shows it, says that it is left over from an earlier cast, and asks. Without a terminal it needs `--yes`, and `--detach` is refused until it is done. What an older version left behind isn't removed: `rune release get` names it if it still carries the release's name; delete it yourself if nothing needs it.
 
 </Note>
 
