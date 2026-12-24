@@ -88,7 +88,7 @@ platforms where it can't be sampled (e.g. macOS).
 
 ### Warnings
 
-What the server wants you to act on shows in the Cluster section of a plain `rune status`, not with `-n`: a `Warning:` line with the message, and under it what to do. With `-o json` or `-o yaml` they are `cluster.warnings`, each with `code`, `severity` (`warning` or `error`), `message` and `action`. If they can't be read, the Cluster section says `Warnings: could not be read:` with the reason, and `cluster.warningsError` has it. Reading them needs the right to read the server's health in all namespaces. A plain `rune status` also lists namespaces, so a token without that right gets an error instead ([rune#526](https://github.com/runestack/rune/issues/526)): don't count on every user seeing them.
+What the server wants you to act on shows in the Cluster section of a plain `rune status`, not with `-n`: a `Warning:` line with the message, and under it what to do. With `-o json` or `-o yaml` they are `cluster.warnings`, each with `code`, `severity` (`warning` or `error`), `message` and `action`. If they can't be read, the Cluster section says `Warnings: could not be read:` with the reason, and `cluster.warningsError` has it. Reading them needs the right to read the server's health in all namespaces. A plain `rune status` also lists namespaces. From the release after v0.0.1-dev.154 the built-in `readonly` and `readwrite` policies, and custom ones with `get` and `list` on `*` in all namespaces, can do that. `cast` tokens and tokens limited to one namespace still can't: the error then points them to `rune status -n <namespace>`. Before that release it failed for everyone without full rights. So don't count on every user seeing the warnings.
 
 | Code                | Severity | Means, and what to do |
 | ------------------- | -------- | --------------------- |
@@ -103,7 +103,7 @@ For the disk, free some space on the server: `docker system df` shows what Docke
 
 <Note title="Unreleased">
 
-The `secrets-blocked` and `secrets-unreadable` warnings come with the release after v0.0.1-dev.154. The disk warnings are in v0.0.1-dev.154.
+The `secrets-blocked` and `secrets-unreadable` warnings, and `rune status` for tokens that can read namespaces, come with the release after v0.0.1-dev.154. The disk warnings are in v0.0.1-dev.154.
 
 </Note>
 

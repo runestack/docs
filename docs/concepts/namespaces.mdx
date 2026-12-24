@@ -192,6 +192,8 @@ This requires a policy that allows the verb in `*` namespace.
 rune get namespaces
 ```
 
+From the release after v0.0.1-dev.154, this needs `get` or `list` on `*` in all namespaces ([RBAC](/concepts/identity-rbac)): a policy that only names `namespaces` isn't enough, and `cast` tokens and tokens limited to one namespace can't list them.
+
 ## Deleting a namespace
 
 ```sh
