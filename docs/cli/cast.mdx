@@ -124,6 +124,8 @@ plan includes prunes and adoption conflicts:
 rune cast ./my-app --release=my-app-prod --values=prod.yaml --dry-run
 ```
 
+If the files expose a service on a server without the edge role, the plan ends with a warning that nothing serves its address (since v0.0.1-dev.154): see [Expose a service](/guides/expose-service#no-edge-role).
+
 This is the same plan [`rune release diff`](/cli/release#release-diff) shows for an
 already-installed release; use `--dry-run` when you're casting from changed source
 or values. For purely static, offline validation (schema, cycles) use

@@ -31,6 +31,12 @@ rune context trust admin    # compare the fingerprint with the one in the server
 
 Then carry on with `bootstrap` and step 2.
 
+<Note title="Since v0.0.1-dev.154">
+
+If `bootstrap` fails to connect because the CLI connected without TLS and the server expects it, the CLI now says so and prints these steps, naming the current context if there is one (`rune context trust <name>`), otherwise suggesting a new `admin` context.
+
+</Note>
+
 ## 2. Configure your CLI to use the root token
 
 ```sh

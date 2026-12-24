@@ -268,6 +268,7 @@ rune scale workers 50 --mode=gradual --step=5 --interval=1m
 
 ## Anti-patterns
 
+- **Keeping sessions in an instance's memory when you scale up.** Since v0.0.1-dev.154 each request through the [ingress](/guides/expose-service#several-instances) goes to an instance of its own, so the second request of a visitor can reach another instance. Keep sessions in a shared store.
 - **Scaling instead of restarting.** `rune scale api 0 && rune scale api 3` works but is awkward — use `rune restart api`, which also re-arms a `Stalled` instance that never got a container.
 - **Forgetting `-d`/`--detach` in CI scripts** when you don't actually want to block.
 - **Setting `--rollback-on-fail=false` by default** to "make scaling faster." If health is flapping, you want the rollback. Fix the probes.
