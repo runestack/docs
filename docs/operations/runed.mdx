@@ -77,9 +77,10 @@ Stop the old server for good first: the two would accept the same tokens and
 could claim the same cloud disks.
 
 On a new server with the same Rune version installed. If the key isn't in the
-archive, put it in place before you start `runed`: without its file `runed`
-[makes a new key](#new-key), and with a key from the environment or from systemd
-credentials no secret works until the variable is set and `runed` restarted.
+archive, put it in place before you start `runed`: without it, secrets are
+refused until the key is in place and `runed` is restarted ([if the key is missing](#new-key)). It is
+the same with a key from the environment or from systemd credentials: no secret works until the
+variable is set and `runed` restarted.
 
 ```sh
 sudo systemctl stop runed
@@ -112,12 +113,20 @@ rune scale postgres 3 -n prod
 
 <span id="new-key"></span>
 
-### If runed made a new key
+### If the key is missing or wrong
 
-Up to and including v0.0.1-dev.152, `runed` starts without its key file and
+From v0.0.1-dev.154, if the key is missing, can't be read, or opens none of the stored secrets, `runed` still starts and containers keep running, but reading and writing secrets is refused with the reason, for example `the secret master key is missing; secret reads and writes are blocked. Restore the key and restart runed; its log says where it belongs`. A new key is made only when no secrets are stored. A key that opens at least one stored secret counts as usable: `rune get secrets` says how many can't be read, and `runed`'s log names them. While the key is unusable:
+
+- a cast, rollback or `rune release delete` that would delete a release's secret is refused before it changes anything, and the plan of a cast or rollback says so;
+- casting a release with secrets fails, also if a secret hasn't changed;
+- HTTPS stops for hosts whose certificate `runed` gets itself, as those certificates are stored as secrets.
+
+Restore the key and restart `runed`.
+
+Up to and including v0.0.1-dev.153, `runed` starts without its key file and
 makes a new one at the first use of a secret. The old secrets can't be read then.
 Secrets created in the meantime use the new key: they can't be read once the old
-key is back, and `rune get secret` can't list their namespace until they're gone.
+key is back, and `rune get secret` can't list their namespace until they're gone. To go back to the old key:
 
 ```sh
 sudo systemctl stop runed
@@ -214,8 +223,8 @@ Returns 200 when the orchestrator is reconciling. Returns 503 if the store is un
 | `runed` crashes                   | Systemd restarts it. State persists on disk.            |
 | Disk fills                        | `runed` crashes at the next write, and its log doesn't mention the disk ([rune#554](https://github.com/runestack/rune/issues/554)). Free space; systemd starts it again. |
 | Docker daemon down                | Container ops fail. Process-runtime instances would keep running (no path creates one yet, [rune#362](https://github.com/runestack/rune/issues/362)). |
-| KEK file deleted                  | `runed` starts and [makes a new key](#new-key).         |
-| KEK file corrupt or empty, or `RUNE_MASTER_KEY` empty with `source: env` | `runed` starts, but secrets can't be used. Put the key back and restart `runed`. |
+| KEK file deleted                  | `runed` starts, but secrets are refused while any are stored. Put the key back and restart `runed` ([details](#new-key)). |
+| KEK file corrupt or empty, or `RUNE_MASTER_KEY` empty with `source: env` | `runed` starts, but secrets can't be used. Put the key back and restart `runed` ([details](#new-key)). |
 | Runefile value of the wrong type  | Server exits 1 naming the file. Fix the value. See [Runefile errors](/operations/configuration#runefile-errors-and-typos). |
 | Bootstrap token lost              | Recover via local-only `rune admin bootstrap` (only works while root holds no unrevoked token; otherwise see [Recover a lost token](/start/bootstrap#recover-a-lost-token)). |
 
