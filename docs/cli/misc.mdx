@@ -86,6 +86,27 @@ and the store is fine, but Docker is down, so nothing can deploy." `Node:` is li
 host pressure (actual CPU%/memory), not declared requests; CPU is omitted on
 platforms where it can't be sampled (e.g. macOS).
 
+### Warnings
+
+What the server wants you to act on shows in the Cluster section of a plain `rune status`, not with `-n`: a `Warning:` line with the message, and under it what to do. With `-o json` or `-o yaml` they are `cluster.warnings`, each with `code`, `severity` (`warning` or `error`), `message` and `action`. If they can't be read, the Cluster section says `Warnings: could not be read:` with the reason, and `cluster.warningsError` has it. Reading them needs the right to read the server's health in all namespaces. A plain `rune status` also lists namespaces, so a token without that right gets an error instead ([rune#526](https://github.com/runestack/rune/issues/526)): don't count on every user seeing them.
+
+| Code                | Severity | Means, and what to do |
+| ------------------- | -------- | --------------------- |
+| `disk-low`          | warning  | The disk is filling up. Below the limit nothing can be created or changed. |
+| `disk-nearly-full`  | warning  | Creating or changing something needs more space than is left. |
+| `disk-full`         | error    | Nothing can be changed or deleted, and no container is restarted, until there is space again. |
+| `secrets-blocked`   | error    | Secrets can't be read or written: the master key is missing or doesn't fit, or `secret.encryption.kek.source` isn't `file`, `env` or `generated`. See [the key is missing or wrong](/operations/runed#new-key). |
+| `secrets-unreadable`| warning  | Some stored secrets can't be read with the master key. See [the key opens only some secrets](/operations/runed#some-secrets-unreadable). |
+| `warnings-incomplete` | warning | Some warnings couldn't be collected. See `runed`'s log and report it as a bug. |
+
+For the disk, free some space on the server: `docker system df` shows what Docker uses, and `docker image prune` removes leftover images. `min_free_disk_mb` at the top of the runefile sets the limit.
+
+<Note title="Unreleased">
+
+The `secrets-blocked` and `secrets-unreadable` warnings come with the release after v0.0.1-dev.154. The disk warnings are in v0.0.1-dev.154.
+
+</Note>
+
 ### Focused output (`-n <ns>`)
 
 ```

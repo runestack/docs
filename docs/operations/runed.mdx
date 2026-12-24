@@ -121,7 +121,15 @@ From v0.0.1-dev.154, if the key is missing, can't be read, or opens none of the 
 - casting a release with secrets fails, also if a secret hasn't changed;
 - HTTPS stops for hosts whose certificate `runed` gets itself, as those certificates are stored as secrets.
 
-Restore the key and restart `runed`.
+Restore the key and restart `runed`. From the release after v0.0.1-dev.154, `rune status` shows this as the error `secrets-blocked` ([warnings](/cli/misc#warnings)).
+
+<span id="some-secrets-unreadable"></span>
+
+**If the key opens only some of the secrets,** `runed` uses it, and from the release after v0.0.1-dev.154 `rune status` warns with `secrets-unreadable`: `N of M stored secrets couldn't be read with the master key when runed started`. `runed`'s log names them. Cast each one again, replace it with `rune secret update`, or delete it; if you have a key that opens more of them, restore that one first. They are counted again when `runed` restarts.
+
+**With `secret.encryption.kek.source: generated`** while secrets are stored, `runed` makes a new key at every start, so the stored secrets can't be read, and the warning says so. Set the source to `file` or `env` with the key they were written with, and restart `runed`. If that key is lost, delete all secrets before the restart and cast them again after it.
+
+**With a `source` that `runed` doesn't know** (anything but `file`, `env` or `generated`), secrets can't be read or written, and `rune status` shows `secrets-blocked`. Correct it in the runefile and restart `runed`.
 
 Up to and including v0.0.1-dev.153, `runed` starts without its key file and
 makes a new one at the first use of a secret. The old secrets can't be read then.
