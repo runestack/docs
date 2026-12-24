@@ -102,7 +102,7 @@ Watch the `runed` log instead. A successful order logs `acme cert issued` for th
 
 A failed issuance is retried with exponential backoff, starting at 30 seconds and capped at one hour. A certificate that is already stored keeps serving while a renewal is retried, until it expires, so a temporary issuance error doesn't cause an outage.
 
-A certificate is only ordered after the node's certificate store has been read successfully. If the read returns an error, the request is marked failed and read again with backoff, rather than ordering a new certificate over one that may still be live and spending your Let's Encrypt rate limit. Unreleased (after v0.0.1-dev.151): renewals and retries read the store first too, so services that share a host renew it once between them, unless a save fails (below): the others find the new certificate and keep it. If the store can't be read at renewal, nothing is ordered until it can, and retries back off to an hour.
+A certificate is only ordered after the node's certificate store has been read successfully. If the read returns an error, the request is marked failed and read again with backoff, rather than ordering a new certificate over one that may still be live and spending your Let's Encrypt rate limit. From v0.0.1-dev.152, renewals and retries read the store first too, so services that share a host renew it once between them, unless a save fails (below): the others find the new certificate and keep it. If the store can't be read at renewal, nothing is ordered until it can, and retries back off to an hour.
 
 <Note title="Since v0.0.1-dev.151">
 
