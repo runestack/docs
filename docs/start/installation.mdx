@@ -58,6 +58,23 @@ On an edge node a service on port 80 or 443 needs a different `port`; see [Commo
 
 After it finishes, [bootstrap your first user](/start/bootstrap). Other options go after `-s --`, for example `--http-port 7861`.
 
+**The end of a first installation, from v0.0.1-dev.154,** says how to log in. Run these three commands as the user who will use `rune`, on the server (the port is the one `runed` was told to use):
+
+```text
+[install-server] To log in, run this as the user who will use rune:
+  mkdir -p -m 700 ~/.rune
+  rune admin bootstrap --api-server grpc://localhost:7863 --out-file ~/.rune/token
+  rune login local --server localhost:7863 --token-file ~/.rune/token
+```
+
+They are the steps of [Bootstrap](/start/bootstrap) in one go, and the token goes into a file that only that user can read. They are printed when `runed` had no data before the run, so also for a retry after a first try that failed before `runed` started; a re-run on an installed server prints nothing about logging in. If you run the installer again before anyone has logged in, it prints no commands either, but `rune admin bootstrap` still works: follow [Bootstrap](/start/bootstrap). If a runefile that was there before the install turns TLS on for the gRPC port, the installer prints this line instead, because logging in starts with trusting the certificate:
+
+```text
+[install-server] runed serves gRPC over TLS, so logging in starts with trusting its certificate: see https://docs.runestack.io/operations/security#tls
+```
+
+See [TLS](/operations/security#tls). Before v0.0.1-dev.154 the installer printed only warnings about the CLI configuration.
+
 ## From source
 
 Requires Go 1.25.8+.

@@ -158,6 +158,8 @@ Configure verbosity in the runefile (`log.level`) or with `--log-level`. Use `--
 
 Graceful shutdown waits for in-flight RPCs (with a timeout) and writes any pending state. Don't `SIGKILL` unless something is wedged — you risk losing recent writes.
 
+From v0.0.1-dev.154, connections through a service address that have been quiet for 4 seconds are reset at once instead of holding up the stop, unless the client is waiting for an answer; see [what happens to connections](/operations/upgrades#stop-connections).
+
 It also leaves volumes mounted, because the containers using them keep running; see [Volumes across a runed restart](/guides/persistent-storage#volumes-across-a-runed-restart).
 
 <Note title="Since v0.0.1-dev.150">

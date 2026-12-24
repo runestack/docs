@@ -194,6 +194,22 @@ Snapshots have their own state machine: `Pending → Creating → Ready` (or
 `Failed`). Deletion is two-phase (`Deleting` → row removed) so the driver
 can clean up the underlying snapshot first.
 
+<Note title="From v0.0.1-dev.154">
+
+A snapshot is `Ready` only when it is complete. With the `local` driver, the copy is made under a temporary name and gets its real name when it is whole; a failed one, also on a full disk, is removed, and one that `runed` stopped in the middle of is removed at the next start. Up to v0.0.1-dev.153 a failed snapshot could leave its files, and the next one of the same name was copied over them and became `Ready`.
+
+- **Deleting runs in the background.** A `Ready` snapshot was always deleted in the background; from dev.154 `rune snapshot delete` says so (`Deleting snapshot …`), and a failed or pending one goes the same way. The snapshot is gone a moment later, and a script that creates a new snapshot of the same name right away can get "already exists".
+- **A failed deletion stays visible.** The snapshot is `Failed` with the reason `DeleteSnapshotFailed` and the error. It still exists at the provider and costs money, but can't be restored. Nothing retries by itself: run `rune snapshot delete` again. Up to dev.153 the second try dropped the record.
+- **A snapshot that can never be deleted**, for example because the credentials of its storage class are gone: `rune snapshot delete <name> --abandon-storage` removes only Rune's record. The snapshot itself stays at the provider and may go on costing money; the command prints what is left. It needs a dev.154 server: with an older one the CLI refuses and deletes nothing.
+
+**Limits.**
+
+- A `Ready` snapshot that an older version made under the name of a failed one isn't checked and may be a mix of two: take a new one under a new name. Deleting a failed `local` snapshot also leaves other files that are under its name, from an older version or from a snapshot whose record was lost; `runed` logs the path, and the next good snapshot of that name replaces them.
+- If `runed` is killed after a snapshot is complete but before that is saved, the record stays in `Creating`, and deleting it leaves the snapshot. With the `local` driver, `runed` logs where the files are. With a cloud driver nothing says so, and the snapshot may cost money. A snapshot that was pending or being taken when `runed` stopped can stay stuck.
+- DigitalOcean also answers "not found" for a snapshot of another account or team. If the token of the storage class now belongs to another team, a delete drops the record, and the snapshot stays there and costs money.
+
+</Note>
+
 Restore creates a **new** volume populated from the snapshot:
 
 ```sh
@@ -251,7 +267,13 @@ On a server set up with `install-server.sh`, writable volumes of the cloud drive
 blkid: error: /dev/sdb: Permission denied
 ```
 
-Nothing is written, so no data is at risk. Local volumes aren't affected, nor are servers whose unit runs `runed` as root, such as those from the published Terraform modules. Give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
+Nothing is written, so no data is at risk. Local volumes aren't affected, nor are servers whose unit runs `runed` as root, such as those from the published Terraform modules.
+
+**From v0.0.1-dev.154 this no longer happens:** `runed` takes over the one device it opens, for the check and the format, and gives it back afterwards, so the `disk` group isn't needed. After you have updated the server, run `rune restart <service> -n <namespace>` once for each service whose volume failed to mount: an instance that has been failing for about 12 minutes (six attempts) has stopped trying and doesn't start again by itself. If you added the `disk` group as below, you can take it out again after the update. First check that `systemctl show runed -p AmbientCapabilities` lists `cap_chown`; if it doesn't, [refresh the unit](/operations/upgrades#refreshing-the-systemd-unit) first, or the next mount fails. Then delete `/etc/systemd/system/runed.service.d/disk.conf`, run `sudo systemctl daemon-reload` and `sudo systemctl restart runed`; restarting `runed` pauses your services for a few seconds.
+
+If the error says `runed` needs `CAP_CHOWN`, the server's unit is older than the current one: run `upgrade-server.sh --refresh-unit` ([Upgrades](/operations/upgrades)) to write the current unit, which has it. systemd merges the `AmbientCapabilities` lines of drop-ins into the unit's; only an empty one, or one that removes `CAP_CHOWN`, takes it away. `systemctl cat runed` shows them.
+
+Up to v0.0.1-dev.153, give `runed` the `disk` group, on the server ([rune#641](https://github.com/runestack/rune/issues/641)):
 
 ```sh
 sudo mkdir -p /etc/systemd/system/runed.service.d
