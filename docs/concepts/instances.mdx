@@ -109,6 +109,8 @@ References:
 
 The failed instance stays as a record with `Status=Failed` (up to three per service) and doesn't count toward the scale. `rune describe instance` shows how it ended and the `InstanceCrashed` events, and `rune status` counts the service as pending, with `(1 failed)` among its instances.
 
+While a rolling update replaces a running replica, the old one keeps serving and the service keeps the update's own status (`Deploying`, reason `Updating`). `rune get instances --show-failed` and `rune describe instance` show the failed replacement.
+
 To skip a pause, run `rune restart <service>`, cast a new version, or stop the service and then scale or cast it up again. Each starts the schedule over. If the replicas crash again, the pauses start again too.
 
 ## Operations on instances
