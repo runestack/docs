@@ -34,6 +34,14 @@ rune scale my-service 0 -d         # detach (fire-and-forget)
 - Setting `<replicas>` to `0` stops the service without deleting it. Same as `rune stop`.
 - Gradual scale aborts on health failure and rolls back (unless you disabled rollback).
 - The scale operation is idempotent — re-running with the same target is a no-op.
+- From the release after v0.0.1-dev.154, `rune scale` waits for every replica it asked for, including one that waits in a [restart pause](/concepts/instances#restart-pause). If they aren't up before `--timeout` (5 minutes by default), it exits with code 1 and lists how each instance ended. In a script, add `-d` if you don't want it to wait.
+
+```text
+timeout (target scale 2; running=0 pending=0 failed=2 stalled=0 terminating=0)
+Problem instances:
+  - crash0-ejw19 [Failed] failure, restarts=5 — its container exited with code 0; replaced at 2026-12-25T10:21:47Z, after 6 failures in a row
+  - crash0-jqst2 [Failed] failure, restarts=2 — its container exited with code 0; replaced at 2026-12-25T10:21:39Z, after 3 failures in a row
+```
 - A service with a `claim:` volume (one existing volume) can't be scaled past 1, the same rule `rune cast` applies; use `claimTemplate` for a volume per replica. Scaling down is always allowed.
 
 <Note title="Since v0.0.1-dev.150">

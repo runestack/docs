@@ -72,13 +72,44 @@ A `Stalled` instance never reached a running container, so `rune logs` and `rune
 rune describe service api -n default
 ```
 
-Fix the cause, then re-arm the slot:
+Fix the cause. From the release after v0.0.1-dev.154, casting a fixed version is enough: it is tried at once, also when the record is `Stalled`, and isn't blamed for the old version's failure. If the cause is outside the spec (a credential, a missing tag), re-arm the slot:
 
 ```sh
 rune restart api
 ```
 
 `rune restart` clears the create-attempt counter and the retry backoff for these records, so the reconciler tries again immediately. See [Recovering instances stuck in create](/cli/restart-stop#recovering-instances-stuck-in-create).
+
+<span id="restart-pause"></span>
+
+### Restart pause
+
+From the release after v0.0.1-dev.154, a replica that keeps crashing or failing its health checks isn't restarted in a tight loop. Before, a container that exited at once was replaced about five times a second.
+
+- The first restart in a row is immediate. After that Rune waits 10, 20, 40, 80 and 160 seconds, and then 5 minutes between tries, counted from when it found the instance ended. That can be up to 30 seconds after the exit.
+- Any exit counts as a crash, exit code 0 too: a container that ran and stopped by itself is broken. A failed health check follows the same schedule, and a replica that fails both ways has one schedule.
+- Once a replica has run for 10 minutes, the count starts over.
+
+While a replica waits, the service is `Pending` with the reason `RestartBackoff`, not `Failed`:
+
+```text
+$ rune get services -n pz
+NAME  | TYPE      | STATUS  | READY | REASON         | ...
+crash | container | Pending | 0/1   | RestartBackoff | ...
+
+$ rune describe service crash -n pz
+Status:          Pending
+Reason:          RestartBackoff
+Message:         crash-26jjw keeps failing: its container exited with code 4; it is replaced at 2026-12-25T10:16:34Z
+...
+References:
+  instance      instance/crash-26jjw         Failed
+    its container exited with code 4; replaced at 2026-12-25T10:16:34Z, after 4 failures in a row
+```
+
+The failed instance stays as a record with `Status=Failed` (up to three per service) and doesn't count toward the scale. `rune describe instance` shows how it ended and the `InstanceCrashed` events, and `rune status` counts the service as pending, with `(1 failed)` among its instances.
+
+To skip a pause, run `rune restart <service>`, cast a new version, or stop the service and then scale or cast it up again. Each starts the schedule over. If the replicas crash again, the pauses start again too.
 
 ## Operations on instances
 

@@ -143,7 +143,7 @@ again.
 
 A service can define two probes under `health`, and they answer different questions:
 
-- **`liveness`** — "is this process still working?" Repeated failures restart the instance (after `failureThreshold` consecutive failures, default `3`, with restart backoff), unless the service sets `restartPolicy: never`.
+- **`liveness`** — "is this process still working?" Repeated failures restart the instance (after `failureThreshold` consecutive failures, default `3`, and from the release after v0.0.1-dev.154 with the [restart pause](/concepts/instances#restart-pause)), unless the service sets `restartPolicy: never`.
 - **`readiness`** — "is this instance ready to take traffic yet?" It decides when a new instance becomes `Running`.
 
 ```yaml

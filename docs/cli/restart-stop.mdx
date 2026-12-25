@@ -46,11 +46,17 @@ The wait follows the service's current scale; it is the CLI that waits, so this 
 
 </Note>
 
+### Restarting a service that keeps crashing
+
+From the release after v0.0.1-dev.154, `rune restart` ends a [restart pause](/concepts/instances#restart-pause): the replicas start at once, and the schedule starts over. If they crash again, `rune restart` waits for them to be ready until its `--timeout`, and then exits with code 1.
+
+**Upgrade the CLI together with the server.** After a crash, `rune restart` from v0.0.1-dev.154 or older keeps waiting until its 10-minute timeout, and then exits with code 1, though the restart itself finishes in a few seconds.
+
 ### Recovering instances stuck in create
 
 An instance that never got a container — an unpullable image or a rejected registry credential exhausting every create attempt — ends up frozen in `Stalled`. The reconciler deliberately stops retrying it automatically.
 
-`rune restart` re-arms those instances: it clears the create-attempt counter and the retry backoff so the reconciler tries again on its next tick. The re-arm is best-effort and runs per instance after the generation restamp — if one fails it is logged, not reported, so a stuck instance can survive a restart. Fix the underlying cause first (renew the credential, push the missing tag), then:
+`rune restart` re-arms those instances: it clears the create-attempt counter and the retry backoff so the reconciler tries again on its next tick. The re-arm is best-effort and runs per instance after the generation restamp — if one fails it is logged, not reported, so a stuck instance can survive a restart. Fix the underlying cause first (renew the credential, push the missing tag), then restart. If the cause was in the spec, casting the fixed version is enough from the release after v0.0.1-dev.154:
 
 ```sh
 rune restart api
