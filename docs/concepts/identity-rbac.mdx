@@ -138,12 +138,17 @@ By default, all `admin/*` RPCs are gated to localhost on the server side. Toggle
 
 ### Streaming and namespaces
 
-Streaming calls are checked with no namespace, so a rule that names a `namespace` never allows them.
+Streaming calls are checked with no namespace, so a rule that names a `namespace` never allows them. The two that follow a service are the exception, from the release after v0.0.1-dev.154.
 
-- `rune logs`, `rune exec` and `rune port-forward`: grant them in a rule without a `namespace`, which then applies in every namespace.
-- The wait in `rune scale`, `rune stop` and `rune delete`: only `*` on `*` allows it, which is full admin. Never grant it for this. Add `--detach`; without it `delete` still deletes, then exits 1.
+- `rune logs`, `rune exec` and `rune port-forward`: grant them in a rule without a `namespace`, which then applies in every namespace. This is tracked as a hardening item.
+- `rune get services --watch` needs `services: watch` in the namespace, which `readonly` and `readwrite` have. `cast` tokens don't, so they can't use it.
+- The wait in `rune scale`, `rune stop` and `rune delete` needs `services: get` in the namespace, which `readonly`, `readwrite` and `cast` have. A token limited to one namespace is enough for both. `*` and `all` need the right in all namespaces. Without the right, the change is still made, and the CLI says the server accepted it but you may not follow it, so the outcome is unknown; it exits 1.
 
-This is tracked as a hardening item.
+<Note title="Unreleased">
+
+Through v0.0.1-dev.154 both needed `*` on `*`, which is full admin. Never grant it for this: add `--detach`. Without it `delete` still deletes, then exits 1, and `rune get services --watch` fails for every role but the full ones.
+
+</Note>
 
 ### Payload-shaped verbs
 

@@ -129,7 +129,7 @@ rune admin policy detach --policy readwrite --subject alice
 rune admin policy attach --policy alice-dev --subject alice
 ```
 
-Now alice can only act inside `dev`. `rune logs` and `rune exec` are refused, and `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
+Now alice can only act inside `dev`. `rune logs` and `rune exec` are refused, and through v0.0.1-dev.154 `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
 
 ## 7. Revoke when needed
 
