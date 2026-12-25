@@ -177,6 +177,10 @@ the restore of snapshot <snapshot> was interrupted. The cloud provider may alrea
 
 Find the disk with the name or tags in the message, delete it at your provider only if it is newer than the time given, then run `rune volume retry-provision`. See [Volumes that were unfinished](/guides/persistent-storage#when-provisioning-fails).
 
+### Service is `Pending` with the reason `RestartBackoff`
+
+From the release after v0.0.1-dev.154. A replica keeps failing, and Rune waits before it tries again. The message says which instance, how it ended, and when it is replaced: `rune describe service <name>`. See its output with `rune logs <instance> -n <namespace>`, fix the cause and cast the fixed version: it is tried at once. `rune restart <service>` tries again at once without a change. See [Restart pause](/concepts/instances#restart-pause).
+
 ### `restart cannot proceed: <instance> (Stalled) never got a container`
 
 The instance holding the slot exhausted its create attempts and the
