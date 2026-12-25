@@ -155,7 +155,7 @@ Leave out `--env` if your workflow has no environment.
 
 ## What a failing deploy shows
 
-From the release after v0.0.1-dev.154, a cast that waits shows why a service fails, with the `rune logs` command for more ([details](/cli/cast#why-a-service-fails-while-the-cast-waits)). That needs the right to read events, which the `cast` permission doesn't give, so a CI cast with such a token prints `no permission to read events` where the reason would be. Who may read them is still being decided. Until then, use a token with that right, or run `rune get events -n <namespace>` with one that has it.
+From the release after v0.0.1-dev.154, a cast that waits shows why a service fails, with the `rune logs` command for more ([details](/cli/cast#why-a-service-fails-while-the-cast-waits)). That needs the right to read events, which the `cast` permission doesn't give, so a CI cast with such a token prints `no permission to read events` where the reason would be. To see the reason in CI, use a token with that right, or run `rune get events -n <namespace>` with one that has it.
 
 ## Common patterns
 
