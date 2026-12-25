@@ -316,7 +316,7 @@ It follows the server's events about replaced instances, once a second for each 
 
 Limits:
 
-- **A token that can't read events** sees `no permission to read events` where the reason would be, and the cast otherwise works as before. See [CI tokens](/guides/ci-deployments#what-a-failing-deploy-shows).
+- **A token that can't list instances** in the namespace, and can't read all events either, sees `no permission to read events` where the reason would be, and the cast otherwise works as before. The right to list instances is enough for the reasons, so a token made with `--permissions cast` sees them. See [CI tokens](/guides/ci-deployments#what-a-failing-deploy-shows).
 - **CLI and server** must both be newer than v0.0.1-dev.154. With an older server, a cast that fails while waiting says that the server is too old.
 - **A readiness check that never passes** gives no event, so only the timeout is shown. A service without a readiness check still counts as deployed even if it crashes right away ([rune#514](https://github.com/runestack/rune/issues/514)).
 - **A version that keeps crashing** leaves the service `Pending` while a replica waits in a restart pause, not `Failed`, so the cast waits for its `--timeout`. If no crash fell inside the cast, it names each service that isn't ready after the timeout: with how its newest failed instance of the version being cast ended (`✗ web-0: its container exited with code 3`), or else how many replicas are ready (`✗ web: 1 of 3 ready`).
