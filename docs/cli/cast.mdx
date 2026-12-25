@@ -298,6 +298,33 @@ or inspect it first with `rune release diff`.
       rune get service api -n prod
 ```
 
+### Why a service fails while the cast waits
+
+From the release after v0.0.1-dev.154, while `cast` waits it shows each failure of the services it casts, as it happens, and how to see more:
+
+```text
+  ✗ web-0: its container exited with code 3
+  4 instances of web failed during this cast. For the output of web-0: rune logs <id> -n prod
+```
+
+It follows the server's events about replaced instances, once a second for each namespace.
+
+- **What is shown:** failures of the cast's services, and only of the version being cast, since the version before it can still be crashing. The same failure is shown once, and at most three different ones per service. Container output isn't printed, since CI logs can have more readers than the container's own: use `rune logs`.
+- **`rune release rollback`** does the same.
+- **With `-o json`** the lines go to stderr, so stdout stays valid JSON.
+- **A cast that times out** says `cast timed out after 15m0s`. When the server gives up on a service, its error has the reason, with `--atomic` too, where the failed instances are gone afterwards.
+
+Limits:
+
+- **A token that can't list instances** in the namespace, and can't read all events either, sees `no permission to read events` where the reason would be, and the cast otherwise works as before. The right to list instances is enough for the reasons, so a token made with `--permissions cast` sees them. See [CI tokens](/guides/ci-deployments#what-a-failing-deploy-shows).
+- **CLI and server** must both be newer than v0.0.1-dev.154. With an older server, a cast that fails while waiting says that the server is too old.
+- **A readiness check that never passes** gives no event, so only the timeout is shown. A service without a readiness check still counts as deployed even if it crashes right away ([rune#514](https://github.com/runestack/rune/issues/514)).
+- **A version that keeps crashing** leaves the service `Pending` while a replica waits in a restart pause, not `Failed`, so the cast waits for its `--timeout`. If no crash fell inside the cast, it names each service that isn't ready after the timeout: with how its newest failed instance of the version being cast ended (`✗ web-0: its container exited with code 3`), or else how many replicas are ready (`✗ web: 1 of 3 ready`).
+- **A crash can take 30 seconds to be noticed,** so a very short `--timeout` can end before that.
+- **A failure of the previous version can be shown** if someone changes a service another way while the confirmation prompt is open: a crash of that version can be shown as this cast's.
+- **A failure can be missing** if the service was restarted or changed in the same second as an unchanged cast of it.
+- **A slow server** delays a cast by up to 2 seconds at the start, and then shows no failures. If it stops answering during one, a failed cast ends up to 3 seconds later.
+
 ## Common patterns
 
 ```sh

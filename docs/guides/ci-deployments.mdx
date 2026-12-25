@@ -153,6 +153,10 @@ Leave out `--env` if your workflow has no environment.
 - A wrong fingerprint fails after about 30 seconds with
   `context deadline exceeded`.
 
+## What a failing deploy shows
+
+From the release after v0.0.1-dev.154, a cast that waits shows why a service fails, with the `rune logs` command for more ([details](/cli/cast#why-a-service-fails-while-the-cast-waits)). The right to list instances is enough for that, so CI tokens made with `--permissions cast` see it too. All other events still need the right to read everything: to see them, run `rune get events -n <namespace>` yourself, with your own login.
+
 ## Common patterns
 
 ### Namespaces
