@@ -84,6 +84,26 @@ Since v0.0.1-dev.148. Before that, the reason is dropped from JSON logs.
 
 </Note>
 
+## Why an instance was replaced
+
+From the release after v0.0.1-dev.154, when Rune replaces an instance because it ended by itself or failed its health check, it records one event with the reason. `rune get events` and `rune describe instance` show it.
+
+| Reason                     | Level | When |
+| -------------------------- | ----- | ---- |
+| `InstanceCrashed`          | error | Its container or process ended, whatever the exit code. |
+| `InstanceLost`             | warn  | Its container no longer exists. |
+| `InstanceStoppedWhileDown` | warn  | Its container ended while `runed` wasn't running, as every container does in a reboot. A crash in that time reads the same: nothing tells them apart. |
+| `HealthCheckFailed`        | error | Its liveness check failed, and Docker doesn't say that it had ended before. |
+
+The event also carries the service, the version the instance ran, and the exit code when it is known; 0 is a real exit code, and no code means unknown. A process that a signal killed has the code 128 plus the signal, as in Docker.
+
+- A crash is noticed at the next reconcile, so its event can come up to 30 seconds after it.
+- After a node reboots, each container that ended with it gets `InstanceStoppedWhileDown` with its exit code, so a reboot doesn't bury real crashes. An instance that ends after `runed` is up again is an `InstanceCrashed`.
+- If Docker itself stops or restarts while `runed` runs, the containers that ended read as `InstanceCrashed` (exit code 137), or as `HealthCheckFailed` if the check couldn't reach Docker. If Docker can't be reached when `runed` starts, instances that stopped meanwhile can read as `InstanceCrashed`.
+- With the process runner, instances read as `InstanceLost` after `runed` restarts.
+- A manual restart, an update, a scale-down, or a delete of an instance that still runs records none. Nor does a replacement for which Docker couldn't be asked.
+- An instance stopped through the instance API counts as crashed ([rune#384](https://github.com/runestack/rune/issues/384)).
+
 ## When probes lie
 
 The two failure modes:
