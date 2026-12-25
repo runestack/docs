@@ -136,8 +136,6 @@ rune release rollback shop --to 1     # a given revision
 rune release rollback shop --dry-run  # look first
 ```
 
-From the release after v0.0.1-dev.154 it also shows why a service fails while it waits ([details](/cli/cast#why-a-service-fails-while-the-cast-waits)).
-
 It prints the revision it picked and why, then the plan:
 
 ```text
@@ -151,6 +149,8 @@ Release "shop"   (namespace: default)
 These secrets go back to their contents at revision 1: default/own
 These secrets are built from others outside the release, and use their current values: default/derived (from default/outside)
 ```
+
+From the release after v0.0.1-dev.154, while the rollback waits it also shows why a service fails ([details](/cli/cast#why-a-service-fails-while-the-cast-waits)).
 
 | Flag              | Default   | Notes |
 | ----------------- | --------- | ----- |
