@@ -96,7 +96,7 @@ ones. To see the full sentence, run `rune get service <name>`.
 ## Tips
 
 - `rune get service <name> -o yaml` round-trips into something you can edit and re-cast.
-- `--watch` is great for "what's the rollout doing right now?" — Ctrl-C exits.
+- `--watch` is great for "what's the rollout doing right now?" — Ctrl-C exits. For services it needs `services: watch` in the namespace, so a `cast` token can't use it ([RBAC](/concepts/identity-rbac#streaming-and-namespaces)).
 - `-o json` plus `jq` is the scripting path. Don't try to parse table output.
 
 ## See also

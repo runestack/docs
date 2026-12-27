@@ -143,7 +143,7 @@ rune admin policy attach --policy team-alpha --subject alice
 rune admin policy detach --policy readwrite --subject alice
 ```
 
-With a namespaced policy `rune logs` and `rune exec` are refused, and `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
+With a namespaced policy `rune logs` and `rune exec` are refused, and through v0.0.1-dev.154 `scale`, `stop` and `delete` need `--detach`: see [streaming and namespaces](/concepts/identity-rbac#streaming-and-namespaces). [Check the result](/concepts/identity-rbac#policy-schema).
 
 ## Referencing another namespace
 
