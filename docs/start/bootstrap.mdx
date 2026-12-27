@@ -10,7 +10,6 @@ The very first call to a fresh `runed` is `rune admin bootstrap`. It mints a roo
 `AdminBootstrap` is the only RPC that doesn't require auth. It's also gated to `localhost` on the server side: bootstrap always requires a loopback caller, and `auth.allow_remote_admin` doesn't lift that for it. Run it on the server:
 
 ```sh
-mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
@@ -20,7 +19,7 @@ If `runed`'s gRPC port isn't `7863`, also add `--api-server grpc://localhost:<po
 
 The token is written with mode `0600`. It's a one-time mint — calling bootstrap a second time on a server that already has tokens will fail.
 
-Create `~/.rune` first. On a new host it doesn't exist, the write fails, and the one-time mint is already spent: a retry says the cluster is already bootstrapped and the token is lost. See [Recover a lost token](#recover-a-lost-token).
+The command creates `~/.rune` if it doesn't exist. With v0.0.1-dev.154 and older, create it first (`mkdir -p -m 700 ~/.rune`): on a new host the write failed, the one-time mint was already spent, a retry said the cluster is already bootstrapped, and the token was lost. See [Recover a lost token](#recover-a-lost-token).
 
 <span id="tls-bootstrap"></span>
 
@@ -196,7 +195,6 @@ The paths below are for the default `data_dir`, `/var/lib/rune`. With a custom `
 5. Bootstrap and log in again:
 
    ```sh
-   mkdir -p -m 700 ~/.rune
    rune admin bootstrap --out-file ~/.rune/token
    rune login admin --server localhost:7863 --token-file ~/.rune/token --default-namespace default
    ```

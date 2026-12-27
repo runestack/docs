@@ -48,11 +48,10 @@ The ports default to `:7863` (gRPC) and `:7861` (dashboard).
 The first time you talk to `runed`, you create the root admin token. This call is gated to localhost on the server side, so run it on the same machine:
 
 ```sh
-mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
-Create `~/.rune` first. If the write fails, the one-time mint is already spent and the token is lost ([rune#436](https://github.com/runestack/rune/issues/436)).
+The command creates `~/.rune` if it is missing. With v0.0.1-dev.154 and older, create it first (`mkdir -p -m 700 ~/.rune`): if the write failed, the one-time mint was already spent and the token was lost ([rune#436](https://github.com/runestack/rune/issues/436)).
 
 Output:
 

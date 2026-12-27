@@ -50,6 +50,7 @@ rune logs service/api
 - A service-name argument aggregates across all instances.
 - An instance ID streams just that instance.
 - The runner's buffer is the source — there's no central log store today.
+- `--follow` ends with an error and exit code 1 when `runed` restarts, for example during an update. Start it again ([rune#763](https://github.com/runestack/rune/issues/763)).
 
 ## See also
 

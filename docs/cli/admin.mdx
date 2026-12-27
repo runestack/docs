@@ -18,10 +18,11 @@ rune admin registry [add | list | remove]
 
 ## `rune admin bootstrap`
 
-Mints the root token. Only works on a fresh server. Create the output directory first: if the write fails the mint is already spent, and the token is lost.
+Mints the root token. Only works on a fresh server. The command opens the output file before it asks for the token, and creates its directory (`0700`) if it is missing. If the file can't be written, it fails before a token is issued; if writing fails afterwards, it prints the token and exits with an error.
+
+With v0.0.1-dev.154 and older, create the directory first (`mkdir -p -m 700 ~/.rune`): if the write failed, the mint was already spent and the token lost ([rune#436](https://github.com/runestack/rune/issues/436)).
 
 ```sh
-mkdir -p -m 700 ~/.rune
 rune admin bootstrap --out-file ~/.rune/token
 ```
 
