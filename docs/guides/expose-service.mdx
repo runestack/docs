@@ -216,7 +216,7 @@ Fix the secret and the next pass (about 2 s) picks it up. On a manual-only host 
 
 ### Services on one host
 
-When services on one host ask for different certificates, one is served for all of them. From the release after v0.0.1-dev.154 `runed` picks it the same way on every pass and after a restart:
+When services on one host ask for different certificates, one is served for all of them. From v0.0.1-dev.155 `runed` picks it the same way on every pass and after a restart:
 
 1. the oldest service whose manual secret holds a usable certificate: the key matches, it covers the host and it is valid now;
 2. otherwise an ACME certificate, if a service asks for one;
@@ -229,18 +229,7 @@ When services on one host ask for different certificates, one is served for all 
 - A manual secret that can't be read for now leaves the host as it is. After a restart ACME isn't started for that host, and a younger service's certificate isn't used either; `runed` logs this. A secret stored under another master key counts as missing. A damaged secret holds the host until you delete it ([rune#747](https://github.com/runestack/rune/issues/747)).
 - Known limits: the wait after failed orders is forgotten when ACME loses a host ([rune#742](https://github.com/runestack/rune/issues/742)); a clock more than 24 hours behind orders at every start ([rune#743](https://github.com/runestack/rune/issues/743)); ACME's own certificate under another master key isn't replaced until you delete its secret ([rune#746](https://github.com/runestack/rune/issues/746)).
 
-<Note title="Unreleased">
-
-The rule above comes with the release after v0.0.1-dev.154. Through v0.0.1-dev.154, with two manual-TLS services on a host and both secrets good, the last one rotated is served, until a `runed` restart, which picks the last by namespace and service name. Deleting one gave the host back to the other's certificate.
-
-On upgrade:
-
-- With two manual services on one host, the certificate may change once, to the oldest service's.
-- With a usable manual certificate and an ACME service on one host, the manual one now always wins.
-- If the host has an ACME service and its manual or stored certificate is expired or for another name, it switches to ACME, with one order at the first start. If ACME can't issue and nothing is stored, the host has no certificate; before, it served the expired one.
-- Hosts written as `.host` or `host:443` start working after one order.
-
-</Note>
+Before v0.0.1-dev.155, with two manual-TLS services on a host and both secrets good, the last one rotated was served, until a `runed` restart, which picked the last by namespace and service name. Updating can change a host's certificate once.
 
 <Note title="Since v0.0.1-dev.152">
 
