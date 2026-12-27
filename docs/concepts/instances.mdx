@@ -72,7 +72,7 @@ A `Stalled` instance never reached a running container, so `rune logs` and `rune
 rune describe service api -n default
 ```
 
-Fix the cause. From the release after v0.0.1-dev.154, casting a fixed version is enough: it is tried at once, also when the record is `Stalled`, and isn't blamed for the old version's failure. If the cause is outside the spec (a credential, a missing tag), re-arm the slot:
+Fix the cause. From v0.0.1-dev.155, casting a fixed version is enough: it is tried at once, also when the record is `Stalled`, and isn't blamed for the old version's failure. If the cause is outside the spec (a credential, a missing tag), re-arm the slot:
 
 ```sh
 rune restart api
@@ -84,7 +84,7 @@ rune restart api
 
 ### Restart pause
 
-From the release after v0.0.1-dev.154, a replica that keeps crashing or failing its health checks isn't restarted in a tight loop. Before, a container that exited at once was replaced about five times a second.
+From v0.0.1-dev.155, a replica that keeps crashing or failing its health checks isn't restarted in a tight loop. Before, a container that exited at once was replaced about five times a second.
 
 - The first restart in a row is immediate. After that Rune waits 10, 20, 40, 80 and 160 seconds, and then 5 minutes between tries, counted from when it found the instance ended. That can be up to 30 seconds after the exit.
 - Any exit counts as a crash, exit code 0 too: a container that ran and stopped by itself is broken. A failed health check follows the same schedule, and a replica that fails both ways has one schedule.
