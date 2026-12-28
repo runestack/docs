@@ -98,6 +98,7 @@ ones. To see the full sentence, run `rune get service <name>`.
 - `rune get service <name> -o yaml` round-trips into something you can edit and re-cast.
 - `--watch` is great for "what's the rollout doing right now?" — Ctrl-C exits. For services it needs `services: watch` in the namespace, so a `cast` token can't use it ([RBAC](/concepts/identity-rbac#streaming-and-namespaces)).
 - `-o json` plus `jq` is the scripting path. Don't try to parse table output.
+- **`--watch` ends when `runed` restarts**, for example during an update, with an error and exit code 1. Start it again ([rune#763](https://github.com/runestack/rune/issues/763)). This goes for `rune logs --follow` too.
 
 ## See also
 
